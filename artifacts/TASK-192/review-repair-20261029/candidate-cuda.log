@@ -1,0 +1,16 @@
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function 'direct_shared_pipeline' for 'sm_90'
+ptxas info    : Function properties for direct_shared_pipeline
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 32 registers, used 1 barriers, 32768 bytes smem
+ptxas info    : Compile time = 263.615 ms
+ptxas info    : Compiling entry function 'direct_page_stream8' for 'sm_90'
+ptxas info    : Function properties for direct_page_stream8
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 70 registers, used 0 barriers
+ptxas info    : Compile time = 551.614 ms
+ptxas info    : Compiling entry function 'direct_page_stream4' for 'sm_90'
+ptxas info    : Function properties for direct_page_stream4
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 48 registers, used 0 barriers
+ptxas info    : Compile time = 312.022 ms

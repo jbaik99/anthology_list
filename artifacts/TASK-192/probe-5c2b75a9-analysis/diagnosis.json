@@ -1,0 +1,15 @@
+{
+  "archive_sha256": "cf5fd6fc5f7e022de2a60edbc51c2abbdb6feb4f11910a2a65adc6c0b97924f4",
+  "exit_code": 1,
+  "stage": "memory-admission",
+  "performance_cases_measured": 0,
+  "negative_controls_completed": 0,
+  "driver_reported": "610.57.04",
+  "driver_already_allowlisted": true,
+  "error": "EnvironmentUnsupported: Memory admission refused (mapped): ENV_UNSUPPORTED: {\"adapter\":\"unselected\",\"adapter_source_commit\":\"\",\"module_flavor\":\"unverified\",\"proprietary_package_sha256\":\"\",\"started\":false,\"verified\":false,\"failed\":true,\"error\":\"Cannot read loaded-driver identity: /sys/module/nvidia/version\",\"nvidia\":{\"version\":\"\",\"srcversion\":\"\",\"build_note_hex\":\"\"},\"nvidia_uvm\":{\"version\":\"\",\"srcversion\":\"\",\"build_note_hex\":\"\"},\"proc_driver_version\":\"\",\"mps_pipe_directory\":\"/proc/self/fd/-1/hicache-mps-disabled\",\"libcuda_path\":\"\",\"cuda_api_version\":0,\"uvm_device_major\":0,\"uvm_device_minor\":0,\"devices\":[],\"initializations\":[],\"startup_fd_leases\":0}\n",
+  "uploaded_runtime_matches_current": true,
+  "uploaded_comparison_source_matches_prepared": true,
+  "errno_or_file_absence_confirmed": false,
+  "new_gpu_requests": 0,
+  "guard_bypassed": false
+}

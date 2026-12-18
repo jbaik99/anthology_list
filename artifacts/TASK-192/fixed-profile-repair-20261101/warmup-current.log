@@ -1,0 +1,13 @@
+test_bad_trusted_vector_is_infrastructure_failure (test_warmup.WarmupChecks) ... ok
+test_first_call_penalty_cancels_across_orders (test_warmup.WarmupChecks) ... ok
+test_incorrect_warmup_is_rejected_before_any_score (test_warmup.WarmupChecks) ... ok
+test_large_proposal_case_contributes_to_the_primary_aggregate (test_warmup.WarmupChecks) ... ok
+test_large_regression_is_timed_checked_and_reported_outside_primary_metric (test_warmup.WarmupChecks) ... ok
+test_vector_diagnostic_does_not_replace_the_primary_metric (test_warmup.WarmupChecks) ... ok
+test_warmups_are_checked_but_excluded_from_accepted_pairs (test_warmup.WarmupChecks) ... ok
+test_wrong_large_transfer_still_rejects_the_submission (test_warmup.WarmupChecks) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 8.930s
+
+OK

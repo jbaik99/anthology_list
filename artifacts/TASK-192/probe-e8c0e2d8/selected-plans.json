@@ -1,0 +1,242 @@
+{
+  "identity": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "writeback",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": []
+  },
+  "simple": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "writeback",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": [
+      {
+        "when": {
+          "L": 16,
+          "D": 256,
+          "pages": 4
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 128,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 16,
+          "D": 1024,
+          "pages": 4
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_warp_cg",
+          "blocks": 256,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 32,
+          "D": 256,
+          "pages": 8
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 256,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 32,
+          "D": 1024,
+          "pages": 16
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 128,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 64,
+          "D": 512,
+          "pages": 16
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 256,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 16,
+          "D": 2048,
+          "pages": 64
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 128,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 64,
+          "D": 1024,
+          "pages": 32
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "writeback",
+          "blocks": 128,
+          "threads": 512
+        }
+      },
+      {
+        "when": {
+          "L": 64,
+          "D": 1024,
+          "pages": 64
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 128,
+          "threads": 256
+        }
+      }
+    ]
+  },
+  "optimized": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "direct_page_stream8",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": [
+      {
+        "when": {
+          "L": 16,
+          "D": 256,
+          "pages": 4
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 128,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 16,
+          "D": 1024,
+          "pages": 4
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_warp_cg",
+          "blocks": 256,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 32,
+          "D": 256,
+          "pages": 8
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_shared_pipeline",
+          "blocks": 128,
+          "threads": 128
+        }
+      },
+      {
+        "when": {
+          "L": 32,
+          "D": 1024,
+          "pages": 16
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_vector",
+          "blocks": 128,
+          "threads": 256
+        }
+      },
+      {
+        "when": {
+          "L": 64,
+          "D": 512,
+          "pages": 16
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_page_stream8",
+          "blocks": 32,
+          "threads": 128
+        }
+      },
+      {
+        "when": {
+          "L": 16,
+          "D": 2048,
+          "pages": 64
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_page_stream8",
+          "blocks": 128,
+          "threads": 128
+        }
+      },
+      {
+        "when": {
+          "L": 64,
+          "D": 1024,
+          "pages": 32
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_page_stream8",
+          "blocks": 32,
+          "threads": 128
+        }
+      },
+      {
+        "when": {
+          "L": 64,
+          "D": 1024,
+          "pages": 64
+        },
+        "execute": {
+          "form": "direct",
+          "entry": "direct_shared_pipeline",
+          "blocks": 32,
+          "threads": 128
+        }
+      }
+    ]
+  }
+}

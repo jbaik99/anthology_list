@@ -1,0 +1,6 @@
+test_all_24_full_payloads_generic_edges_and_missing_completions (test_cooperative_rows.CooperativeRows) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 68.869s
+
+OK

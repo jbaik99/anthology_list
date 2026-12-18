@@ -1,0 +1,9 @@
+{
+  "base_head": "c4cc99a4f12e660f1bd3c69cd3f4fe0fb26a711a",
+  "local_only": true,
+  "gpu_runs": 0,
+  "reference_commands": 0,
+  "profile_switches": 0,
+  "pr_edits": 0,
+  "basis": "NVIDIA/nvbandwidth kernels.cu blob e6fa20c5e9e5f76d02426fe155f33a99fff28781: 32KiB single-buffer bulk source-read completion; preserve full completion at exit for this task."
+}

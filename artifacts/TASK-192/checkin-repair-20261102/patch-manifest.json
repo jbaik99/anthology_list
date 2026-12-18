@@ -1,0 +1,28 @@
+{
+  "base_head": "d91561efd7a60eb201b3230d16bc7b33868324aa",
+  "tracked_changed": 16,
+  "new_files": 3,
+  "files": {
+    "tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md": "8f8556d6eae33965735e6ea1529a1b0455bef17fa3e4bd751c93d5e8fe9f7a9b",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/driver_adapter.h": "1532ebe2bad7be629247436bcc54f385017f71a088cb748c5206611fc677c446",
+    "tasks/hicache-page-writeback/instruction.md": "bbc13a1f8495fb151cb45c704ea86fb4960f6fba45a20deecd1f83e8fb048b3e",
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md": "9e7979733370031bdacb2f41716e8b1da7e68b46606a7f0e9e2031f8bbae7dd0",
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md": "d632a818be9911c79d287672e7cfac245f834b372ec08d45da20665a1bb25e22",
+    "tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md": "211864edcf254584b25c7e8cc105e20a375eb5a51af812410dfad03be13ea7fe",
+    "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp": "f1a8ddb618fb4cc3271971cadda76fcca8d05ae897a76a52d6f9d21e5f24faac",
+    "tasks/hicache-page-writeback/solution/author_checks/guard_test.cpp": "0145b8cf79124861c9867cfc0137a82332cc33da06d6244b679f5be3d60c3dc8",
+    "tasks/hicache-page-writeback/solution/author_checks/test_driver_adapter.py": "4fb69bfe32d12b9737a477a3514db97bdff11015fd6046eb3e8136ed315908fa",
+    "tasks/hicache-page-writeback/solution/provenance/UVM_UPSTREAM_AUDIT.md": "ed96c91e6a47c09724a09ea1a8d21001efd5f483f926b119404a6d5d2a4534e3",
+    "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md": "f89a9f0b027f7b0989c355bef64462fd886724cf0f03c6147ec017b05f25bccc",
+    "tasks/hicache-page-writeback/solution/reference/cooperative_rows.cuh": "0592c0d304b825c861e145254f368192104cf3a7d3342f990eb7817788791b09",
+    "tasks/hicache-page-writeback/solution/reference/summary.md": "46854778e9101b30133da3ef25f420e7a606c409d76cc738f091b69bf7afa5ab",
+    "tasks/hicache-page-writeback/task.toml": "61a255cc6e30884219bcbdb06c55d8889d1ea3cf94cd558846f5eb0a8e8894ba",
+    "tasks/hicache-page-writeback/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md": "8f8556d6eae33965735e6ea1529a1b0455bef17fa3e4bd751c93d5e8fe9f7a9b",
+    "tasks/hicache-page-writeback/tests/runtime/uvm_guard/driver_adapter.h": "1532ebe2bad7be629247436bcc54f385017f71a088cb748c5206611fc677c446",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py": "a6fda7ca23dcfdbecc19c7d1574f7838ee5743d995d179a09649af2ab1eb0397",
+    "tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py": "f12bf975e66e4d90b554b83e2db26560da139b338ef76698494652c0fd70711a",
+    "tasks/hicache-page-writeback/tests/runtime/setup_check.py": "a6fda7ca23dcfdbecc19c7d1574f7838ee5743d995d179a09649af2ab1eb0397"
+  },
+  "patch_sha256": "370aefa7c328094f64472901ccfefaadab4c6a20c44370cec83e3b51fd85692b",
+  "reverse_apply_check": true
+}

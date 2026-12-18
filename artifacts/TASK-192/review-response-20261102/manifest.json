@@ -1,0 +1,150 @@
+{
+  "base_head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+  "unapplied": true,
+  "files": [
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+      "before_sha256": "0ab1bf015d8395e83c2f3ce878871688ba60535317bc57fb26697c22debb1c10",
+      "after_sha256": "4b1f9cb34ff13c0f4cd6bf04ec0b2ce11ed143e7de09d6400c6790ee61a63b53",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py",
+      "before_sha256": null,
+      "after_sha256": "a3e57629d0e90d73c622351cd3242d951cb9a506275005a7ba7079743e170987",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+      "before_sha256": "83c68d82661e2c01d96a3bd6a1f96f56b4abb11f21c3b9858fdab3115f78e466",
+      "after_sha256": "c688ece22d14fe9fcf8e3b07c246a2b9a454e257c0d1da150dd95d8f37632114",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/REVIEW_RESPONSE_8817.md",
+      "before_sha256": null,
+      "after_sha256": "89cea879b1fd6d15943cacda08cea9d12b68267eed95719590798308ee99861c",
+      "group": "disposition"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp",
+      "before_sha256": "f1a8ddb618fb4cc3271971cadda76fcca8d05ae897a76a52d6f9d21e5f24faac",
+      "after_sha256": "e90bd36496cd71b15dd2e8991edc362c6c830f1db2285b51d3c01ad256ddd2e8",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py",
+      "before_sha256": "a76f968333ae5134223c81f73ce6df7967df4b291133d0e06126452bde4c5605",
+      "after_sha256": "222ba5d2af52f6d4091042755e573948a16187347e68e991e27f431636c09cc4",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+      "before_sha256": "c04cf480c0acb6f1d74c2185bf89d3739810c7215644835044f67b4908c737cd",
+      "after_sha256": "c99b48b8968b4fb163ab3281e98cff0b978ec613309b64ecad74714b17ecc093",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py",
+      "before_sha256": "538fb608f01207a30044f36be94822c518feed8a849cede1744b4a8f164115fb",
+      "after_sha256": "dd179f6ad8e6a48f0a443419f7edfdfc5ecdd6a3c11a76f335ca07ec618d5645",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py",
+      "before_sha256": null,
+      "after_sha256": "782d40985b34bfbdaba79a49de875e1afcec48f18e4a4bb7bcec0fa72c55bda3",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py",
+      "before_sha256": "e04582f05a2420d131be909b6dee22e44d2d2ebbe1059cade92c4c9133b3a05b",
+      "after_sha256": "b52b997e47ab610c91f48d2184a127d83672919dbc0935f08204dbaeb6e4947a",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+      "before_sha256": "3d269b633117932db1479e0d301062182281fb5b35f8f1c55bb3e344701e10cb",
+      "after_sha256": "9f27d139b840ff6afd5d33c29cdedfe11e91825fe01c91e6258df51d4793380b",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/reference/plan.json",
+      "before_sha256": "20b89652a7409b85f637f4a4038e05116147be16e5cc048625ae5275450bf143",
+      "after_sha256": "dc1cf09b4dddfcc5e77d3a87c4fa0fcda1be2be5848bf6b0bac11b4ef7c90acb",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/reference/private_rows.cuh",
+      "before_sha256": null,
+      "after_sha256": "67ca7bf21f9ad23b6dedbcb8dc7eef9f09a78ebbddc9d14fd3adb9336889b088",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/reference/summary.md",
+      "before_sha256": "8e39d99a1780476094f2cc32e3b832b83ca7f7d5760afe2c461271b0008aaabe",
+      "after_sha256": "370f496bf0c57bf444c5a6ea951713b5945b6ec74a32571b33358c6789286f87",
+      "group": "performance"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+      "before_sha256": "0ab1bf015d8395e83c2f3ce878871688ba60535317bc57fb26697c22debb1c10",
+      "after_sha256": "4b1f9cb34ff13c0f4cd6bf04ec0b2ce11ed143e7de09d6400c6790ee61a63b53",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py",
+      "before_sha256": null,
+      "after_sha256": "a3e57629d0e90d73c622351cd3242d951cb9a506275005a7ba7079743e170987",
+      "group": "diagnostics"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/timing_stats.py",
+      "before_sha256": "83c68d82661e2c01d96a3bd6a1f96f56b4abb11f21c3b9858fdab3115f78e466",
+      "after_sha256": "c688ece22d14fe9fcf8e3b07c246a2b9a454e257c0d1da150dd95d8f37632114",
+      "group": "diagnostics"
+    }
+  ],
+  "protected_unchanged": {
+    "environment/workspace/starter/kernels.cu": true,
+    "environment/workspace/starter/plan.json": true,
+    "tests/starter/kernels.cu": true,
+    "tests/starter/plan.json": true,
+    "tests/runtime/fixtures.py": true,
+    "tests/runtime/stability.py": true,
+    "tests/runtime/settings.json": true,
+    "tests/runtime/worker.cpp": true,
+    "tests/runtime/mapped_host.h": true,
+    "tests/runtime/uvm_guard/guard.cc": true,
+    "tests/trusted/result_writer.py": true,
+    "environment/trusted/result_writer.py": true,
+    "instruction.md": true,
+    "task.toml": true,
+    "solution/reference/profile.json": true
+  },
+  "patch_sha256": {
+    "performance.patch": "6f7c2e9170aa7ea7c291cc0a6abe7cb46d29c93825bed2518a9910ceeb18d9c4",
+    "timing-diagnostics.patch": "034d05a14265c519d5f460f8910c25095af27355c4eef65c0de01cf66335daa7",
+    "proposed-review-response.patch": "0523c94b4e243398310fdbbe2351f8267a3261ae6936db95120c213b22321c4d"
+  },
+  "verification": {
+    "cpu_full_payload_scenarios": 49,
+    "cpu_regression_tests": 74,
+    "cpu_regression_failures": 0,
+    "cpu_regression_skips": 0,
+    "gpu_runs": 0,
+    "static_exit": 0,
+    "static_status_counts": {
+      "PASS": 25,
+      "WARNING": 1
+    },
+    "patch_applies_without_whitespace_errors": true
+  },
+  "not_claimed": [
+    "GPU speedup",
+    "stable hosted timing",
+    "closure of either performance Major",
+    "QA approval",
+    "ready for Check-in"
+  ]
+}

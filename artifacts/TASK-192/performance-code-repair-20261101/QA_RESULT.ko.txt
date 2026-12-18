@@ -1,0 +1,10 @@
+QA source HEAD: af936cb9673e4a391c056c8afa5b59f241122ad4
+QA comment: https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6555428727
+
+Fixed: host-state/first-call measurement instability; non-Gen5 development warning.
+Still open Major: meaningful optimization headroom beyond vectorization / launch tuning is not demonstrated; current 32KiB reference has no hosted measurement.
+Still open Minor: agent-visible reward clip/output and protected split/retry wording.
+New Minor: full validation uses 78–92 minutes, quick mode omits large cases, and a trusted-overhead deadline crossing during a candidate call can be classified invalid.
+New Note: candidate-run stability-abort rate remains unmeasured under v8.
+
+QA has not passed. No source edits, commits, pushes, GPU retries, profile switches, or extra review comments were made during this result inspection.

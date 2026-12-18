@@ -1,0 +1,812 @@
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -115,20 +115,24 @@
+ regions. This transport does not replace full comparison with a digest.
+ 
+ Before allocating the retained host pool, the worker attempts to bind its CPUs
+-and memory policy to the GPU-local NUMA node. It maps anonymous CPU memory,
+-writes every page on that affinity and registers the pool with CUDA. This makes
+-first touch explicit even when memory-policy syscalls are denied; it does not
+-prove NUMA locality. Both modules retain the same pool. The admission probe uses
+-the same registration path. The report records affinity, binding errors,
++and memory policy to the GPU-local NUMA node. CUDA allocates a cacheable pinned
++pool with CU_MEMHOSTALLOC_DEVICEMAP; the worker checks the returned flags and
++obtains its device mapping. There is no allocation-backend fallback. This
++standardizes the allocation API and caching flags, but does not prove physical
++NUMA locality or equal bandwidth on different machines. Both modules retain the
++same pool. The admission probe uses the same allocation path. The report records
++affinity, binding errors, allocation flags,
+ allocation method, PCIe link speed/width and sampled destination-page locations.
+ Denied topology queries remain explicit. Per-call payload bandwidth and
+ per-order median ratios are retained. Every raw sample and correctness result
+ is retained, including both tails of the latency distribution.
+-Timing is representative on a Gen5 x16 PCIe link. On a different or
+-unverifiable link, local validation records a warning and continues. Memory
+-isolation admission remains required before candidate execution.
+-
+-Full validation reports the approved proposal's 24 performance workloads and
++Full validation requires an observed Gen5 x16 PCIe link. Quick validation also
++accepts a consistently observed Gen4 x16 link, labels its timing unrepresentative
++of full validation, and writes quick.json only. Unknown links, reduced width,
++changing receipts and full validation on Gen4 remain unsupported. Memory
++isolation admission remains required in every mode before candidate execution.
++
++Full validation reports 24 performance workloads and
+ four correctness edge cases. All 24 performance cases, including the fifteen
+ large transfers, contribute equally to the aggregate. There is no advisory-only
+ subset. Each has two checked warm-up pairs. Fixed timed-pair counts are 192
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -52,11 +52,12 @@
+     """Checked measurements failed stability and provide no performance result."""
+ 
+ 
+-def require_gen5_x16(probes):
++def require_gen5_x16(probes, *, development_only=False):
+     """Admit only the measured GPU's full-width Gen5 PCIe host class."""
+     if len(probes) != 8:
+         raise EnvironmentUnsupported("GPU PCIe link admission is incomplete")
+     pci_addresses = set()
++    observed_links = set()
+     for probe in probes:
+         receipts = [line.removeprefix("PLACEMENT ") for line in probe["guard_log"].splitlines()
+                     if line.startswith("PLACEMENT ")]
+@@ -72,18 +73,25 @@
+             raise EnvironmentUnsupported(f"GPU PCIe link receipt malformed ({probe['probe']})") from exc
+         if not isinstance(pci, str) or not pci:
+             raise EnvironmentUnsupported(f"GPU PCIe device identity unavailable ({probe['probe']})")
++        if not isinstance(speed, str) or not isinstance(width, str):
++            raise EnvironmentUnsupported(f"GPU PCIe link receipt malformed ({probe['probe']})")
+         probe["pcie_link"] = {"pci": pci, "speed": speed, "width": width}
+         pci_addresses.add(pci)
++        observed_links.add((speed, width))
+         if observation != "after_trusted_d2h_warmup":
+             raise EnvironmentUnsupported("GPU PCIe link receipt was not refreshed after trusted activation")
+-        if speed != "32.0 GT/s PCIe" or width != "16":
++        development_link = development_only and speed == "16.0 GT/s PCIe" and width == "16"
++        if (speed != "32.0 GT/s PCIe" or width != "16") and not development_link:
+             raise EnvironmentUnsupported(
+                 f"GPU PCIe Gen5 x16 required; {probe['probe']} observed {speed!r} x{width!s}")
+     if len(pci_addresses) != 1:
+         raise EnvironmentUnsupported("GPU PCIe device changed during admission")
+-
+-
+-def preflight_memory(directory, deadline):
++    if len(observed_links) != 1:
++        raise EnvironmentUnsupported("GPU PCIe link changed during admission")
++    return observed_links == {("32.0 GT/s PCIe", "16")}
++
++
++def preflight_memory(directory, deadline, *, development_only=False):
+     """No submitted module is loaded. An expected fault gets a fresh process."""
+     results = []
+     probes = ("mapped", "stack-read", "stack-write", "heap-read", "heap-write",
+@@ -111,7 +119,7 @@
+                                      f"{detail[-16000:]} {output[-1024:]!r}")
+         results.append({"probe": kind, "outcome": "allowed" if kind == "mapped" else "blocked",
+                         "guard_log": detail})
+-    require_gen5_x16(results)
++    require_gen5_x16(results, development_only=development_only)
+     return results
+ 
+ 
+@@ -698,7 +706,12 @@
+         directory = Path(temp)
+         directory.chmod(0o711)
+         try:
+-            report["memory_admission"] = preflight_memory(directory, deadline)
++            report["memory_admission"] = preflight_memory(directory, deadline, development_only=quick)
++            report["timing_representative"] = require_gen5_x16(
++                report["memory_admission"], development_only=quick)
++            if not report["timing_representative"]:
++                report["pcie_link_warning"] = (
++                    "Gen4 x16: quick development feedback only; full validation requires Gen5 x16")
+         finally:
+             for log in directory.glob("memory-*.log"):
+                 (REPORTS / log.name).write_bytes(log.read_bytes())
+@@ -838,6 +851,8 @@
+     result = {"invalid": 0, "speedup": speedup,
+               "latency_ms": 1000 * statistics.mean(case["candidate_seconds"] for case in scored),
+               "payload_gbps": statistics.mean(case["payload_bytes"] / case["candidate_seconds"] / 1e9 for case in scored)}
++    if quick and report.get("timing_representative") is False:
++        result.update(timing_representative=False, hardware_warning=report["pcie_link_warning"])
+     report.update(status="valid", result=performance_feedback(result))
+     return result
+ 
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
+@@ -8,7 +8,7 @@
+ 
+ TOKENS = 8192
+ PAGE = 64
+-# Approved proposal, section 04: all eight geometries and all three mapping
++# Performance workload matrix: all eight geometries and all three mapping
+ # classes contribute equally to performance. Large cases are not advisory.
+ GEOMETRIES = ((16, 256, 4), (16, 1024, 4), (32, 256, 8),
+               (32, 1024, 16), (64, 512, 16), (16, 2048, 64),
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/mapped_host.h
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/mapped_host.h
+@@ -1,48 +1,44 @@
+-// Allocate and first-touch on the already GPU-local CPU affinity before pinning.
++// One CUDA-owned, cacheable pinned allocation path for every mapped host pool.
+ #pragma once
+ #include <cuda.h>
+ #include <algorithm>
+ #include <cstddef>
+ #include <cstring>
+ #include <stdexcept>
+-#include <sys/mman.h>
+ 
+ class HostBuffer {
+   static constexpr size_t GUARD_BYTES = 4096;
+-  bool registered_ = false;
+   void release() noexcept {
+-    if (registered_) cuMemHostUnregister(allocation);
+-    if (allocation) munmap(allocation, size + 2 * GUARD_BYTES);
++    if (allocation) cuMemFreeHost(allocation);
+     allocation = nullptr;
+-    registered_ = false;
+   }
+   static void checked(CUresult code) {
+     if (code == CUDA_SUCCESS) return;
+     const char* name = nullptr;
+     cuGetErrorName(code, &name);
+-    throw std::runtime_error(name ? name : "CUDA host registration failed");
++    throw std::runtime_error(name ? name : "CUDA pinned host allocation failed");
+   }
+  public:
+   unsigned char* allocation = nullptr;
+   unsigned char* data = nullptr;
+   CUdeviceptr device = 0;
++  unsigned allocation_flags = 0;
+   size_t size;
+   explicit HostBuffer(size_t bytes) : size(bytes) {
+-    void* p = mmap(nullptr, size + 2 * GUARD_BYTES, PROT_READ | PROT_WRITE,
+-                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+-    if (p == MAP_FAILED) throw std::runtime_error("Host pool mmap failed");
++    void* p = nullptr;
++    checked(cuMemHostAlloc(&p, size + 2 * GUARD_BYTES, CU_MEMHOSTALLOC_DEVICEMAP));
+     allocation = static_cast<unsigned char*>(p);
+     data = allocation + GUARD_BYTES;
+-    // A nonzero write faults in every page before the CUDA driver pins it.
+-    // This is first-touch placement, not a claim that mbind was permitted.
+-    std::memset(allocation, 0x5a, size + 2 * GUARD_BYTES);
+     try {
+-      checked(cuMemHostRegister(allocation, size + 2 * GUARD_BYTES,
+-                                CU_MEMHOSTREGISTER_DEVICEMAP));
+-      registered_ = true;
++      checked(cuMemHostGetFlags(&allocation_flags, allocation));
++      if (allocation_flags != CU_MEMHOSTALLOC_DEVICEMAP)
++        throw std::runtime_error("Unexpected CUDA pinned host allocation flags");
+       CUdeviceptr base = 0;
+       checked(cuMemHostGetDevicePointer(&base, allocation, 0));
+       device = base + GUARD_BYTES;
++      // Keep ordinary CPU caching: every call resets and reads the whole pool.
++      // WC allocations make those required CPU reads prohibitively expensive.
++      std::memset(allocation, 0x5a, size + 2 * GUARD_BYTES);
+     } catch (...) { release(); throw; }
+   }
+   HostBuffer(const HostBuffer&) = delete;
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -4,6 +4,8 @@
+ import hashlib
+ import json
+ import ast
++
++PROTOCOL_VERSION = "trusted-order-paired-median-pinned-v13"
+ 
+ 
+ def trimmed_log_mean(ratios):
+@@ -75,10 +77,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-paired-median-v12",
++        "version": PROTOCOL_VERSION,
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h", "mapped_host.h")},
+         # Bind the complete CPU request/response path. Hardware admission
+         # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -218,7 +218,8 @@
+   }
+ 
+   void report_placement() const {
+-    std::cerr << "DESTINATION_NUMA {\"allocation\":\"mmap_first_touch_then_cuda_register\",\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
++    std::cerr << "DESTINATION_NUMA {\"allocation\":\"cuda_host_alloc_cacheable_mapped\",\"allocation_flags\":"
++              << destination[0]->allocation_flags << ",\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
+               << ",\"v\":" << placement::sample_nodes(destination[1]->data, pool_bytes) << "}\n";
+   }
+ 
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -47,7 +47,10 @@
+ 
+ Full validation requires a full-width PCIe Gen5 x16 link. If that link is
+ unavailable, validation reports the hardware problem and produces no performance
+-result.
++result. Quick validation also supports Gen4 x16 for development. It marks those
++timings as unrepresentative of full validation in its output and quick.json.
++Use that feedback to check correctness and iterate; use Gen5 x16 full validation
++for the complete performance measure.
+ 
+ Validate using:
+ 
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/HOST_ALLOCATION_REPAIR.md
+@@ -0,0 +1,37 @@
++# Explicit mapped-host allocation and development feedback
++
++The retained destination now uses one CUDA-owned allocation path:
++`cuMemHostAlloc(CU_MEMHOSTALLOC_DEVICEMAP)`, checked by `cuMemHostGetFlags`,
++mapped with `cuMemHostGetDevicePointer`, and released by `cuMemFreeHost`.
++It uses ordinary CPU caching, including for the full reset and oracle snapshot.
++Both timed modules, the independent wake buffers and memory-isolation probes
++use that same allocator. No anonymous-mapping registration fallback is selected
++from topology, performance or candidate behavior.
++
++This directly implements the allocation-path alternative in the host-consistency
++QA finding. It removes the task's separate mmap/first-touch/registration path;
++it does not establish that CUDA allocates on the same physical NUMA node or
++provides equal bandwidth across VM and bare-metal hosts. The historical records
++do not show which allocation property caused their spread. This remains a
++specific repair hypothesis, not a measured resolution of the Major.
++
++The allocation header is now included explicitly in the timing protocol receipt.
++The protocol is `trusted-order-paired-median-pinned-v13`. The paired statistic,
++sample counts, stability thresholds, target, baseline kernel and all 24 equal
++weights are unchanged. Existing v12 results remain historical evidence under
++their own receipt; they do not qualify this implementation.
++
++Quick validation accepts observed Gen4 x16 hardware as development feedback.
++It retains all eight memory-isolation checks, rejects mixed or missing link
++receipts, marks unrepresentative timing in stdout, details.json and quick.json,
++and never writes reward.json. Full validation still refuses Gen4 before any
++submitted module is compiled or run. This restores useful supplied feedback on
++an off-class development host. It does not replace the host or make that rollout
++equivalent to an admitted Gen5 rollout; the calibration-host concern is mitigated,
++not verified as closed.
++
++The CUDA 12.8.1 driver API documents the allocation, mapping and matching free:
++https://docs.nvidia.com/cuda/archive/12.8.1/cuda-driver-api/group__CUDA__MEM.html
++Write-combined memory is deliberately excluded because required CPU reads are
++slow on that caching mode. No extra GPU experiment or dispatch is part of this
++local patch preparation.
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+@@ -72,6 +72,17 @@
+ 
+ 
+ class OfficialEvidence(unittest.TestCase):
++    def test_a_self_consistent_old_receipt_cannot_qualify_the_new_allocator(self):
++        import hashlib
++        def old_protocol(index, report):
++            receipt = report["timing_protocol"]
++            receipt["version"] = "trusted-order-paired-median-v12"
++            receipt.pop("sha256")
++            receipt["sha256"] = hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest()
++        with tempfile.TemporaryDirectory() as tmp:
++            with self.assertRaisesRegex(ValueError, "Old timing protocol"):
++                official_evidence.read_collection(self.collection(Path(tmp), old_protocol))
++
+     def collection(self, directory, mutate=lambda i, r: None):
+         path = directory / "SYNTHETIC-NOT-GPU.zip"
+         with zipfile.ZipFile(path, "w") as z:
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_gen4_development.py
+@@ -0,0 +1,106 @@
++"""Exercise development admission without weakening full validation or HMM checks."""
++import contextlib
++import io
++import json
++from pathlib import Path
++import tempfile
++import unittest
++from unittest import mock
++
++import test_memory_admission as admission_tests
++
++TASK = Path(__file__).resolve().parents[2]
++RUNTIMES = (admission_tests.evaluate, admission_tests.protected_evaluate)
++
++
++class DevelopmentFeedback(unittest.TestCase):
++    @staticmethod
++    def gen4(index, receipt):
++        return {**receipt, "pcie_link_speed": "16.0 GT/s PCIe"}
++
++    def test_only_explicit_development_mode_accepts_consistent_gen4(self):
++        for runtime in RUNTIMES:
++            helper = admission_tests.MemoryAdmission()
++            _, receipts = helper.run_probes(placement=self.gen4, runtime=runtime,
++                                             development_only=True)
++            self.assertFalse(runtime.require_gen5_x16(receipts, development_only=True))
++            with self.assertRaises(runtime.EnvironmentUnsupported):
++                runtime.require_gen5_x16(receipts)
++            with self.assertRaises(runtime.EnvironmentFailure):
++                helper.run_probes((0, b"MEMORY_PROBE stack-read allowed\n"),
++                                  placement=self.gen4, runtime=runtime, development_only=True)
++            with self.assertRaises(runtime.EnvironmentUnsupported):
++                helper.run_probes((78, b""), placement=self.gen4, runtime=runtime,
++                                  development_only=True)
++
++    def test_development_still_refuses_missing_changed_or_reduced_width_links(self):
++        variants = (
++            lambda index, receipt: None,
++            lambda index, receipt: {**receipt, "pcie_link_width": "8"},
++            lambda index, receipt: {**receipt, "pcie_link_speed": []},
++            lambda index, receipt: self.gen4(index, receipt) if index == 8 else receipt,
++            lambda index, receipt: {**self.gen4(index, receipt), "pci": "0000:01:00.0"}
++                                   if index == 8 else self.gen4(index, receipt),
++        )
++        for runtime in RUNTIMES:
++            for placement in variants:
++                with self.subTest(runtime=runtime.__name__, placement=placement):
++                    with self.assertRaises(runtime.EnvironmentUnsupported):
++                        admission_tests.MemoryAdmission().run_probes(
++                            placement=placement, runtime=runtime, development_only=True)
++
++    def test_real_quick_entrypoint_labels_gen4_and_cannot_emit_full_reward(self):
++        import fixtures
++        for runtime in RUNTIMES:
++            _, receipts = admission_tests.MemoryAdmission().run_probes(
++                placement=self.gen4, runtime=runtime, development_only=True)
++            worker = mock.Mock(device="CPU-ONLY-MOCK", last_inspect_cost={})
++            worker.timed_call.return_value = .001
++            worker.inspect.return_value = {}
++            worker.diagnostics.return_value = {}
++            with tempfile.TemporaryDirectory() as directory, contextlib.ExitStack() as stack:
++                reports = Path(directory)
++                (reports / "reward.json").write_text('{"reward": 1}')
++                stack.enter_context(mock.patch.object(runtime, "REPORTS", reports))
++                for name, value in (("toolchain_info", {}), ("hardware_info", {}),
++                                    ("preflight_memory", receipts), ("compile_sources", reports),
++                                    ("Worker", worker)):
++                    stack.enter_context(mock.patch.object(runtime, name, return_value=value))
++                stack.enter_context(mock.patch.object(runtime.os, "geteuid", return_value=0))
++                stack.enter_context(mock.patch.object(runtime.pwd, "getpwuid"))
++                stack.enter_context(mock.patch.object(fixtures, "cases",
++                    return_value=[(2, 8, 3, "scattered", True)]))
++                controls = stack.enter_context(mock.patch.object(runtime, "run_identity_stability",
++                    side_effect=AssertionError("Full controls in quick mode")))
++                stdout = io.StringIO()
++                with contextlib.redirect_stdout(stdout):
++                    code = runtime.main(["--quick", "--submission", str(TASK / "environment/workspace/starter")])
++                self.assertEqual(code, 0)
++                quick = json.loads((reports / "quick.json").read_text())
++                self.assertFalse(quick["timing_representative"])
++                self.assertIn("Gen4", quick["hardware_warning"])
++                self.assertNotIn("reward", quick)
++                self.assertFalse((reports / "reward.json").exists())
++                self.assertFalse(json.loads(stdout.getvalue().splitlines()[-1])["timing_representative"])
++                detail = json.loads((reports / "details.json").read_text())
++                self.assertEqual(len(detail["cases"][0]["pairs"]), 4)
++                self.assertEqual(worker.prepare.call_count, 12)
++                self.assertEqual(worker.inspect.call_count, 12)
++                controls.assert_not_called()
++
++    def test_protocol_receipt_changes_when_only_the_allocator_changes(self):
++        import timing_stats
++        runtime = TASK / "environment/workspace/runtime"
++        settings = json.loads((runtime / "settings.json").read_text())
++        original = timing_stats.protocol_receipt(runtime, settings)
++        with tempfile.TemporaryDirectory() as temporary:
++            import shutil
++            copied = Path(temporary) / "runtime"
++            shutil.copytree(runtime, copied)
++            allocator = copied / "mapped_host.h"
++            allocator.write_text(allocator.read_text() + "\n// Different allocation implementation receipt.\n")
++            changed = timing_stats.protocol_receipt(copied, settings)
++        self.assertNotEqual(original["sha256"], changed["sha256"])
++        self.assertNotEqual(original["source_sha256"]["mapped_host.h"],
++                            changed["source_sha256"]["mapped_host.h"])
++        self.assertEqual(original["supervisor_sha256"], changed["supervisor_sha256"])
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_mapped_host.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_mapped_host.py
+@@ -1,4 +1,4 @@
+-"""CPU lifecycle tests of the real allocator, with CUDA registration substituted."""
++"""CPU lifecycle tests of the real allocator, with CUDA ownership substituted."""
+ from pathlib import Path
+ import subprocess
+ import tempfile
+@@ -8,15 +8,16 @@
+ 
+ 
+ class MappedHost(unittest.TestCase):
+-    def test_first_touch_precedes_registration_and_errors_release_resources(self):
++    def test_cuda_owned_mapping_guards_and_error_cleanup(self):
+         cuda = '''#pragma once
+ #include <cstddef>
+ #include <cstdint>
+ using CUdeviceptr = uintptr_t;
+ using CUresult = int;
+-constexpr int CUDA_SUCCESS=0, CU_MEMHOSTREGISTER_DEVICEMAP=2;
+-int cuMemHostRegister(void*, size_t, unsigned);
+-int cuMemHostUnregister(void*);
++constexpr int CUDA_SUCCESS=0, CU_MEMHOSTALLOC_DEVICEMAP=2;
++int cuMemHostAlloc(void**, size_t, unsigned);
++int cuMemFreeHost(void*);
++int cuMemHostGetFlags(unsigned*, void*);
+ int cuMemHostGetDevicePointer(CUdeviceptr*, void*, unsigned);
+ int cuGetErrorName(int, const char**);
+ '''
+@@ -24,31 +25,41 @@
+ #include "mapped_host.h"
+ #include <cassert>
+ #include <cerrno>
+-int failure=0, registrations=0, unregistrations=0;
++#include <sys/mman.h>
++int failure=0, allocations=0, frees=0;
+ void* last=nullptr;
+-int cuMemHostRegister(void* p, size_t bytes, unsigned flags) {
+-  last=p; assert(flags==CU_MEMHOSTREGISTER_DEVICEMAP);
+-  const auto* data=static_cast<const unsigned char*>(p);
+-  for(size_t i=0;i<bytes;++i) assert(data[i]==0x5a);
+-  ++registrations; return failure==1 ? 1 : 0;
++size_t last_bytes=0;
++int cuMemHostAlloc(void** out, size_t bytes, unsigned flags) {
++  assert(flags==CU_MEMHOSTALLOC_DEVICEMAP);
++  if(failure==1) return 1;
++  *out=mmap(nullptr,bytes,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
++  assert(*out!=MAP_FAILED); last=*out; last_bytes=bytes; ++allocations; return 0;
+ }
+-int cuMemHostUnregister(void* p) { assert(p==last); ++unregistrations; return 0; }
++int cuMemFreeHost(void* p) {
++  assert(p==last); assert(munmap(p,last_bytes)==0); ++frees; return 0;
++}
++int cuMemHostGetFlags(unsigned* out, void* p) {
++  assert(p==last); *out=CU_MEMHOSTALLOC_DEVICEMAP | (failure==4 ? 4 : 0);
++  return failure==2 ? 1 : 0;
++}
+ int cuMemHostGetDevicePointer(CUdeviceptr* out, void* p, unsigned) {
+-  *out=reinterpret_cast<CUdeviceptr>(p); return failure==2 ? 1 : 0;
++  *out=reinterpret_cast<CUdeviceptr>(p)+0x100000; return failure==3 ? 1 : 0;
+ }
+ int cuGetErrorName(int, const char** out) { *out="test CUDA failure"; return 0; }
+ void unmapped() { unsigned char state=0; errno=0;
+   assert(mincore(last,4096,&state)==-1 && errno==ENOMEM); }
+ int main() {
+-  { HostBuffer b(8192); assert(b.device==reinterpret_cast<CUdeviceptr>(b.data));
++  { HostBuffer b(8192); assert(b.device==reinterpret_cast<CUdeviceptr>(b.data)+0x100000);
++    assert(b.allocation_flags==CU_MEMHOSTALLOC_DEVICEMAP);
++    for(size_t i=0;i<b.size;++i) assert(b.data[i]==0x5a);
+     assert(b.guards()); b.data[-1]=0; assert(!b.guards()); b.reset_guards();
+     assert(b.guards()); b.data[b.size]=0; assert(!b.guards()); }
+-  assert(registrations==1 && unregistrations==1); unmapped();
+-  for(failure=1;failure<=2;++failure) {
++  assert(allocations==1 && frees==1); unmapped();
++  for(failure=1;failure<=4;++failure) {
+     bool raised=false; try { HostBuffer b(8192); } catch(const std::runtime_error&) { raised=true; }
+     assert(raised); unmapped();
+   }
+-  assert(registrations==3 && unregistrations==2);
++  assert(allocations==4 && frees==4);
+ }
+ '''
+         with tempfile.TemporaryDirectory(prefix="hicache-mapped-test-") as tmp:
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
+@@ -19,7 +19,8 @@
+ 
+ 
+ class MemoryAdmission(unittest.TestCase):
+-    def run_probes(self, fault=None, placement=None, runtime=evaluate, cold=None):
++    def run_probes(self, fault=None, placement=None, runtime=evaluate, cold=None,
++                   development_only=False):
+         seen = []
+ 
+         def start(command, **kwargs):
+@@ -44,7 +45,8 @@
+ 
+         with tempfile.TemporaryDirectory() as directory, \
+              mock.patch.object(runtime.subprocess, "Popen", side_effect=start):
+-            result = runtime.preflight_memory(Path(directory), time.monotonic() + 60)
++            result = runtime.preflight_memory(Path(directory), time.monotonic() + 60,
++                                               development_only=development_only)
+         return seen, result
+ 
+     def test_faulting_accesses_have_separate_processes_and_health_checks(self):
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,7 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-paired-median-v12")
++        self.assertEqual(receipts[0]["version"], "trusted-order-paired-median-pinned-v13")
+         self.assertIn("native_io.cpp",receipts[0]["source_sha256"])
+         self.assertIn("native_io.py",receipts[0]["source_sha256"])
+         self.assertIn("active_link.h",receipts[0]["source_sha256"])
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
+@@ -37,6 +37,7 @@
+             stack.enter_context(mock.patch.object(evaluate.os, "geteuid", return_value=0))
+             stack.enter_context(mock.patch.object(evaluate.pwd, "getpwuid", return_value=object()))
+             stack.enter_context(mock.patch.object(evaluate, "preflight_memory", return_value=[]))
++            stack.enter_context(mock.patch.object(evaluate, "require_gen5_x16", return_value=True))
+             stack.enter_context(mock.patch.object(evaluate, "toolchain_info", return_value={"nvcc": "test-only"}))
+             stack.enter_context(mock.patch.object(evaluate, "hardware_info", return_value={}))
+             stack.enter_context(mock.patch.object(evaluate, "compile_sources", return_value=Path(temporary) / "mock.cubin"))
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -16,7 +16,7 @@
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "environment/workspace/runtime"))
+ from fixtures import cases, regression_cases
+-from timing_stats import pair_count, summarize_pairs
++from timing_stats import PROTOCOL_VERSION, pair_count, summarize_pairs
+ from stability import CONTROL_PAIRS, CONTROL_WARMUPS, summarize_identity, summarize_controls
+ 
+ 
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-paired-median-v12":
++            if protocol["version"] != PROTOCOL_VERSION:
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -15,26 +15,25 @@
+ description = "Clipped linear normalization of geometric-mean paired proposal-suite complete-call speedup; target is provisional pending hosted qualification and agent calibration."
+ direction = "higher_better"
+ theoretical_best = 1.0
+-# PROVISIONAL for the CPU-input-reuse revision: the source/transport receipt
+-# changed. The af936cb measured statistics describe the preceding evaluator,
+-# not this revision. Keep those observations in solution/REFERENCE_RESULTS.md;
+-# these zero placeholders are replaced by the next official baseline write-back.
++# Measured by baseline collection 41498073106 on the d39640191 runtime.
++# The statistics-only writeback is f80c096. Standard deviations are sample std.
++# Preserve these recorded values until an official replacement is measured.
+ baseline_validation = { mean = 0.00898151698495, std = 0.00798686108074, runs = 3, provider = "daytona" }
+ baseline_test = { mean = 0.00309406742408, std = 0.0050451096846, runs = 3, provider = "daytona" }
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean over 24 proposal-suite ratios of order-specific 25th-percentile complete-call latencies; every proposal case has equal weight."
++description = "Geometric mean over 24 equally weighted cases of exp((m0 + m1)/2), where each m is an execution-order median paired log baseline-to-submission latency ratio."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+ name = "latency_ms"
+-description = "Arithmetic mean of order-balanced 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
++description = "Arithmetic mean over 24 primary cases of the geometric mean of the two order-specific log-space median candidate complete-call latencies."
+ direction = "lower_better"
+ 
+ [[metadata.metrics]]
+ name = "payload_gbps"
+-description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by order-balanced 25th-percentile candidate complete-call time, in decimal GB/s."
++description = "Arithmetic mean over 24 primary cases of payload bytes divided by the corresponding order-balanced log-space median candidate complete-call latency, in decimal GB/s."
+ direction = "higher_better"
+ 
+ [agent]
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -115,20 +115,22 @@
+ regions. This transport does not replace full comparison with a digest.
+ 
+ Before allocating the retained host pool, the worker attempts to bind its CPUs
+-and memory policy to the GPU-local NUMA node. It maps anonymous CPU memory,
+-writes every page on that affinity and registers the pool with CUDA. This makes
+-first touch explicit even when memory-policy syscalls are denied; it does not
+-prove NUMA locality. Both modules retain the same pool. The admission probe uses
+-the same registration path. The report records affinity, binding errors,
++and memory policy to the GPU-local NUMA node. CUDA allocates a cacheable pinned
++pool with CU_MEMHOSTALLOC_DEVICEMAP; the worker checks the returned flags and
++obtains its device mapping. There is no allocation-backend fallback. This
++standardizes the allocation API and caching flags, but does not prove physical
++NUMA locality or equal bandwidth on different machines. Both modules retain the
++same pool. The admission probe uses the same allocation path. The report records
++affinity, binding errors, allocation flags,
+ allocation method, PCIe link speed/width and sampled destination-page locations.
+ Denied topology queries remain explicit. Per-call payload bandwidth and
+ per-order median ratios are retained. Every raw sample and correctness result
+ is retained, including both tails of the latency distribution.
+-The agent-visible developer evaluator records and prints a warning for a
+-different or unverifiable PCIe link, then continues validation. Protected
+-evaluation requires consistent Gen5 x16 receipts from the pre-submission GPU
+-probes and classifies a mismatch as an unsupported environment, not an invalid
+-submission. Both evaluators enforce the same memory-isolation admission probes.
++Full validation requires an observed Gen5 x16 PCIe link. Quick validation also
++accepts a consistently observed Gen4 x16 link, labels its timing unrepresentative
++of full validation, and writes quick.json only. Unknown links, reduced width,
++changing receipts and full validation on Gen4 remain unsupported. Memory
++isolation admission remains required in every mode before candidate execution.
+ 
+ Full validation reports the approved proposal's 24 performance workloads and
+ four correctness edge cases. All 24 performance cases, including the fifteen
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -52,11 +52,12 @@
+     """Checked measurements failed stability and provide no performance result."""
+ 
+ 
+-def require_gen5_x16(probes):
++def require_gen5_x16(probes, *, development_only=False):
+     """Admit only the measured GPU's full-width Gen5 PCIe host class."""
+     if len(probes) != 8:
+         raise EnvironmentUnsupported("GPU PCIe link admission is incomplete")
+     pci_addresses = set()
++    observed_links = set()
+     for probe in probes:
+         receipts = [line.removeprefix("PLACEMENT ") for line in probe["guard_log"].splitlines()
+                     if line.startswith("PLACEMENT ")]
+@@ -72,18 +73,25 @@
+             raise EnvironmentUnsupported(f"GPU PCIe link receipt malformed ({probe['probe']})") from exc
+         if not isinstance(pci, str) or not pci:
+             raise EnvironmentUnsupported(f"GPU PCIe device identity unavailable ({probe['probe']})")
++        if not isinstance(speed, str) or not isinstance(width, str):
++            raise EnvironmentUnsupported(f"GPU PCIe link receipt malformed ({probe['probe']})")
+         probe["pcie_link"] = {"pci": pci, "speed": speed, "width": width}
+         pci_addresses.add(pci)
++        observed_links.add((speed, width))
+         if observation != "after_trusted_d2h_warmup":
+             raise EnvironmentUnsupported("GPU PCIe link receipt was not refreshed after trusted activation")
+-        if speed != "32.0 GT/s PCIe" or width != "16":
++        development_link = development_only and speed == "16.0 GT/s PCIe" and width == "16"
++        if (speed != "32.0 GT/s PCIe" or width != "16") and not development_link:
+             raise EnvironmentUnsupported(
+                 f"GPU PCIe Gen5 x16 required; {probe['probe']} observed {speed!r} x{width!s}")
+     if len(pci_addresses) != 1:
+         raise EnvironmentUnsupported("GPU PCIe device changed during admission")
+-
+-
+-def preflight_memory(directory, deadline):
++    if len(observed_links) != 1:
++        raise EnvironmentUnsupported("GPU PCIe link changed during admission")
++    return observed_links == {("32.0 GT/s PCIe", "16")}
++
++
++def preflight_memory(directory, deadline, *, development_only=False):
+     """No submitted module is loaded. An expected fault gets a fresh process."""
+     results = []
+     probes = ("mapped", "stack-read", "stack-write", "heap-read", "heap-write",
+@@ -111,7 +119,7 @@
+                                      f"{detail[-16000:]} {output[-1024:]!r}")
+         results.append({"probe": kind, "outcome": "allowed" if kind == "mapped" else "blocked",
+                         "guard_log": detail})
+-    require_gen5_x16(results)
++    require_gen5_x16(results, development_only=development_only)
+     return results
+ 
+ 
+@@ -698,7 +706,12 @@
+         directory = Path(temp)
+         directory.chmod(0o711)
+         try:
+-            report["memory_admission"] = preflight_memory(directory, deadline)
++            report["memory_admission"] = preflight_memory(directory, deadline, development_only=quick)
++            report["timing_representative"] = require_gen5_x16(
++                report["memory_admission"], development_only=quick)
++            if not report["timing_representative"]:
++                report["pcie_link_warning"] = (
++                    "Gen4 x16: quick development feedback only; full validation requires Gen5 x16")
+         finally:
+             for log in directory.glob("memory-*.log"):
+                 (REPORTS / log.name).write_bytes(log.read_bytes())
+@@ -838,6 +851,8 @@
+     result = {"invalid": 0, "speedup": speedup,
+               "latency_ms": 1000 * statistics.mean(case["candidate_seconds"] for case in scored),
+               "payload_gbps": statistics.mean(case["payload_bytes"] / case["candidate_seconds"] / 1e9 for case in scored)}
++    if quick and report.get("timing_representative") is False:
++        result.update(timing_representative=False, hardware_warning=report["pcie_link_warning"])
+     report.update(status="valid", result=performance_feedback(result))
+     return result
+ 
+--- a/tasks/hicache-page-writeback/tests/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/tests/runtime/fixtures.py
+@@ -8,7 +8,7 @@
+ 
+ TOKENS = 8192
+ PAGE = 64
+-# Approved proposal, section 04: all eight geometries and all three mapping
++# Performance workload matrix: all eight geometries and all three mapping
+ # classes contribute equally to performance. Large cases are not advisory.
+ GEOMETRIES = ((16, 256, 4), (16, 1024, 4), (32, 256, 8),
+               (32, 1024, 16), (64, 512, 16), (16, 2048, 64),
+--- a/tasks/hicache-page-writeback/tests/runtime/mapped_host.h
++++ b/tasks/hicache-page-writeback/tests/runtime/mapped_host.h
+@@ -1,48 +1,44 @@
+-// Allocate and first-touch on the already GPU-local CPU affinity before pinning.
++// One CUDA-owned, cacheable pinned allocation path for every mapped host pool.
+ #pragma once
+ #include <cuda.h>
+ #include <algorithm>
+ #include <cstddef>
+ #include <cstring>
+ #include <stdexcept>
+-#include <sys/mman.h>
+ 
+ class HostBuffer {
+   static constexpr size_t GUARD_BYTES = 4096;
+-  bool registered_ = false;
+   void release() noexcept {
+-    if (registered_) cuMemHostUnregister(allocation);
+-    if (allocation) munmap(allocation, size + 2 * GUARD_BYTES);
++    if (allocation) cuMemFreeHost(allocation);
+     allocation = nullptr;
+-    registered_ = false;
+   }
+   static void checked(CUresult code) {
+     if (code == CUDA_SUCCESS) return;
+     const char* name = nullptr;
+     cuGetErrorName(code, &name);
+-    throw std::runtime_error(name ? name : "CUDA host registration failed");
++    throw std::runtime_error(name ? name : "CUDA pinned host allocation failed");
+   }
+  public:
+   unsigned char* allocation = nullptr;
+   unsigned char* data = nullptr;
+   CUdeviceptr device = 0;
++  unsigned allocation_flags = 0;
+   size_t size;
+   explicit HostBuffer(size_t bytes) : size(bytes) {
+-    void* p = mmap(nullptr, size + 2 * GUARD_BYTES, PROT_READ | PROT_WRITE,
+-                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+-    if (p == MAP_FAILED) throw std::runtime_error("Host pool mmap failed");
++    void* p = nullptr;
++    checked(cuMemHostAlloc(&p, size + 2 * GUARD_BYTES, CU_MEMHOSTALLOC_DEVICEMAP));
+     allocation = static_cast<unsigned char*>(p);
+     data = allocation + GUARD_BYTES;
+-    // A nonzero write faults in every page before the CUDA driver pins it.
+-    // This is first-touch placement, not a claim that mbind was permitted.
+-    std::memset(allocation, 0x5a, size + 2 * GUARD_BYTES);
+     try {
+-      checked(cuMemHostRegister(allocation, size + 2 * GUARD_BYTES,
+-                                CU_MEMHOSTREGISTER_DEVICEMAP));
+-      registered_ = true;
++      checked(cuMemHostGetFlags(&allocation_flags, allocation));
++      if (allocation_flags != CU_MEMHOSTALLOC_DEVICEMAP)
++        throw std::runtime_error("Unexpected CUDA pinned host allocation flags");
+       CUdeviceptr base = 0;
+       checked(cuMemHostGetDevicePointer(&base, allocation, 0));
+       device = base + GUARD_BYTES;
++      // Keep ordinary CPU caching: every call resets and reads the whole pool.
++      // WC allocations make those required CPU reads prohibitively expensive.
++      std::memset(allocation, 0x5a, size + 2 * GUARD_BYTES);
+     } catch (...) { release(); throw; }
+   }
+   HostBuffer(const HostBuffer&) = delete;
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -4,6 +4,8 @@
+ import hashlib
+ import json
+ import ast
++
++PROTOCOL_VERSION = "trusted-order-paired-median-pinned-v13"
+ 
+ 
+ def trimmed_log_mean(ratios):
+@@ -75,10 +77,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-paired-median-v12",
++        "version": PROTOCOL_VERSION,
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h", "mapped_host.h")},
+         # Bind the complete CPU request/response path. Hardware admission
+         # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -218,7 +218,8 @@
+   }
+ 
+   void report_placement() const {
+-    std::cerr << "DESTINATION_NUMA {\"allocation\":\"mmap_first_touch_then_cuda_register\",\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
++    std::cerr << "DESTINATION_NUMA {\"allocation\":\"cuda_host_alloc_cacheable_mapped\",\"allocation_flags\":"
++              << destination[0]->allocation_flags << ",\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
+               << ",\"v\":" << placement::sample_nodes(destination[1]->data, pool_bytes) << "}\n";
+   }
+ 

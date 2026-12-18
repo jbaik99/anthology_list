@@ -1,0 +1,116 @@
+[
+  {
+    "trial": "run-1",
+    "split": "validation",
+    "status": "environment_unsupported",
+    "cases": 0,
+    "result": null,
+    "large_speedup": null,
+    "large_worst_speedup": null,
+    "large_slower_cases": 0,
+    "submission_sha256": "d213945af109a14e34633416292cdb41bf174f848e691e0b0678f119d178bf89",
+    "placement": {
+      "gpu_numa_node": null,
+      "pcie_link_speed": null,
+      "pcie_link_width": null,
+      "cpu_bound": null,
+      "memory_bound": null
+    }
+  },
+  {
+    "trial": "run-2",
+    "split": "validation",
+    "status": "valid",
+    "cases": 43,
+    "result": {
+      "invalid": 0,
+      "speedup": 1.0595524208943745,
+      "latency_ms": 0.3666788541666667,
+      "payload_gbps": 37.18741112047613
+    },
+    "large_speedup": 0.9857987383757361,
+    "large_worst_speedup": 0.7567091150320968,
+    "large_slower_cases": 10,
+    "submission_sha256": "d213945af109a14e34633416292cdb41bf174f848e691e0b0678f119d178bf89",
+    "placement": {
+      "gpu_numa_node": -1,
+      "pcie_link_speed": "32.0 GT/s PCIe",
+      "pcie_link_width": "16",
+      "cpu_bound": false,
+      "memory_bound": false
+    },
+    "reward": 1.0
+  },
+  {
+    "trial": "run-2",
+    "split": "test",
+    "status": "valid",
+    "cases": 43,
+    "result": {
+      "invalid": 0,
+      "speedup": 1.0468929226378851,
+      "latency_ms": 0.38784216666666665,
+      "payload_gbps": 35.207766440387886
+    },
+    "large_speedup": 0.9569215127014051,
+    "large_worst_speedup": 0.9374828560983601,
+    "large_slower_cases": 15,
+    "submission_sha256": "d213945af109a14e34633416292cdb41bf174f848e691e0b0678f119d178bf89",
+    "placement": {
+      "gpu_numa_node": -1,
+      "pcie_link_speed": "32.0 GT/s PCIe",
+      "pcie_link_width": "16",
+      "cpu_bound": false,
+      "memory_bound": false
+    },
+    "reward": 0.9378584527577019
+  },
+  {
+    "trial": "run-3",
+    "split": "validation",
+    "status": "valid",
+    "cases": 43,
+    "result": {
+      "invalid": 0,
+      "speedup": 1.0632679939805416,
+      "latency_ms": 0.3690202083333333,
+      "payload_gbps": 37.16859750009589
+    },
+    "large_speedup": 0.9394157746823351,
+    "large_worst_speedup": 0.622621203611698,
+    "large_slower_cases": 14,
+    "submission_sha256": "d213945af109a14e34633416292cdb41bf174f848e691e0b0678f119d178bf89",
+    "placement": {
+      "gpu_numa_node": -1,
+      "pcie_link_speed": "32.0 GT/s PCIe",
+      "pcie_link_width": "16",
+      "cpu_bound": false,
+      "memory_bound": false
+    },
+    "reward": 1.0
+  },
+  {
+    "trial": "run-3",
+    "split": "test",
+    "status": "valid",
+    "cases": 43,
+    "result": {
+      "invalid": 0,
+      "speedup": 1.061050459992251,
+      "latency_ms": 0.35408737500000004,
+      "payload_gbps": 39.63978687410867
+    },
+    "large_speedup": 0.9268621625084678,
+    "large_worst_speedup": 0.856869519686855,
+    "large_slower_cases": 15,
+    "submission_sha256": "d213945af109a14e34633416292cdb41bf174f848e691e0b0678f119d178bf89",
+    "placement": {
+      "gpu_numa_node": 1,
+      "pcie_link_speed": "32.0 GT/s PCIe",
+      "pcie_link_width": "16",
+      "cpu_bound": true,
+      "memory_bound": false
+    },
+    "reward": 1.0
+  }
+]

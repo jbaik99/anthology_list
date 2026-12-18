@@ -1,0 +1,35 @@
+{
+  "cpu_tests": {
+    "count": 79,
+    "exit": 0
+  },
+  "cpu_indexing": {
+    "kernels": 9,
+    "specialized_shapes": 12,
+    "generic_single_empty": true,
+    "order_statistic_subsets": 1024
+  },
+  "cpu_strided_descriptors": {
+    "cases": 76,
+    "exact_copy_disjointness_bounds": true
+  },
+  "h100_compilation": {
+    "new_kernel_registers": 32,
+    "spill_bytes": 0,
+    "ptx_admission_patterns": "pass"
+  },
+  "worker_cpu_cross_compile": "pass",
+  "static_checks": {
+    "pass": 25,
+    "warn": 1,
+    "fail": 0,
+    "warning": "existing evaluate.py reward-name advisory",
+    "local_python": "3.10 with tomli 2.2.1 tomllib compatibility import"
+  },
+  "syntax_mirrors_whitespace": "pass",
+  "gpu_execution": false,
+  "performance_target_established": false,
+  "commit_created": false,
+  "push_performed": false,
+  "source_base": "83679cd3d2d736173336b7fc0d7b43855cb3fa38"
+}

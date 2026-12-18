@@ -1,0 +1,15 @@
+test_failed_input_stage_cannot_leave_previous_fixture_marked_loaded (test_order_preparation.BalancedPreparation) ... ok
+test_new_pair_refreshes_transport_even_when_fixture_object_is_reused (test_order_preparation.BalancedPreparation) ... ok
+test_pair_stages_once_then_both_calls_do_identical_worker_resets (test_order_preparation.BalancedPreparation) ... ok
+test_staging_once_still_resets_answer_destination_before_second_call (test_order_preparation.BalancedPreparation) ... ok
+test_balanced_in_each_block_and_for_complete_run (test_order_preparation.PredeclaredOrder) ... ok
+test_both_runtime_receipts_bind_the_new_schedule (test_order_preparation.PredeclaredOrder) ... ok
+test_fixed_latency_ratio_and_every_observation_are_preserved (test_order_preparation.PredeclaredOrder) ... ok
+test_medium_identity_uses_the_same_fixed_192_pairs_and_full_checks (test_order_preparation.PredeclaredOrder) ... ok
+test_reproducible_without_a_timing_or_submission_argument (test_order_preparation.PredeclaredOrder) ... ok
+test_single_correctness_pair_requires_explicit_permission (test_order_preparation.PredeclaredOrder) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.834s
+
+OK

@@ -1,0 +1,14 @@
+{
+  "approved_scope": "commit and push local-ready-v7.patch; after static/no-op pass, one /run baseline environment=both trials=3; after six valid results, /review",
+  "commit": "c4cc99a4f12e660f1bd3c69cd3f4fe0fb26a711a",
+  "branch": "task/hicache-page-writeback",
+  "pr": "https://github.com/anthology-research/inference-optimization-1/pull/297",
+  "push_complete": true,
+  "profile": "tma_rows",
+  "profile_changed": false,
+  "baseline_requested": false,
+  "review_requested": false,
+  "reference_forbidden": true,
+  "additional_control_collection_forbidden": true,
+  "qa_pass_not_established": true
+}

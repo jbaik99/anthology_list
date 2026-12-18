@@ -1,0 +1,426 @@
+[
+  {
+    "path": "environment/Dockerfile",
+    "sha256": "16345f3c3fff419d90315cd6449911545e40e1c5aa17a7e6bbdb981ebbc7351c"
+  },
+  {
+    "path": "environment/workspace/plan_schema.json",
+    "sha256": "a820376ce2301e64e0abb8b8ad3f96cd7c97048a76dd3ba3f5ce9698f7dbd0dc"
+  },
+  {
+    "path": "environment/workspace/provenance/SGLANG-LICENSE",
+    "sha256": "1495e1e757ef4d0925a2350563cf5754bb23c51701a8ec4fb3c5cdcbedae6747"
+  },
+  {
+    "path": "environment/workspace/provenance/SGLANG.md",
+    "sha256": "f3b3f387cfbc34ecd8d21752dc7301fada4b808e168710a63d126898c1e8bda9"
+  },
+  {
+    "path": "environment/workspace/runtime/CONTRACT.md",
+    "sha256": "f8c8f718c869607798dcd763910de8f1208df991e665480828dfa8e30edd18e4"
+  },
+  {
+    "path": "environment/workspace/runtime/bootstrap.cpp",
+    "sha256": "d626af485f76561e1ff00a45f3bc31ed0926e08467fb8d018470e7df539026d7"
+  },
+  {
+    "path": "environment/workspace/runtime/bytecheck.py",
+    "sha256": "c9d5951d7065c78d9d1871ca998710e8185615c4845a1fb61215a59bce3d6bd0"
+  },
+  {
+    "path": "environment/workspace/runtime/control.h",
+    "sha256": "7ec2dda143ef7c191725dbe7998e84c81314e31a32597bcab317dca87bec999d"
+  },
+  {
+    "path": "environment/workspace/runtime/copy_runs.h",
+    "sha256": "54d149406b1d1c9a0f827a2fa8cbccc07a3c16a7e9433c5da449bceb7fb15819"
+  },
+  {
+    "path": "environment/workspace/runtime/cpu_placement.py",
+    "sha256": "5cbdd4f4d15051c99a5a8e570acdd8bb6c52bbd0b569a232baddac85e952b5e0"
+  },
+  {
+    "path": "environment/workspace/runtime/evaluate.py",
+    "sha256": "73b9512069e0fb84cd3c6785944d1287237914cd95344f550e8b8878b3c183d1"
+  },
+  {
+    "path": "environment/workspace/runtime/evaluate_entry.py",
+    "sha256": "d7f3274574bfb92a0cf406acc6a3d5fdc6c2f33deda0f25fb2d331ffc55d1110"
+  },
+  {
+    "path": "environment/workspace/runtime/fixtures.py",
+    "sha256": "03e85d8b5c88be415dff903bc529dae9a984eea337946974706d98fe42a84c24"
+  },
+  {
+    "path": "environment/workspace/runtime/memory_probe.h",
+    "sha256": "85feea1f23fc79a0fd00347a12cfc5e1d1273f1ed589f8f68dee2ad846f09136"
+  },
+  {
+    "path": "environment/workspace/runtime/placement.h",
+    "sha256": "448bcd616a56c822903fe16800ba33525b0295366c46239da8a216bb4f0d03fa"
+  },
+  {
+    "path": "environment/workspace/runtime/plan.py",
+    "sha256": "2463d2dffc961d681a9382a5272440247272dc62b833bd0298e571a51e91f5c1"
+  },
+  {
+    "path": "environment/workspace/runtime/settings.json",
+    "sha256": "939d29bac67770d1b1eda64b3f5445f7878cc4fbc7fd7dae45e8cd312fda1938"
+  },
+  {
+    "path": "environment/workspace/runtime/suite.json",
+    "sha256": "782eaf767980f5e31778b8e820d241d1a357229ba6c128f5c02bb56907137870"
+  },
+  {
+    "path": "environment/workspace/runtime/transport.h",
+    "sha256": "9b3b98a50cf389fae73d5de5f3f34e081168eef5a675ceb8dd0e4b2f77f02e3a"
+  },
+  {
+    "path": "environment/workspace/runtime/transport.py",
+    "sha256": "9c877af9b6708b0d48379ce18ab8911957d7c3adbb08a431fbd3ce641fd9c867"
+  },
+  {
+    "path": "environment/workspace/runtime/uvm_guard/PROVENANCE.md",
+    "sha256": "20e804d3f027e239283e7ba042c147088e4924eec70c7b6dbe712646c2f5e97c"
+  },
+  {
+    "path": "environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md",
+    "sha256": "01c6ee1424d4c69cdb313ff9c72fecf1fe4b34ba83bc0e4653647505fbf74e99"
+  },
+  {
+    "path": "environment/workspace/runtime/uvm_guard/driver_adapter.h",
+    "sha256": "79231fc7046247ee513617dcd76fb21cf236b8f061cf52d803936fca5cda0093"
+  },
+  {
+    "path": "environment/workspace/runtime/uvm_guard/guard.cc",
+    "sha256": "8dbeb073b59fbfb2a0c29cf465f726b3c6b782f68cbe4b451bd730f88dca067d"
+  },
+  {
+    "path": "environment/workspace/runtime/uvm_guard/guard.h",
+    "sha256": "249ad57974961b94dbae611310487f69fc320eac15f75c10c8ca5b9b0f404d4b"
+  },
+  {
+    "path": "environment/workspace/runtime/worker.cpp",
+    "sha256": "4f483295cc2ebce3cb6dfa3fa8f78b33c6584a83daeedd97ee913454081dab7c"
+  },
+  {
+    "path": "environment/workspace/starter/kernels.cu",
+    "sha256": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13"
+  },
+  {
+    "path": "environment/workspace/starter/plan.json",
+    "sha256": "dd8399a74259979c7c3c2a5583d12c3154625626357c88cc12436205d151360e"
+  },
+  {
+    "path": "environment/workspace/starter/summary.md",
+    "sha256": "99615db71419666edb0115e00d06b72e810b047fa47fd7891f6f3429ff08ef31"
+  },
+  {
+    "path": "environment/workspace/validation/val.sh",
+    "sha256": "c27fc47f563a5a6ffb4494e535279ad2175067feb1262469069f35ee7fdab4a3"
+  },
+  {
+    "path": "environment/workspace/writeback_abi.cuh",
+    "sha256": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a"
+  },
+  {
+    "path": "instruction.md",
+    "sha256": "de6fd44a64ea183a2bafebe5301cfd99234f679a88eb2e5f55f9716b23cf96c7"
+  },
+  {
+    "path": "solution/AUTHOR_NOTES.md",
+    "sha256": "ffb76cb688316a855b74fb4a1d996185b476214d9ed6307f442cdf3dc0394cac"
+  },
+  {
+    "path": "solution/author_checks/cpu_transport_worker.cpp",
+    "sha256": "51632cc1e13920d934a7c17adba7f749c2767d73f52bcfec5977c5762abb7402"
+  },
+  {
+    "path": "solution/author_checks/guard_test.cpp",
+    "sha256": "af605392bf913d182cb6b292427951afc155121b19cca421481222771434ed75"
+  },
+  {
+    "path": "solution/author_checks/test_bytecheck.py",
+    "sha256": "071c7bc2e42303c7805913cd1d8e6190b2522afe57cacaa0a543d8e3a509c4b2"
+  },
+  {
+    "path": "solution/author_checks/test_control_input.py",
+    "sha256": "7a55d2b0215f0a7975e506e28d3f4cc24baed94a4671677fd2f1a63fb33aa860"
+  },
+  {
+    "path": "solution/author_checks/test_cpu_contract.py",
+    "sha256": "8d07ceafb6e8b9e34c694d15cfbb39e8c4dc9897d907900a33979330c7d1176d"
+  },
+  {
+    "path": "solution/author_checks/test_host_receipt.py",
+    "sha256": "fcde14d13fc72e881ba2b3c286ef28ffce859cb464e39abe2961b48b152a7c7d"
+  },
+  {
+    "path": "solution/author_checks/test_memory_admission.py",
+    "sha256": "2a1ac9666d86f2e0d70296a86a42d78990177a7c57604beab2c0c8d7db3a216c"
+  },
+  {
+    "path": "solution/author_checks/test_probe_package.py",
+    "sha256": "dc1347e36f778d84753441a8484531b857aba64a90d8b2d6ca5f77141f6efba8"
+  },
+  {
+    "path": "solution/author_checks/test_qualification.py",
+    "sha256": "ba7a9909ac85b8bb68ac77741b25680ef39c5d07e94b85d159366fa8edb2db5c"
+  },
+  {
+    "path": "solution/author_checks/test_recovery_probe.py",
+    "sha256": "60e3d4cd5caac4c4366aa4e041d0b8b3a3621bc3cf127e569f9268e256e8ec24"
+  },
+  {
+    "path": "solution/author_checks/test_research_probe.py",
+    "sha256": "f1d14ae77bbbc0afd870ab61bf05882f1b2cfd991b14e569b8ec304a29d8b860"
+  },
+  {
+    "path": "solution/author_checks/test_review_regressions.py",
+    "sha256": "e41dc456a798107251bb9278e30e22badf6622fd489f2bcb76791df3980bb2fa"
+  },
+  {
+    "path": "solution/author_checks/test_timing_probe.py",
+    "sha256": "945b064c3f50ffb81d1dd1ad2c5346557fde9dbd17561173559e93a73ebe9c94"
+  },
+  {
+    "path": "solution/author_checks/test_warmup.py",
+    "sha256": "4b440eb3d2117325bb885e070c056088d9eda445a688de55d1881762652ebd15"
+  },
+  {
+    "path": "solution/author_checks/warp_index_test.cpp",
+    "sha256": "2348b6672d0cb6af4cc22f96eeacf128f0ec162d8ed0fa1bc9ea693be8e42276"
+  },
+  {
+    "path": "solution/baseline.sh",
+    "sha256": "483bd2d713c83c4fe476a6836eee327e518248338489e837d5629c2ae85bbb88"
+  },
+  {
+    "path": "solution/comparator/OPTIMIZATION_NOTES.md",
+    "sha256": "e7e96f95760654a2e71e0f92074de7114e0c856dc73809fbb29c26d6af3a186a"
+  },
+  {
+    "path": "solution/comparator/RESEARCH.md",
+    "sha256": "47e9edcc7da18c69d6b2bc3206859ce196d61067cc77d705234acace794e64db"
+  },
+  {
+    "path": "solution/comparator/direct_vector.cuh",
+    "sha256": "3168b281ab4e3afae582ca6a2a06a0308d535ab1abf244074cfaa0d3a9609080"
+  },
+  {
+    "path": "solution/comparator/kernels.cu",
+    "sha256": "5c24c17fc4203c50f24e9a46c519d76f7942d35007f2ab873e100df12f765bb4"
+  },
+  {
+    "path": "solution/comparator/plan.json",
+    "sha256": "a4c156c6905f31a8873ffe42f9d59fd576ffef6a6d45b3a2a9ddac044b44e6c1"
+  },
+  {
+    "path": "solution/comparator/subwarp.cuh",
+    "sha256": "ce0eae3e11576937db6200cf4643c9ecd979939a4039780bb58b197b4fbf8f50"
+  },
+  {
+    "path": "solution/comparator/summary.md",
+    "sha256": "4bbd548b99b26f2a22e4ab10192abcb719309391219bb07fca3076e3ee2b47ea"
+  },
+  {
+    "path": "solution/comparator/warp_vector.cuh",
+    "sha256": "4406298b4bdbf1876d0c0b9a032ef2982e34879525484e500d152a32a0561860"
+  },
+  {
+    "path": "solution/negative_controls/kernels.cu",
+    "sha256": "e1fa0a2d6d20c8abf44b7434a741c8ded6d2814874e3f860406cb603fef8088e"
+  },
+  {
+    "path": "solution/negative_controls/make_control.py",
+    "sha256": "6e1d09332cdc19b6430eeb1da20976547b26b4d7016d6e45b9d9c5c51938a976"
+  },
+  {
+    "path": "solution/provenance/HISTORICAL_AUTHOR_NOTES.md",
+    "sha256": "3759dc05bdb06b57b01c423e59a7ba6aba2a6f2803e57eb3e03d20e1e5e7874d"
+  },
+  {
+    "path": "solution/provenance/UVM_PROVENANCE.md",
+    "sha256": "ebfa55c435660d9a253792874d622eaafdc1d41270aae5b4ee37b7399cb69db9"
+  },
+  {
+    "path": "solution/provenance/UVM_UPSTREAM_AUDIT.md",
+    "sha256": "e5dfa6bee1ac1415eacd5519a626e5e04b66230d45b8b46aa8ff1a66f316a022"
+  },
+  {
+    "path": "solution/qualification/analyze_qualification.py",
+    "sha256": "f0b0eb0a411faed297fbe880509c6cbacc9d7dc22e350300b2ac216b4f91ac5a"
+  },
+  {
+    "path": "solution/qualification/benchmark_oracle.py",
+    "sha256": "6fc6d801ca91e318e09f5384aef7905dfdf59b6a62e163517cf97fddd8a2afdb"
+  },
+  {
+    "path": "solution/qualification/estimate_budget.py",
+    "sha256": "537917506a3bf1cf05570d84408795406035271e70f70d1c8bc0bb75896ac53d"
+  },
+  {
+    "path": "solution/qualification/host_receipt.py",
+    "sha256": "73cffd7874a3040c00f00df7dbec33a8432652a4bd1bc3b2c8989ca771e56b6f"
+  },
+  {
+    "path": "solution/qualification/link_probe.cpp",
+    "sha256": "22142b9779cb00e92a8f6214eba757e7d50e1de630683de7de764e33cbdc1c0d"
+  },
+  {
+    "path": "solution/qualification/package_probe.py",
+    "sha256": "cff7a789d62094b95b49f7d7766bab23a7d881e56389a1ca4c69ed078b56ead1"
+  },
+  {
+    "path": "solution/qualification/probe.py",
+    "sha256": "3b1b69e69a4dbaa1362d1a163569775fff12a54f657bebe78598dc11cf793cb7"
+  },
+  {
+    "path": "solution/qualification/qualify.py",
+    "sha256": "e43bbf7ad2bd9d4ec9465c9ce2deaeacc2d0ffee22eebb053c8df50a35662070"
+  },
+  {
+    "path": "solution/qualification/recovery_probe.py",
+    "sha256": "9170eaae47b6fd32368a890c482b8a3990ae4a3e5aac3f6ef54cc5b251a82915"
+  },
+  {
+    "path": "solution/qualification/research-existing-plan.json",
+    "sha256": "5f625f731aeacce3f0fd4594780adc0f6c5b11fdc6abed1d4ec2c4d6fa05b2c4"
+  },
+  {
+    "path": "solution/qualification/research_probe.py",
+    "sha256": "ddbc6427860158a44cb3513280646afa46859cb094e0c8fd12c3287d87b29666"
+  },
+  {
+    "path": "solution/qualification/timing_probe.py",
+    "sha256": "9a5084fe311c3e1cae2e9ac9f17db2c6966925e000a01202e571f00792458f25"
+  },
+  {
+    "path": "solution/solve.sh",
+    "sha256": "63c9935d2325d1cf2a9c205acfc2073dc87791c769e80b5c34725bfec82b108b"
+  },
+  {
+    "path": "task.toml",
+    "sha256": "7fcefffbcc6b4860712c41fa226cdaf5b2cb9b596f0d3a5a8c729534b506960c"
+  },
+  {
+    "path": "tests/Dockerfile",
+    "sha256": "c1db5acc2fd1f73536c68101a406c714377e4373980611b3a053173a16d627b0"
+  },
+  {
+    "path": "tests/provenance/SGLANG-LICENSE",
+    "sha256": "1495e1e757ef4d0925a2350563cf5754bb23c51701a8ec4fb3c5cdcbedae6747"
+  },
+  {
+    "path": "tests/provenance/SGLANG.md",
+    "sha256": "f3b3f387cfbc34ecd8d21752dc7301fada4b808e168710a63d126898c1e8bda9"
+  },
+  {
+    "path": "tests/runtime/CONTRACT.md",
+    "sha256": "f8c8f718c869607798dcd763910de8f1208df991e665480828dfa8e30edd18e4"
+  },
+  {
+    "path": "tests/runtime/bootstrap.cpp",
+    "sha256": "d626af485f76561e1ff00a45f3bc31ed0926e08467fb8d018470e7df539026d7"
+  },
+  {
+    "path": "tests/runtime/bytecheck.py",
+    "sha256": "c9d5951d7065c78d9d1871ca998710e8185615c4845a1fb61215a59bce3d6bd0"
+  },
+  {
+    "path": "tests/runtime/control.h",
+    "sha256": "7ec2dda143ef7c191725dbe7998e84c81314e31a32597bcab317dca87bec999d"
+  },
+  {
+    "path": "tests/runtime/copy_runs.h",
+    "sha256": "54d149406b1d1c9a0f827a2fa8cbccc07a3c16a7e9433c5da449bceb7fb15819"
+  },
+  {
+    "path": "tests/runtime/cpu_placement.py",
+    "sha256": "5cbdd4f4d15051c99a5a8e570acdd8bb6c52bbd0b569a232baddac85e952b5e0"
+  },
+  {
+    "path": "tests/runtime/evaluate.py",
+    "sha256": "73b9512069e0fb84cd3c6785944d1287237914cd95344f550e8b8878b3c183d1"
+  },
+  {
+    "path": "tests/runtime/evaluate_entry.py",
+    "sha256": "d7f3274574bfb92a0cf406acc6a3d5fdc6c2f33deda0f25fb2d331ffc55d1110"
+  },
+  {
+    "path": "tests/runtime/fixtures.py",
+    "sha256": "03e85d8b5c88be415dff903bc529dae9a984eea337946974706d98fe42a84c24"
+  },
+  {
+    "path": "tests/runtime/memory_probe.h",
+    "sha256": "85feea1f23fc79a0fd00347a12cfc5e1d1273f1ed589f8f68dee2ad846f09136"
+  },
+  {
+    "path": "tests/runtime/placement.h",
+    "sha256": "448bcd616a56c822903fe16800ba33525b0295366c46239da8a216bb4f0d03fa"
+  },
+  {
+    "path": "tests/runtime/plan.py",
+    "sha256": "2463d2dffc961d681a9382a5272440247272dc62b833bd0298e571a51e91f5c1"
+  },
+  {
+    "path": "tests/runtime/settings.json",
+    "sha256": "939d29bac67770d1b1eda64b3f5445f7878cc4fbc7fd7dae45e8cd312fda1938"
+  },
+  {
+    "path": "tests/runtime/suite.json",
+    "sha256": "77bdde987e1666d183c4273ff34e8083059d742ae826024143ee0e144e7c8fdc"
+  },
+  {
+    "path": "tests/runtime/transport.h",
+    "sha256": "9b3b98a50cf389fae73d5de5f3f34e081168eef5a675ceb8dd0e4b2f77f02e3a"
+  },
+  {
+    "path": "tests/runtime/transport.py",
+    "sha256": "9c877af9b6708b0d48379ce18ab8911957d7c3adbb08a431fbd3ce641fd9c867"
+  },
+  {
+    "path": "tests/runtime/uvm_guard/PROVENANCE.md",
+    "sha256": "20e804d3f027e239283e7ba042c147088e4924eec70c7b6dbe712646c2f5e97c"
+  },
+  {
+    "path": "tests/runtime/uvm_guard/UPSTREAM_AUDIT.md",
+    "sha256": "01c6ee1424d4c69cdb313ff9c72fecf1fe4b34ba83bc0e4653647505fbf74e99"
+  },
+  {
+    "path": "tests/runtime/uvm_guard/driver_adapter.h",
+    "sha256": "79231fc7046247ee513617dcd76fb21cf236b8f061cf52d803936fca5cda0093"
+  },
+  {
+    "path": "tests/runtime/uvm_guard/guard.cc",
+    "sha256": "8dbeb073b59fbfb2a0c29cf465f726b3c6b782f68cbe4b451bd730f88dca067d"
+  },
+  {
+    "path": "tests/runtime/uvm_guard/guard.h",
+    "sha256": "249ad57974961b94dbae611310487f69fc320eac15f75c10c8ca5b9b0f404d4b"
+  },
+  {
+    "path": "tests/runtime/worker.cpp",
+    "sha256": "4f483295cc2ebce3cb6dfa3fa8f78b33c6584a83daeedd97ee913454081dab7c"
+  },
+  {
+    "path": "tests/starter/kernels.cu",
+    "sha256": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13"
+  },
+  {
+    "path": "tests/starter/plan.json",
+    "sha256": "dd8399a74259979c7c3c2a5583d12c3154625626357c88cc12436205d151360e"
+  },
+  {
+    "path": "tests/starter/summary.md",
+    "sha256": "99615db71419666edb0115e00d06b72e810b047fa47fd7891f6f3429ff08ef31"
+  },
+  {
+    "path": "tests/test.sh",
+    "sha256": "41d9e43ddd01991bca7316b36786587dfe529841e3b9a3df1462e0e63703349f"
+  },
+  {
+    "path": "tests/writeback_abi.cuh",
+    "sha256": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a"
+  }
+]

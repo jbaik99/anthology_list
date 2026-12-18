@@ -1,0 +1,165 @@
+TASK-192: proposal-constrained implementation methods and review response
+Prepared against PR #297 head aebc12257cb8fcbc9d9ca9ec2f333e8e6c1c3a9d
+2026-10-29 Asia/Seoul
+
+Status
+Two independent direct-kernel designs are implemented here (three entrypoints).
+55 CPU scenarios check address calculations and byte preservation. The same
+CUDA source compiles to SM90 with no spills and passes the current PTX admission
+checks. No CUDA execution, GPU performance result or asynchronous-race validation
+is claimed. Files here are author prototypes, not edits to the task package.
+review-cleanup.patch is prepared and applicability-checked, NOT applied.
+
+Approved scope
+Proposal sections 02, 03, 05 and 07 permit device-source optimization of direct
+mapped-host writes and staged gather/D2H, launch/chunk/pipeline choices and plans
+based on L/D/page count. Every byte must be copied; all 24 cases carry equal
+weight; completion remains CPU-visible. The scored starter must use a measured
+global launch, and gains beyond simple launch/strategy changes must be shown.
+The proposal explicitly calls 1.20 a provisional hypothesis, not a demonstrated
+attainable target. The user's requested performance objective remains unmet.
+
+Latest review read in full
+https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6476240384
+The older QA and latest QA are preserved in pr-reviews.json.
+
+Review item 1 (major): freeze a strong starter and establish sustained headroom.
+Actual shipped starter: 2 blocks x 1024 threads. Author comparisons use 32x128.
+The patch freezes the already-measured 32x128 in both starter copies. This is
+not performance success and does not resolve the headroom finding. The current
+24-case transfer report rejects all seven candidates; no improved reference
+exists yet. Two-host confirmation of an improved submission remains pending.
+
+Review item 2 (major): remove author diagnostics from the oracle path.
+The patch removes solution.env/HICACHE_AUTHOR_TRANSFER and restores solve.sh to
+baseline packaging only. Future diagnostics belong in separate probe archives,
+not the PR's official baseline. Historical baseline statistics stay labelled as
+historical; no new measured values may be invented or carried forward as current.
+Official both/3 baseline follows qualification and package cleanup.
+
+Review item 3: trusted-runtime menu can make the optimization only configuration.
+The new prototypes need only the original direct interface and do their work
+inside submitted device code. copy_2d and destination-sorting are not used.
+Removing those existing extensions consistently from runtime/schema/instructions
+and dependent author tests is a separate outstanding scope-cleanup change; the
+small review-cleanup.patch does NOT claim to complete that change.
+
+Review item 4: visible reward formula / author wording.
+The patch neutralizes the identified seed comment in both runtime copies. The
+reward-visibility exception is still open; hiding a formula in a renamed helper
+would not change its visibility. Do not claim that it resolves this finding.
+
+Corrections to stale evidence quoted by the latest review
+- The current new methods were measured: transfer-report status is
+  target_not_established, not unmeasured. All seven lost on every screened case.
+- Small-case ARM-handshake PING median is 2.774 us on this node, not the older
+  approximately 0.3 ms. PING is not the whole launch/completion overhead.
+- On the same current node the 1 GiB direct control takes 20.612 ms (~52.09 GB/s),
+  while the contiguous D2H reference takes 21.901 ms (~49.03 GB/s). The reference
+  is not a physical ceiling. Reducing staged descriptors alone cannot establish
+  that the source-read or PCIe-write throughput will improve.
+- Old eb39995 optimized/simple aggregate = 1.0240665 / 1.0136698 = 1.0102565:
+  the improvement over simple is 1.026%, not 2.57% stated in old author notes.
+See evidence-update.json for calculations. No cross-host absolute comparison
+is used to claim an improvement.
+
+Method A: page-owned, destination-contiguous, bounded register pipeline
+Entry points: direct_page_stream4 and direct_page_stream8.
+Each CTA owns a contiguous destination slice within one mapped page and one of
+K/V. It reads the page mapping once per slice and derives token offsets using
+the explicit full-page/token-order contract. Several source vectors, spanning
+layers/tokens as necessary, are loaded independently before stores. Four/eight
+vectors per thread are bounded alternatives; they share the same 32x128 launch
+in candidate-plans.json, so this first comparison is not a launch-only gain.
+L=16/32/64 and D=256/512/1024/2048 specialize divisions; generic values fall back
+to the same algorithm. No page ID, contents, seed or mapping-mode special case.
+Difference from the previous warp/subwarp kernels: work ownership is a whole
+CTA's contiguous destination slice, K and V use separate CTAs, and the preload
+window crosses rows rather than ending at a single row.
+Hypothesis: less repeated metadata/address work and more independent loads can
+reduce gaps between coalesced host stores, especially on smaller calls.
+Failure risk: division in generic shapes, register pressure (70 registers at
+depth 8), extra CTA work, or a saturated link can erase any benefit.
+
+Method B: source-ordered asynchronous fill, destination-ordered drain
+Entry point: direct_shared_pipeline.
+Each CTA tile contains up to four layers and 1/2/4/8 adjacent tokens in one page
+for K OR V. Its tile is at most 16 KiB. Two statically allocated buffers total
+32 KiB shared memory. cp.async.cg copies HBM directly into shared memory in
+layer-major order; ordinary vector SM stores drain it to the mapped host pool
+in token/layer destination order. While draining one buffer, the next tile's
+HBM reads can run into the other. This uses NO global scratch or host copy calls.
+There is one kernel launch and unchanged trusted context synchronization.
+Every thread waits on its cp.async group, then the CTA synchronizes before
+reading other threads' data. A second CTA barrier prevents buffer reuse while
+any consumer still reads it. All outstanding async reads are drained by exit.
+Difference from the previous staged kernels: no gather write/read through HBM,
+no per-chunk gather launches/events/D2H calls; staging is private on-chip memory
+inside the original direct execution form. It is not TMA writing host memory.
+Hypothesis: source-friendly fetch order and host-friendly store order can be
+decoupled while overlapping them, with lower live registers (30 in this build).
+Failure risk: shared-memory traffic, bank access, synchronization and reduced
+occupancy can cost more than the overlap saves. Hardware race/correctness and
+full-call performance must be measured before selecting this implementation.
+
+Primary sources checked and exact applicability
+1. NVIDIA nvbandwidth, commit 82fc4e8c6afa0babb8687793678f615b3b8d793e:
+   https://github.com/NVIDIA/nvbandwidth/blob/82fc4e8c6afa0babb8687793678f615b3b8d793e/kernels.cu
+   Its striding SM memcpy preloads independent uint4 vectors before stores.
+   Method A applies that design principle to the task's page/layer mapping.
+   Its repeated-copy benchmark and sample verification are not adopted.
+2. CUDA 12.8.1 programming guide, sections 7.27-7.28:
+   https://docs.nvidia.com/cuda/archive/12.8.1/cuda-c-programming-guide/index.html#asynchronous-data-copies
+   Global-to-shared async copies can bypass intermediate registers and support
+   multistage pipelines. Method B uses this mechanism ONLY for local HBM reads;
+   it uses standard SM stores to the mapped host destination.
+3. NVIDIA CUTLASS cp.async wrappers:
+   https://github.com/NVIDIA/cutlass/blob/main/include/cutlass/arch/memory_sm80.h
+   Confirms the 16-byte cp.async.cg global/shared pattern. No CUTLASS dependency
+   or copied library implementation is included in these independent sources.
+4. DAK, section 4.3:
+   https://arxiv.org/html/2604.26074v1
+   Supports investigating bounded in-flight work and local/remote congestion.
+   Its measurements concern remote reads and compute, not this exact D2H copy;
+   its reported gains are NOT evidence for our target. No TMA-host-store design
+   follows from that paper.
+5. nvbandwidth host-device support decision:
+   https://github.com/NVIDIA/nvbandwidth/blob/82fc4e8c6afa0babb8687793678f615b3b8d793e/testcases.cpp
+   HostDeviceTransfer explicitly does not support the TMA initiator. This is a
+   benchmark limitation, not proof of hardware impossibility. Together with the
+   direction mismatch in DAK, it is insufficient support for deploying a new
+   TMA-to-host path in a constrained final experiment; excluded here.
+6. PulseInfer, section 4.4.2:
+   https://arxiv.org/html/2609.34555v1
+   Its gather-scatter engine uses CPU gathering followed by H2D and GPU scatter.
+   That direction, CPU work and sparse selection differ from this fixed exact
+   D2H contract. Its throughput gains are not imported into this task.
+
+Next measurement design (not an executed or authorized GPU job)
+- Use separate author probe packaging; no new /run baseline request merely to
+  execute research code. Review actual remaining platform budget first.
+- Keep baseline32x128, the complete-call timer, fresh-destination reset and full
+  independent oracle unchanged. Keep an already-tested simple direct kernel
+  as a comparator, so adopting a standard copy pattern is not the whole result.
+- Correctness admission first: generic L/D, repeated source pages, destination
+  boundaries, empty/single/full128 pages, guard preservation, and all retained
+  negative controls. Specifically test shared-buffer reuse and CUDA races if
+  compute-sanitizer is available; CPU modeling does not establish CUDA ordering.
+- Screen the three entrypoints at the same launch on all 24 workloads, with
+  counterbalanced paired order. Collect copy/path and empty/IPC diagnostics;
+  any profiler run is separate from accepted timing.
+- If no candidate improves, record that and stop. Do not fill a confirmation
+  phase with copies of the unchanged baseline under an optimized label.
+- A selected plan may use the proposal's L/D/page-count rules. Freeze choices
+  before independent confirmation using new contents/mappings; never use mapping
+  mode, seed or case identity as a selector. Report every case and regressions.
+  Do not add arbitrary new score gates such as a universal 2% per-case limit.
+- Confirm the 24-case geometric mean and baseline-vs-baseline dispersion under
+  the proposal's measurement protocol. Improved submission repeatability across
+  two host classes remains a reviewer requirement; do not claim it from one host.
+- Only after credible headroom and package cleanup: official both/3 baseline,
+  implementation review/check-in, calibration and subsequent prescribed trials.
+
+Reproduce CPU-only preparation
+  PYTHONDONTWRITEBYTECODE=1 python3 verify.py
+See verification.json for exact commands, hashes and compiler resource counts.

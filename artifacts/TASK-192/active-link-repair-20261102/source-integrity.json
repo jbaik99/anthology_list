@@ -1,0 +1,34 @@
+{
+  "baseline_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+  "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+  "plan": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "direct_tma_rows",
+      "blocks": 256,
+      "threads": 128
+    },
+    "rules": []
+  },
+  "profile": "tma_rows",
+  "protected_assets_unchanged": [
+    "instruction.md",
+    "environment/workspace/starter",
+    "solution/reference",
+    "solution/comparator",
+    "tests/runtime/stability.py",
+    "tests/runtime/settings.json",
+    "tests/runtime/completion.h",
+    "tests/runtime/native_io.cpp",
+    "tests/runtime/native_io.py",
+    "tests/runtime/uvm_guard",
+    "tests/trusted/result_writer.py",
+    "environment/trusted/result_writer.py",
+    "tests/runtime/fixtures.py",
+    "tests/runtime/timing_order.py"
+  ],
+  "cases": 24,
+  "large_cases": 15,
+  "runtimes_equal": true
+}

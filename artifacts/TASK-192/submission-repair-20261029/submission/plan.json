@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "default": {
+    "form": "direct",
+    "entry": "writeback",
+    "blocks": 32,
+    "threads": 128
+  },
+  "rules": [
+    {"when": {"pages": 1}, "execute": {"form": "direct", "entry": "direct_page_fused", "blocks": 128, "threads": 256}},
+    {"when": {"pages": 2}, "execute": {"form": "direct", "entry": "direct_page_fused", "blocks": 128, "threads": 256}},
+    {"when": {"pages": 3}, "execute": {"form": "direct", "entry": "direct_page_fused", "blocks": 128, "threads": 256}},
+    {"when": {"pages": 4}, "execute": {"form": "direct", "entry": "direct_page_fused", "blocks": 128, "threads": 256}}
+  ]
+}

@@ -1,0 +1,70 @@
+schema_version = "1.4"
+artifacts = ["/workspace/submission"]
+
+[task]
+name = "inference-optimization-1/hicache-page-writeback"
+description = "Reduce complete GPU-to-host KV-cache write-back latency while preserving every storage bit."
+
+[metadata]
+organization = "Anthology"
+
+[metadata.execution]
+submission_uid = 2000
+
+[metadata.reward]
+description = "Clipped linear normalization of geometric-mean paired proposal-suite complete-call speedup; target is provisional pending hosted qualification and agent calibration."
+direction = "higher_better"
+theoretical_best = 1.0
+# Until hosted write-back these fields are provisional placeholders. After
+# write-back they describe the source SHA named in the pipeline's PR audit.
+# Historical 2fa4641 / collection 41094908284 used a DIFFERENT small-case suite;
+# its values are preserved only in solution/REFERENCE_RESULTS.md.
+baseline_validation = { mean = 0.0, std = 0.0, runs = 3 }
+baseline_test = { mean = 0.0, std = 0.0, runs = 3 }
+
+[[metadata.metrics]]
+name = "speedup"
+description = "Geometric mean over 24 proposal-suite ratios of order-specific 25th-percentile complete-call latencies; every proposal case has equal weight."
+direction = "higher_better"
+
+[[metadata.metrics]]
+name = "latency_ms"
+description = "Arithmetic mean of order-balanced 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
+direction = "lower_better"
+
+[[metadata.metrics]]
+name = "payload_gbps"
+description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by order-balanced 25th-percentile candidate complete-call time, in decimal GB/s."
+direction = "higher_better"
+
+[agent]
+timeout_sec = 43200
+network_mode = "no-network"
+
+[environment]
+build_timeout_sec = 1800
+cpus = 8
+memory_mb = 32768
+storage_mb = 40960
+gpus = 1
+gpu_types = ["H100!"]
+network_mode = "allowlist"
+allowed_hosts = ["x.ai", "storage.googleapis.com"]
+
+[environment.healthcheck]
+command = "test -x /opt/hicache/worker && test -f /workspace/writeback_abi.cuh"
+timeout_sec = 30
+retries = 3
+
+[verifier]
+timeout_sec = 7200
+environment_mode = "separate"
+
+[verifier.environment]
+build_timeout_sec = 1800
+cpus = 8
+memory_mb = 32768
+storage_mb = 40960
+gpus = 1
+gpu_types = ["H100!"]
+network_mode = "no-network"

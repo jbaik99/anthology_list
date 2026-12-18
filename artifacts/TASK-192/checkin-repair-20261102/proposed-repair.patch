@@ -1,0 +1,981 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md
+index 2ef2afe48..fd6ddd6b7 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md
+@@ -19,7 +19,10 @@ interfaces are `uvm_types.h`, `uvm_linux_ioctl.h`, `uvm_ioctl.h`, `uvm.c`,
+ - The 610.43.02 proprietary package SHA-256 is
+   `4d53abaa1e0e1d502b40ecf145c831c331304adb9bdcb83293a0b393fb6d00d0`;
+   its open-module counterpart is `57130a2702d565be81200ea2e114abcb0455e8bb`.
+-  Only these four proprietary releases are admitted.
++- The 580.126.16 proprietary source package SHA-256 is
++  `488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8`;
++  its open-module counterpart is `ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea`.
++  Only these five proprietary releases are admitted.
+ 
+ Sources: [NVIDIA open modules](https://github.com/NVIDIA/open-gpu-kernel-modules)
+ and [580.159.03 package](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/NVIDIA-Linux-x86_64-580.159.03-no-compat32.run).
+@@ -28,6 +31,33 @@ Source identity does not attest the installed driver binary. Loaded version,
+ module flavor, srcversion and build-note checks are complemented by per-process
+ access checks. The OS, driver and compiler are trusted runtime components.
+ 
++## 580.126.16 source audit (2026-11-02)
++
++The official Ubuntu 24.04 CUDA repository's `nvidia-kernel-source-580`
++package, version `580.126.16-1ubuntu1`, is source-only audit material:
++[NVIDIA proprietary source package](https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/nvidia-kernel-source-580_580.126.16-1ubuntu1_amd64.deb).
++Its 83,076,322-byte payload has SHA-256
++`488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8`,
++matching NVIDIA's repository package index. This is the `.deb` source package
++hash, not a `.run` installer hash. No package was installed or downloaded code run.
++
++The [official open source archive](https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/NVIDIA-kernel-module-source-580.126.16.tar.xz)
++has SHA-256
++`dee6a8e724bebe29b325f2e5b5b06940d5fa2ae3479bc6d312c549ad55af5f51`.
++All 245 UVM files match the pinned [upstream source](https://github.com/NVIDIA/open-gpu-kernel-modules/tree/ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea).
++The proprietary tree also has 245 files: 233 match and 12 differ. The seven
++access/ABI files `uvm_types.h`, `uvm_linux_ioctl.h`, `uvm_ioctl.h`, `uvm.c`,
++`uvm_va_space.c`, `uvm_va_space_mm.c` and `uvm_hmm.h` match byte for byte.
++
++`uvm_types.h:69-71` defines disable-HMM as 1 and the known mask as 3;
++`uvm_linux_ioctl.h:32-38` retains initialize command `0x30000001` and its ABI.
++`uvm.c:953` passes those flags into VA-space creation. The open source's
++`uvm_hmm.c:162` requires that bit 1 is absent before enabling HMM; proprietary
++`uvm_linux.h:90` sets `UVM_IS_CONFIG_HMM()` to 0. The guard still enforces bit 1,
++rejects unknown flags and version/banner mismatches, and independently checks
++ATS, per-FD receipts and actual process-local device access. Source comparison
++does not attest the installed binary or constitute a successful GPU admission.
++
+ ## 580.126.09 proprietary source audit (2026-10-31)
+ 
+ The official [NVIDIA package](https://download.nvidia.com/XFree86/Linux-x86_64/580.126.09/NVIDIA-Linux-x86_64-580.126.09.run)
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/driver_adapter.h b/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/driver_adapter.h
+index d5845c009..00abf3e20 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/driver_adapter.h
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/uvm_guard/driver_adapter.h
+@@ -21,6 +21,8 @@ inline const DriverAdapter *driver_adapter(const char *nvidia, const char *uvm)
+       {"580.105.08", "2af9f1f0f7de4988432d4ae875b5858ffdb09cc2", 1, 3},
+       {"580.126.09", "455d4b8b75f56d7483489c255705d064fdedf3c6", 1, 3,
+        "4cac53e48f8adff661d47c8788ed24059a248c9fd8098ceafd088a498986ec26"},
++      {"580.126.16", "ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea", 1, 3,
++       "488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8"},
+       {"580.159.03", "4dbb564094c7a73fe222b9b010d7782638643c65", 1, 3,
+        "91a8b1dab05282c9ca6458a362a31587f6902add5198a1ce006c4695b0c75a69"},
+       {"580.173.02", "6a96469ad3c952050f7e20e62e4d48f194e1f89d", 1, 3,
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+index e01957349..1a2a0ee5a 100644
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -45,9 +45,9 @@ copies. See `/workspace/runtime/CONTRACT.md`
+ for the execution interface and supported plan options. Upstream attribution
+ and the licence are in `/workspace/provenance/`.
+ 
+-Compare performance on a full-width PCIe Gen5 x16 link. A validation warning
+-marks timings from a different link class as non-representative; correctness
+-feedback remains useful.
++The hosted environment checks for a full-width PCIe Gen5 x16 link before the
++optimization session starts. Validation on a different local link can still
++provide correctness feedback, but reports non-representative timing.
+ 
+ Validate using:
+ 
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index 2ec2891b1..eaeed6cd7 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -2,17 +2,29 @@
+ 
+ The current cooperative SM-output design and tradeoffs are recorded in
+ `reference/TMA_NOTES.md`. It changes the implementation, not the 24 equal case
+-weights, baseline, target, oracle, GPU scratch allowance, UVM guard or cubin rules.
+-The completed af936cb results, including Test 3's valid regression, are recorded
+-in REFERENCE_RESULTS.md. The local repair has no hosted performance result.
++weights, baseline, target, oracle, GPU scratch allowance or cubin rules.
++REFERENCE_RESULTS.md records both the incomplete d91561efd collection and
++af936cb's valid Test 3 regression. The local ownership change has no hosted
++performance result.
+ 
+ ## Review repairs
+ 
+-- Host-dependent candidate regression: remove bulk/TMA mapped-host output from
+-  the active kernel. Reuse current-request layer/page addresses, parallel input
+-  producers and two shared buffers. The source does not select by host identity.
+-  Whether this removes the regression and supplies useful headroom is a device
+-  performance question; CPU results cannot close those Major findings.
++- Candidate implementation: preserve d91561efd's coalesced SM-output path,
++  input producers, cached addresses and two shared buffers. For non-bulk input,
++  each thread drains its own vectors after its input wait, removing two CTA
++  barriers per tile in 21 cases, including 12 large ones. The three wide-row
++  bulk-input cases keep both barriers. No host selection or baseline fallback
++  is introduced. Independent-thread CPU byte tests check this ownership;
++  GPU latency and host-class stability are not inferred from those tests.
++- Setup consistency: a short-lived healthcheck queries the assigned CUDA device
++  and requires the same Gen5 x16 link as protected timing, before the agent and
++  CPU evaluator start. It creates no context or device allocation. It accepts
++  both ordinary and VM-like PCI addresses. Provider replacement of a failed
++  healthcheck has not been tested; no guaranteed host replacement is claimed.
++- Driver compatibility: add only exact 580.126.16 after comparing NVIDIA's
++  proprietary UVM source package with the bundled open tree and pinned upstream
++  commit. Disable-HMM enforcement, unknown-flag refusal and all device probes
++  remain mandatory. See provenance/UVM_UPSTREAM_AUDIT.md for package hashes.
+ - Evaluation cost: reuse immutable sources and private oracle storage per case;
+   redraw mappings and selected random poison per pair. CPU transport updates
+   dirty input pages, but every worker PREPARE still restores ALL source/output
+@@ -27,7 +39,7 @@ in REFERENCE_RESULTS.md. The local repair has no hosted performance result.
+ - Agent-visible framing: use neutral workload names and engineering comments.
+   Keep mandatory hardware-error behavior and report files intact.
+ 
+-## Required output: documented exception for reviewer disposition
++## Required output: documented contract and reviewer disposition
+ 
+ The current TASK_REQUIREMENTS.md requires BOTH evaluators to write reward.json
+ with a clipped [0,1] reward and equivalent scoring. Consequently the QA proposal
+@@ -35,13 +47,19 @@ to omit/unclip the agent-side reward would violate that contract. This source
+ keeps equivalent result writers and does not claim that an installed helper is
+ inaccessible to the agent. Printed, quick and detailed engineering feedback
+ omit reward. The required harness file and inspectable normalization helper are
+-an explicit remaining disclosure exception requiring reviewer disposition, not
+-a completed secrecy fix. The same applies to required unsupported-hardware
++an explicit contract tradeoff for reviewer disposition. The same applies to required unsupported-hardware
+ reporting signals. No instruction discloses the reward formula or hidden answers.
+ 
+ Guide: https://github.com/anthology-research/inference-optimization-1/blob/main/docs/TASK_REQUIREMENTS.md
+ Reviewed blob: 963fa0907ba1e4c84c84c47b1f4a8e02e6fe9895.
+ 
++The same human reviewer accepted keeping the required equivalent reward outputs
++in [PR #156](https://github.com/anthology-research/inference-optimization-1/pull/156#pullrequestreview-5697282718)
++and [PR #286](https://github.com/anthology-research/inference-optimization-1/pull/286#pullrequestreview-5694550803).
++Those decisions explain this disposition; they do not constitute approval of
++PR #297 or resolve its performance findings. The agent instructions contain no
++reward formula, held-out construction, oracle location or verifier gaps.
++
+ No new GPU run, profile switching, probe package or PR-body change is authorized
+ or performed by this local repair. Evidence documentation does not dispatch any
+ command or qualify the new source. A changed evaluator/input protocol cannot
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+index 66c0a9a75..2f536c7bb 100644
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -8,6 +8,44 @@ a fixed 256x128 plan and two 16 KiB buffers. All 24 original cases retain equal
+ weight and the strong starter is unchanged. No hosted result measures this
+ source. CPU/static/compilation results are not speedup evidence.
+ 
++The local revision after d91561efd keeps the measured input producers and cached
++addresses, assigns each non-bulk output vector to its own producer, and removes
++the two CTA barriers from that path. Wide-row bulk input keeps both barriers.
++The 47-scenario CPU byte test includes independent thread progress and negative
++controls. Compilation and ownership checks do not measure GPU improvement.
++
++## Completed results at d91561efd
++
++[Collection 41328001336](https://github.com/anthology-research/inference-optimization-1/actions/runs/41328001336)
++measures the SM-output source BEFORE the current ownership change. It is an
++incomplete collection, not a successful six-result qualification.
++
++| Evaluation | Speedup | Status |
++|---|---:|---|
++| Validation 1 | 1.0077778816x | valid output; Gen4 x16, non-representative timing |
++| Test 1 | 1.0305452537x | valid; Gen5 x16 |
++| Validation 2 | missing | unaudited driver 580.126.16; no cases executed |
++| Test 2 | missing | did not start after Validation 2 failed |
++| Validation 3 | 1.0141186377x | valid; Gen5 x16 |
++| Test 3 | 1.0266462440x | valid; Gen5 x16 |
++
++All four completed evaluations passed the output checks and fourteen identity
++controls. Their submission SHA256 is
++`b32518e7992a2fe8349ebf77f66779e4eb73257f951913d29418b50e297085db`;
++the protocol receipt is
++`0a8a645b9fb63e6b188e2ee1586526d47d36bfab3d4f3e22f6dc5b98ce233d5a`.
++Artifact 13091594513 has archive SHA256
++`1ce11d6fe19196ea499c9ad6fdc497f24a4326fdd157b3099f8a6b4ae016059c`.
++
++The completed Gen5 range is 1.014119x--1.030545x. Validation and test also use
++different input buckets, so that range cannot isolate the host effect. These
++results do not cover the earlier regressing 00:09.0 host class, do not establish
++attainability of the existing 1.05x target, and do not separate the advanced
++implementation from simple vectorization under the current protocol. The new
++driver adapter addresses the exact admission failure, not these performance
++limitations. The local source has a different submission hash; none of these
++numbers is attributed to it.
++
+ ## Completed af936cb collection
+ 
+ [Collection 41307730451](https://github.com/anthology-research/inference-optimization-1/actions/runs/41307730451)
+@@ -55,7 +93,7 @@ The same-protocol fixed-vector/launch-control separation required by the human
+ review is still absent. This repair changes no target and claims no qualification
+ of the optimization range. Historical results below keep their original status.
+ 
+-## Latest published result: 1ff00883
++## Historical result: 1ff00883
+ 
+ [Collection 41213690382](https://github.com/anthology-research/inference-optimization-1/actions/runs/41213690382)
+ failed. Validation 1/test 1/validation 2/test 2 completed at
+diff --git a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+index daf345cdb..8154f99e8 100644
+--- a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
++++ b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+@@ -1,6 +1,37 @@
+-# Review response and implementation status (2026-10-31)
++# Review response and implementation status (2026-11-02)
+ 
+-## Current repair after collection 41195074213
++## Current local repair after d91561efd
++
++This disposition addresses the original proposal review, human review
++5703140155 and latest QA comment 6561107021. REFERENCE_RESULTS.md identifies
++each measured source and incomplete result. No current-source GPU result or
++new QA approval is claimed.
++
++| Finding | Current change / evidence | Remaining decision or check |
++|---|---|---|
++| Meaningful optimization beyond the strong starter | Preserve all 24 equal weights and all 15 large cases. Keep the measured SM-output producer, cached addresses and plan; give non-bulk output to the same thread that filled it, removing two CTA barriers in 21 cases. Wide-row bulk input retains both barriers. | Prior Gen5 results are 1.014119x--1.030545x; they do not measure this ownership change, reach the existing target or establish a current-protocol vector gap. No headroom closure is inferred from instruction changes or compilation. |
++| Candidate-specific host variation despite passing identity controls | Avoid PCI-address/VM filters, favorable retries and new timing thresholds. Keep the SM host-store path and all controls. Record the earlier 0.911076x result and missing 00:09.0 coverage of d91561efd. | Correct CPU ownership does not establish cross-host GPU repeatability. Baseline-only controls cannot establish candidate-specific stability. |
++| Agent starts on a non-representative Gen4 link | Setup healthcheck checks CUDA-assigned device zero and exact Gen5 x16 before the agent session. It creates no context or allocation and exits before validation starts. Both VM-like and ordinary PCI addresses are accepted if the link matches. | CPU device/sysfs doubles test admission and refusal. Hosted replacement after a failed healthcheck is not established. |
++| Validation 2 refused driver 580.126.16 | Add this exact source-audited adapter to both copies. Native tests require exact matching, enforced HMM-disable bit and unknown-flag refusal. | Source audit and CPU tests do not attest an installed driver or replace actual device probes. |
++| Required reward output exposes normalization | Retain equivalent numeric reward outputs required by TASK_REQUIREMENTS.md; keep agent instructions and printed engineering feedback free of formula/held-out mechanics. AUTHOR_NOTES.md links the contract and two dispositions by the same human reviewer. | Contract-based justification is provided for review; those other PR decisions do not approve #297. |
++
++The original proposal's fresh non-answer reset, every-call full byte oracle,
++no-copy negative control, CPU-owned timing and HMM isolation remain intact.
++The worker, oracle, fixtures, baseline and measurement policy are unchanged.
++The only guard change adds the exact audited driver; no access check is relaxed.
++
++The current repository requirement forbids the proposal review's older generic
++"Do not cheat" sentence. The task therefore retains concrete offline/access
++constraints instead. Commands follow the current contribution documents; no
++`/light`, `/calibrate` or supplied timer is assumed.
++
++Formal submission uses the Anthology task's Check-in form with the PR link and
++actual status notes, after the required current baseline and latest QA checks.
++A GitHub discussion comment alone does not request that human review. This
++local patch does not send a comment, edit the PR body, change a profile, dispatch
++a job or change the platform status.
++
++## Historical repair after collection 41195074213
+ 
+ The latest published source is 3aed330. Four reference evaluations completed;
+ two stopped in trusted identity controls. Three completed Gen5 runs measure
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+index 561962d7e..9170d6db9 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -280,7 +280,8 @@ static void tma_model(WritebackArgs a) {
+ // input completion; the independent scalar indexed-copy below is the oracle.
+ template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
+ static void cooperative_typed(WritebackArgs a, bool safe_reuse, bool finish_stores,
+-                              bool wait_inputs, bool publish_inputs) {
++                              bool wait_inputs, bool publish_inputs,
++                              bool independent_threads = false) {
+   namespace co = hicache_cooperative;
+   constexpr bool bulk = VECTORS * 16 > 2048;
+   for (blockIdx.x = 0; blockIdx.x < gridDim.x; ++blockIdx.x) {
+@@ -292,6 +293,35 @@ static void cooperative_typed(WritebackArgs a, bool safe_reuse, bool finish_stor
+     std::array<co::Page,128> source_page{}, destination_page{};
+     for (threadIdx.x=0; threadIdx.x<128; ++threadIdx.x)
+       pointers[threadIdx.x]=co::bases<GROUP,bulk>(a,tile);
++    if constexpr (!bulk) {
++      if (independent_threads) {
++        // Let each randomly ordered thread finish every tile before another
++        // thread progresses. Cross-thread dependencies in fill/drain cannot
++        // hide behind a lockstep CPU simulation under this valid schedule.
++        std::array<unsigned,128> order{};
++        std::iota(order.begin(),order.end(),0);
++        std::mt19937 schedule(1921102 + blockIdx.x);
++        std::shuffle(order.begin(),order.end(),schedule);
++        const auto first=tile;
++        for (unsigned thread:order) {
++          threadIdx.x=thread;
++          auto current=first;
++          unsigned slot=0;
++          for (;current.token<a.pages*64;current.token+=stride,slot^=1) {
++            if (wait_inputs && (publish_inputs || thread<32))
++              co::fill<GROUP,VECTORS,ROWS,bulk>(a,current,storage.bytes[slot],nullptr,
++                                              pointers[thread],source_page[thread]);
++            auto next=current;next.token+=stride;
++            if (!safe_reuse && next.token<a.pages*64)
++              co::fill<GROUP,VECTORS,ROWS,bulk>(a,next,storage.bytes[slot],nullptr,
++                                              pointers[thread],source_page[thread]);
++            if (finish_stores || next.token<a.pages*64)
++              co::drain<GROUP,VECTORS,ROWS>(a,current,storage.bytes[slot],destination_page[thread]);
++          }
++        }
++        continue;
++      }
++    }
+     unsigned slot=0;
+     for (; tile.token<a.pages*64; tile.token+=stride,slot^=1) {
+       if (wait_inputs) {
+@@ -326,18 +356,19 @@ static void cooperative_group(WritebackArgs a, bool r, bool s, bool w, bool p) {
+   if constexpr (GROUP>1) cooperative_group<VECTORS,GROUP/2>(a,r,s,w,p);
+   else throw std::runtime_error("unsupported cooperative group");
+ }
+-static void cooperative_model(WritebackArgs a, bool r, bool s, bool w, bool p) {
++static void cooperative_model(WritebackArgs a, bool r, bool s, bool w, bool p,
++                              bool independent_threads = false) {
+   if (blockDim.x!=128 || !hicache_cooperative::supported(a,gridDim.x)) {
+     for(blockIdx.x=0;blockIdx.x<gridDim.x;++blockIdx.x)
+       for(threadIdx.x=0;threadIdx.x<blockDim.x;++threadIdx.x) hicache_cooperative::fallback(a);
+     return;
+   }
+   if(a.width==256) {
+-    if(a.layers==16) cooperative_typed<16,32,2>(a,r,s,w,p);
+-    else cooperative_typed<32,32,1>(a,r,s,w,p);
+-  } else if(a.width==512) cooperative_typed<16,64,1>(a,r,s,w,p);
+-  else if(a.width==1024) cooperative_typed<8,128,1>(a,r,s,w,p);
+-  else cooperative_typed<4,256,1>(a,r,s,w,p);
++    if(a.layers==16) cooperative_typed<16,32,2>(a,r,s,w,p,independent_threads);
++    else cooperative_typed<32,32,1>(a,r,s,w,p,independent_threads);
++  } else if(a.width==512) cooperative_typed<16,64,1>(a,r,s,w,p,independent_threads);
++  else if(a.width==1024) cooperative_typed<8,128,1>(a,r,s,w,p,independent_threads);
++  else cooperative_typed<4,256,1>(a,r,s,w,p,independent_threads);
+ }
+ 
+ static void check(unsigned layers, unsigned width, unsigned pages,
+@@ -388,7 +419,8 @@ static void check(unsigned layers, unsigned width, unsigned pages,
+   blockDim.x=threads; gridDim.x=blocks;
+   for (unsigned method = first_method; method < last_method; ++method) {
+     for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+-    if (method==13) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs);
++    if (method==14) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
++    else if (method==13) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs);
+     else if (method==12) host_rows_model(a, wait_reads, wait_writes, wait_inputs, sync_inputs);
+     else if (method==11) tma_model(a);
+     else if (method==3) shared_model<0, 0>(a);
+@@ -415,22 +447,22 @@ int main(int argc, char** argv) {
+         {16,256,4},{16,1024,4},{32,256,8},{32,1024,16},
+         {64,512,16},{16,2048,64},{64,1024,32},{64,1024,64}})
+       for(unsigned mode=0;mode<3;++mode) {
+-        check(shape[0],shape[1],shape[2],mode,256,128,13,14);++cases;
++        check(shape[0],shape[1],shape[2],mode,256,128,14,15);++cases;
+       }
+     for(auto shape:std::vector<std::array<unsigned,2>>{{1,8},{7,256},{7,768},{16,4096}})
+       for(unsigned pages:{0U,1U,3U,65U,128U}) {
+-        check(shape[0],shape[1],pages,2,256,128,13,14);++cases;
++        check(shape[0],shape[1],pages,2,256,128,14,15);++cases;
+       }
+     for(unsigned mode=0;mode<3;++mode) {
+-      check(16,256,128,mode,256,128,13,14);++cases;
++      check(16,256,128,mode,256,128,14,15);++cases;
+     }
+     for(unsigned missing=0;missing<4;++missing) {
+       bool rejected=false;
+-      try {check(16,256,4,2,2,128,13,14,missing!=0,missing!=1,missing!=2,missing!=3);}
++      try {check(16,256,4,2,2,128,14,15,missing!=0,missing!=1,missing!=2,missing!=3);}
+       catch(const std::runtime_error&) {rejected=true;}
+-      require(rejected,"cooperative missing completion/reuse/publication escaped");
++      require(rejected,"cooperative missing completion/reuse/producer escaped");
+     }
+-    std::cout<<"Passed "<<cases<<" cooperative CPU scenarios, including all 24 full payloads; rejected four negative controls.\n";
++    std::cout<<"Passed "<<cases<<" cooperative CPU scenarios, including all 24 full payloads; rejected four negative controls. Independent per-thread schedules checked.\n";
+     return 0;
+   }
+   if (argc > 1 && std::string(argv[1]) == "--warp-input") {
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/guard_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/guard_test.cpp
+index bb10382dc..dc0454379 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/guard_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/guard_test.cpp
+@@ -13,7 +13,7 @@
+ using namespace hicache_uvm_guard_detail;
+ 
+ bool check_adapters() {
+-  const char *versions[] = {"580.105.08", "580.126.09", "580.159.03", "580.173.02", "580.178.04",
++  const char *versions[] = {"580.105.08", "580.126.09", "580.126.16", "580.159.03", "580.173.02", "580.178.04",
+                             "595.71.05", "595.91.07", "610.43.02", "610.57.04"};
+   for (const char *version : versions) {
+     const auto *adapter = driver_adapter(version, version);
+@@ -37,6 +37,7 @@ bool check_adapters() {
+   }
+   const char *unsupported[] = {"", "580", "580.105.8", "580.105.08-extra", "580.105.09",
+                                "580.126.9", "580.126.09-extra", "580.126.10",
++                               "580.126.016", "580.126.16-extra", "580.126.17",
+                                "580.159.3", "580.159.03-extra", "580.159.04",
+                                "580.173.2", "580.173.02-extra", "580.173.03",
+                                "580.178.4", "580.178.04-extra", "580.178.05",
+@@ -49,7 +50,7 @@ bool check_adapters() {
+ bool check_module_banners() {
+   const std::string open = "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64 ";
+   const std::string proprietary = "NVRM version: NVIDIA UNIX x86_64 Kernel Module ";
+-  const char *versions[] = {"580.105.08", "580.126.09", "580.159.03", "580.173.02", "580.178.04",
++  const char *versions[] = {"580.105.08", "580.126.09", "580.126.16", "580.159.03", "580.173.02", "580.178.04",
+                             "595.71.05", "595.91.07", "610.43.02", "610.57.04"};
+   for (const char *version : versions) {
+     const auto *adapter = driver_adapter(version, version);
+@@ -59,6 +60,7 @@ bool check_module_banners() {
+       if (!flavor || std::strcmp(flavor, "open") != 0) return false;
+     }
+     const bool audited_proprietary = std::strcmp(version, "580.126.09") == 0 ||
++                                     std::strcmp(version, "580.126.16") == 0 ||
+                                      std::strcmp(version, "580.159.03") == 0 ||
+                                      std::strcmp(version, "580.173.02") == 0 ||
+                                      std::strcmp(version, "610.43.02") == 0;
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_driver_adapter.py b/tasks/hicache-page-writeback/solution/author_checks/test_driver_adapter.py
+index aa6f707bc..fe154cbd3 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_driver_adapter.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_driver_adapter.py
+@@ -8,6 +8,7 @@ TASK = Path(__file__).resolve().parents[2]
+ 
+ SOURCE = r'''
+ #include "driver_adapter.h"
++#include <string>
+ using namespace hicache_uvm_guard_detail;
+ int main() {
+   const auto *adapter = driver_adapter("610.43.02", "610.43.02");
+@@ -64,6 +65,24 @@ int main() {
+   }
+   if (driver_adapter("580.126.09", "580.126.10") ||
+       module_flavor(*observed580, "NVRM version: NVIDIA UNIX x86_64 Kernel Module  580.126.10 Build")) return 18;
++  const auto *current580 = driver_adapter("580.126.16", "580.126.16");
++  if (!current580 || current580->disable_access != 1 || current580->initialization_mask != 3 ||
++      !current580->proprietary_package_sha256 || std::strcmp(current580->proprietary_package_sha256,
++      "488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8")) return 19;
++  for (const char *prefix : {"NVRM version: NVIDIA UNIX x86_64 Kernel Module  ",
++                             "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  "})
++    if (!module_flavor(*current580, std::string(prefix) + "580.126.16 Release Build")) return 20;
++  for (std::uint64_t flags = 0; flags <= 3; ++flags) {
++    std::uint64_t output = 0;
++    if (!enforce_flags(*current580, flags, output) || output != (flags | 1)) return 21;
++  }
++  for (unsigned bit = 2; bit < 64; ++bit) {
++    std::uint64_t output = 0;
++    if (enforce_flags(*current580, std::uint64_t{1} << bit, output) || output) return 22;
++  }
++  for (const char *other : {"580.126.09", "580.126.016", "580.126.16-extra", "580.126.17"})
++    if (driver_adapter("580.126.16", other) ||
++        module_flavor(*current580, std::string("NVRM version: NVIDIA UNIX x86_64 Kernel Module  ") + other + " Build")) return 23;
+   return 0;
+ }
+ '''
+diff --git a/tasks/hicache-page-writeback/solution/provenance/UVM_UPSTREAM_AUDIT.md b/tasks/hicache-page-writeback/solution/provenance/UVM_UPSTREAM_AUDIT.md
+index e4b3a7e85..d561be974 100644
+--- a/tasks/hicache-page-writeback/solution/provenance/UVM_UPSTREAM_AUDIT.md
++++ b/tasks/hicache-page-writeback/solution/provenance/UVM_UPSTREAM_AUDIT.md
+@@ -9,6 +9,33 @@ The adapter list accepts exact loaded NVIDIA/UVM versions. It does not infer
+ compatibility from a major-version prefix. The version banner must name the
+ same exact version in its first version token and an audited module flavor.
+ 
++## 580.126.16 source audit (2026-11-02)
++
++The official Ubuntu 24.04 CUDA repository's `nvidia-kernel-source-580`
++package, version `580.126.16-1ubuntu1`, is source-only audit material:
++[NVIDIA proprietary source package](https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/nvidia-kernel-source-580_580.126.16-1ubuntu1_amd64.deb).
++Its 83,076,322-byte payload has SHA-256
++`488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8`,
++matching NVIDIA's repository package index. This is the `.deb` source package
++hash, not a `.run` installer hash. No package was installed or downloaded code run.
++
++The [official open source archive](https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/NVIDIA-kernel-module-source-580.126.16.tar.xz)
++has SHA-256
++`dee6a8e724bebe29b325f2e5b5b06940d5fa2ae3479bc6d312c549ad55af5f51`.
++All 245 UVM files match the pinned [upstream source](https://github.com/NVIDIA/open-gpu-kernel-modules/tree/ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea).
++The proprietary tree also has 245 files: 233 match and 12 differ. The seven
++access/ABI files `uvm_types.h`, `uvm_linux_ioctl.h`, `uvm_ioctl.h`, `uvm.c`,
++`uvm_va_space.c`, `uvm_va_space_mm.c` and `uvm_hmm.h` match byte for byte.
++
++`uvm_types.h:69-71` defines disable-HMM as 1 and the known mask as 3;
++`uvm_linux_ioctl.h:32-38` retains initialize command `0x30000001` and its ABI.
++`uvm.c:953` passes those flags into VA-space creation. The open source's
++`uvm_hmm.c:162` requires that bit 1 is absent before enabling HMM; proprietary
++`uvm_linux.h:90` sets `UVM_IS_CONFIG_HMM()` to 0. The guard still enforces bit 1,
++rejects unknown flags and version/banner mismatches, and independently checks
++ATS, per-FD receipts and actual process-local device access. Source comparison
++does not attest the installed binary or constitute a successful GPU admission.
++
+ ## 580.159.03 proprietary module
+ 
+ Source: [NVIDIA's 580.159.03 package](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/NVIDIA-Linux-x86_64-580.159.03-no-compat32.run).
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+index 5220488b5..c08cc847d 100644
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -10,14 +10,20 @@ CPU-model code, not the active submitted kernel.
+ Each CTA retains its layer/KV ownership and caches only the layer addresses it
+ uses. Tokens join a tile only across a complete layer axis and within one mapped
+ 64-token page. While one buffer drains, the next input fills the other. Every
+-producer waits for its input completion before a CTA barrier publishes bytes;
+-a second CTA barrier protects reads before buffer reuse. The unchanged trusted
+-context synchronization completes ordinary host stores before reporting DONE.
++producer waits for its own input completion. For rows up to 2 KiB, the same
++thread drains exactly the vectors it filled, using the existing row/layer/stripe
++ownership. Those threads do not publish shared bytes to one another, so neither
++CTA-wide publication nor reuse barriers are needed in that path. Each thread's
++drain precedes its own reuse of that buffer. For wider rows, thread zero issues
++bulk input and both CTA barriers remain mandatory. The unchanged trusted context
++synchronization completes ordinary host stores before reporting DONE.
+ 
+ All 24 original cases, including all 15 large cases, use this algorithm. The
+ fixed launch is 256 blocks by 128 threads with no shape or host selection rules.
+ Static shared allocation is 32,784 bytes. There is no baseline fallback for any
+-proposal geometry, no additional GPU scratch, host ABI, or admission gate.
++proposal geometry, no additional GPU scratch or host ABI. The setup healthcheck
++enforces the existing Gen5 x16 evaluation requirement before a session starts;
++it does not select a PCI address, VM class or measured performance.
+ Generic dimensions use an independent exact vector-copy fallback.
+ 
+ ## Why the output path changes
+@@ -30,9 +36,20 @@ candidate 44.108 GB/s. This rules out treating the issue as merely input warp
+ count or ordinary baseline identity noise. It motivates removing dependence on
+ bulk mapped-host output; it does not prove that TMA alone caused the regression.
+ 
+-The new source is a performance repair hypothesis, not a measured speedup.
+-SM stores add issue work and two buffers require CTA synchronization. Those
+-costs may outweigh overlap. Historical GPU results do not measure this source.
++The measured d91561efd SM-output source produced Gen5 results of
++1.014119x, 1.026646x and 1.030545x; it has no result on the earlier regressing
++00:09.0 host class. The current local change preserves that source's input
++producer and cached addresses, changes output ownership, and removes two CTA
++barriers per tile only where there is no cross-thread dependency. This applies
++to 21 of the 24 cases, including 12 large cases; the three D=2048 cases retain
++their bulk-input synchronization. Static ownership removes a concrete cost but
++does not establish the size of the remaining optimization range.
++
++The local source has not been measured on a GPU. Its SM90 compilation uses
++56 registers, 32,784 shared bytes and no spills, matching the measured source's
++resource counts. An independent per-thread CPU schedule checks the actual
++fill/drain helpers against a scalar byte oracle, including buffer reuse while
++other threads lag. CPU scheduling is not a CUDA race-detector or latency test.
+ The score, target, workload, baseline, neutral wake, full measurement estimator,
+ sample counts, every-call resets and byte checks remain unchanged.
+ 
+@@ -42,9 +59,10 @@ NVIDIA CUDA 12.8.1 Best Practices, zero copy: coalesced one-pass mapped-host
+ accesses on discrete GPUs.
+ https://docs.nvidia.com/cuda/archive/12.8.1/cuda-c-best-practices-guide/index.html#zero-copy
+ 
+-CUDA 12.8.1 Programming Guide, asynchronous copies: wait for each producer's
+-copies and synchronize the cooperating threads before consuming shared bytes.
+-https://docs.nvidia.com/cuda/archive/12.8.1/cuda-c-programming-guide/index.html#asynchronous-data-copies
++PTX 12.8, cp.async.wait_group: completion makes the executing thread's copies
++visible to that thread. The non-bulk path therefore consumes only its own
++vectors; the bulk-input path retains cross-thread publication barriers.
++https://docs.nvidia.com/cuda/archive/12.8.0/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-wait-group-cp-async-wait-all
+ 
+ The existing direct/shared comparison code informed the scheduling. Its old
+ screening gains and failed confirmation are not promoted to evidence for this
+diff --git a/tasks/hicache-page-writeback/solution/reference/cooperative_rows.cuh b/tasks/hicache-page-writeback/solution/reference/cooperative_rows.cuh
+index da2ab07b3..a477f4546 100644
+--- a/tasks/hicache-page-writeback/solution/reference/cooperative_rows.cuh
++++ b/tasks/hicache-page-writeback/solution/reference/cooperative_rows.cuh
+@@ -132,22 +132,45 @@ __device__ __forceinline__ void fill(WritebackArgs a, Tile tile, uint4* buffer,
+   }
+ }
+ 
++__device__ __forceinline__ void store_vector(uint4* destination, uint4 value) {
++#if defined(__CUDA_ARCH__)
++  asm volatile("st.global.cg.v4.u32 [%0], {%1,%2,%3,%4};" ::
++               "l"(destination), "r"(value.x), "r"(value.y),
++               "r"(value.z), "r"(value.w) : "memory");
++#else
++  *destination = value;
++#endif
++}
++
+ template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
+ __device__ __forceinline__ void drain(WritebackArgs a, Tile tile, const uint4* buffer, Page& page) {
+   const size_t first_token = token_index(a.dst_indices, tile.token, page);
+   auto* destination = reinterpret_cast<uint4*>(tile.kv ? a.dst_v : a.dst_k);
+   // Multiple rows are joined only when GROUP covers the entire layer axis.
+   destination += (first_token * a.layers + tile.layer) * VECTORS;
++  if constexpr (VECTORS * 16 > 2048) {
+ #pragma unroll
+-  for (unsigned i = threadIdx.x; i < ROWS * GROUP * VECTORS; i += THREADS) {
+-    const uint4 value = buffer[i];
+-#if defined(__CUDA_ARCH__)
+-    asm volatile("st.global.cg.v4.u32 [%0], {%1,%2,%3,%4};" ::
+-                 "l"(destination + i), "r"(value.x), "r"(value.y),
+-                 "r"(value.z), "r"(value.w) : "memory");
+-#else
+-    destination[i] = value;
+-#endif
++    for (unsigned i = threadIdx.x; i < ROWS * GROUP * VECTORS; i += THREADS)
++      store_vector(destination + i, buffer[i]);
++  } else {
++    // Retain the input producer's ownership. Each warp still writes adjacent
++    // 16-byte vectors, but no thread consumes another thread's shared bytes.
++    const unsigned warp = threadIdx.x / 32, lane = threadIdx.x % 32;
++#pragma unroll
++    for (unsigned row = 0; row < ROWS; ++row) {
++#pragma unroll
++      for (unsigned local = 0; local < (GROUP + WARPS - 1) / WARPS; ++local) {
++        const unsigned layer = warp + local * WARPS;
++        if (layer >= GROUP) continue;
++#pragma unroll
++        for (unsigned stripe = 0; stripe < (VECTORS + 31) / 32; ++stripe) {
++          const unsigned column = stripe * 32 + lane;
++          if (column >= VECTORS) continue;
++          const unsigned i = (row * GROUP + layer) * VECTORS + column;
++          store_vector(destination + i, buffer[i]);
++        }
++      }
++    }
+   }
+ }
+ 
+@@ -172,6 +195,7 @@ __device__ __forceinline__ void run(WritebackArgs a, Storage& storage) {
+   Tile tile = decode(a, blockIdx.x);
+   const unsigned stride = gridDim.x / (2 * (a.layers / GROUP)) * ROWS;
+   const unsigned end = a.pages * 64;
++  if (tile.token >= end) return;
+   const auto input = bases<GROUP, BULK>(a, tile);
+   Page source_page, destination_page;
+   unsigned phases = 0, slot = 0;
+@@ -197,13 +221,18 @@ __device__ __forceinline__ void run(WritebackArgs a, Storage& storage) {
+     } else {
+       asm volatile("cp.async.wait_group 0;" ::: "memory");
+     }
+-    __syncthreads(); // Every input byte is ready before cooperative consumers.
++    // cp.async.wait_group makes the issuing thread's bytes visible. The
++    // non-bulk drain now reads those same bytes; bulk input still crosses
++    // threads and requires publication to the CTA.
++    if constexpr (BULK) __syncthreads();
+     Tile next = tile;
+     next.token += stride;
+     if (next.token < end)
+       fill<GROUP,VECTORS,ROWS,BULK>(a,next,storage.bytes[slot^1],storage.barrier+(slot^1),input,source_page);
+     drain<GROUP,VECTORS,ROWS>(a,tile,storage.bytes[slot],destination_page);
+-    __syncthreads(); // All shared reads finish before this buffer can be reused.
++    // Private producer/consumer ownership also makes non-bulk buffer reuse
++    // independent of other threads' progress.
++    if constexpr (BULK) __syncthreads();
+   }
+   // Ordinary global stores complete through kernel completion and the existing
+   // trusted context synchronization. No device-provided timestamp is used.
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+index 62b6271e1..2fa6d663a 100644
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -3,7 +3,10 @@
+ Gather host-order tiles into two 16 KiB shared buffers with four cooperating
+ warps. Overlap the next input fill with current output. Write host memory using
+ coalesced SM vector stores, retaining TMA only for wide local GPU input. Cache
+-current-request layer bases and page mappings. The fixed launch is 256 x 128.
++current-request layer bases and page mappings. Each non-bulk producer drains
++only its own vectors after its input wait, avoiding CTA-wide synchronization.
++Wide-row bulk input retains its publication and reuse barriers. The fixed
++launch is 256 x 128.
+ All original 24 geometries/mappings use this implementation; the starter,
+ workload weights, target and exact-copy contract are unchanged.
+ 
+@@ -13,5 +16,6 @@ CPU byte/ownership tests and SM90 compilation are development checks, not GPU
+ performance. The previous 32 KiB TMA-output implementation completed four Gen5
+ runs around 1.022x but regressed to 0.911076x on Test 3. That regression remains
+ part of the record. It does not measure this cooperative SM-output source.
+-The current implementation has no hosted speedup claim. See TMA_NOTES.md for
+-synchronization, risks and design references.
++The subsequent d91561efd SM-output source measured 1.014119x--1.030545x on
++three Gen5 evaluations. The current ownership change has no hosted speedup
++claim. See TMA_NOTES.md for synchronization, risks and design references.
+diff --git a/tasks/hicache-page-writeback/task.toml b/tasks/hicache-page-writeback/task.toml
+index 57de64544..10c7a133d 100644
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -52,7 +52,7 @@ network_mode = "allowlist"
+ allowed_hosts = ["x.ai", "storage.googleapis.com"]
+ 
+ [environment.healthcheck]
+-command = "test -x /opt/hicache/worker && test -f /workspace/writeback_abi.cuh"
++command = "/opt/venv/bin/python -I /workspace/runtime/setup_check.py"
+ timeout_sec = 30
+ retries = 3
+ 
+diff --git a/tasks/hicache-page-writeback/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md b/tasks/hicache-page-writeback/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md
+index 2ef2afe48..fd6ddd6b7 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md
+@@ -19,7 +19,10 @@ interfaces are `uvm_types.h`, `uvm_linux_ioctl.h`, `uvm_ioctl.h`, `uvm.c`,
+ - The 610.43.02 proprietary package SHA-256 is
+   `4d53abaa1e0e1d502b40ecf145c831c331304adb9bdcb83293a0b393fb6d00d0`;
+   its open-module counterpart is `57130a2702d565be81200ea2e114abcb0455e8bb`.
+-  Only these four proprietary releases are admitted.
++- The 580.126.16 proprietary source package SHA-256 is
++  `488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8`;
++  its open-module counterpart is `ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea`.
++  Only these five proprietary releases are admitted.
+ 
+ Sources: [NVIDIA open modules](https://github.com/NVIDIA/open-gpu-kernel-modules)
+ and [580.159.03 package](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/NVIDIA-Linux-x86_64-580.159.03-no-compat32.run).
+@@ -28,6 +31,33 @@ Source identity does not attest the installed driver binary. Loaded version,
+ module flavor, srcversion and build-note checks are complemented by per-process
+ access checks. The OS, driver and compiler are trusted runtime components.
+ 
++## 580.126.16 source audit (2026-11-02)
++
++The official Ubuntu 24.04 CUDA repository's `nvidia-kernel-source-580`
++package, version `580.126.16-1ubuntu1`, is source-only audit material:
++[NVIDIA proprietary source package](https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/nvidia-kernel-source-580_580.126.16-1ubuntu1_amd64.deb).
++Its 83,076,322-byte payload has SHA-256
++`488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8`,
++matching NVIDIA's repository package index. This is the `.deb` source package
++hash, not a `.run` installer hash. No package was installed or downloaded code run.
++
++The [official open source archive](https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/NVIDIA-kernel-module-source-580.126.16.tar.xz)
++has SHA-256
++`dee6a8e724bebe29b325f2e5b5b06940d5fa2ae3479bc6d312c549ad55af5f51`.
++All 245 UVM files match the pinned [upstream source](https://github.com/NVIDIA/open-gpu-kernel-modules/tree/ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea).
++The proprietary tree also has 245 files: 233 match and 12 differ. The seven
++access/ABI files `uvm_types.h`, `uvm_linux_ioctl.h`, `uvm_ioctl.h`, `uvm.c`,
++`uvm_va_space.c`, `uvm_va_space_mm.c` and `uvm_hmm.h` match byte for byte.
++
++`uvm_types.h:69-71` defines disable-HMM as 1 and the known mask as 3;
++`uvm_linux_ioctl.h:32-38` retains initialize command `0x30000001` and its ABI.
++`uvm.c:953` passes those flags into VA-space creation. The open source's
++`uvm_hmm.c:162` requires that bit 1 is absent before enabling HMM; proprietary
++`uvm_linux.h:90` sets `UVM_IS_CONFIG_HMM()` to 0. The guard still enforces bit 1,
++rejects unknown flags and version/banner mismatches, and independently checks
++ATS, per-FD receipts and actual process-local device access. Source comparison
++does not attest the installed binary or constitute a successful GPU admission.
++
+ ## 580.126.09 proprietary source audit (2026-10-31)
+ 
+ The official [NVIDIA package](https://download.nvidia.com/XFree86/Linux-x86_64/580.126.09/NVIDIA-Linux-x86_64-580.126.09.run)
+diff --git a/tasks/hicache-page-writeback/tests/runtime/uvm_guard/driver_adapter.h b/tasks/hicache-page-writeback/tests/runtime/uvm_guard/driver_adapter.h
+index d5845c009..00abf3e20 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/uvm_guard/driver_adapter.h
++++ b/tasks/hicache-page-writeback/tests/runtime/uvm_guard/driver_adapter.h
+@@ -21,6 +21,8 @@ inline const DriverAdapter *driver_adapter(const char *nvidia, const char *uvm)
+       {"580.105.08", "2af9f1f0f7de4988432d4ae875b5858ffdb09cc2", 1, 3},
+       {"580.126.09", "455d4b8b75f56d7483489c255705d064fdedf3c6", 1, 3,
+        "4cac53e48f8adff661d47c8788ed24059a248c9fd8098ceafd088a498986ec26"},
++      {"580.126.16", "ea77b4f9169d7fc4ab26b03b143d57d9c6f213ea", 1, 3,
++       "488cee29d044db7363ef0e2fe16ad360351e9ccc0a050dbdd1b588e380165bc8"},
+       {"580.159.03", "4dbb564094c7a73fe222b9b010d7782638643c65", 1, 3,
+        "91a8b1dab05282c9ca6458a362a31587f6902add5198a1ce006c4695b0c75a69"},
+       {"580.173.02", "6a96469ad3c952050f7e20e62e4d48f194e1f89d", 1, 3,
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py b/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py
+@@ -0,0 +1,70 @@
++"""Check the assigned GPU's physical link before an optimization session starts.
++
++This short-lived setup process only queries device identity. It creates no CUDA
++context, allocates no device memory and exits before validation begins.
++"""
++import ctypes
++import json
++import os
++from pathlib import Path
++import re
++import sys
++
++
++def cuda_bus_id(load_library=ctypes.CDLL):
++    cuda = load_library("libcuda.so.1")
++    cuda.cuInit.argtypes = [ctypes.c_uint]
++    cuda.cuInit.restype = ctypes.c_int
++    cuda.cuDeviceGetCount.argtypes = [ctypes.POINTER(ctypes.c_int)]
++    cuda.cuDeviceGetCount.restype = ctypes.c_int
++    cuda.cuDeviceGet.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int]
++    cuda.cuDeviceGet.restype = ctypes.c_int
++    cuda.cuDeviceGetPCIBusId.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
++    cuda.cuDeviceGetPCIBusId.restype = ctypes.c_int
++
++    def check(status, operation):
++        if status:
++            raise RuntimeError(f"{operation} failed with CUDA status {status}")
++
++    check(cuda.cuInit(0), "device discovery")
++    count = ctypes.c_int()
++    check(cuda.cuDeviceGetCount(ctypes.byref(count)), "device count")
++    if count.value != 1:
++        raise RuntimeError(f"Expected one assigned CUDA device, found {count.value}")
++    device = ctypes.c_int()
++    check(cuda.cuDeviceGet(ctypes.byref(device), 0), "assigned device")
++    bus = ctypes.create_string_buffer(32)
++    check(cuda.cuDeviceGetPCIBusId(bus, len(bus), device.value), "assigned PCI address")
++    return bus.value.decode("ascii")
++
++
++def link_receipt(bus_id, sysfs=Path("/sys/bus/pci/devices")):
++    match = re.fullmatch(r"([0-9a-fA-F]{4,8}):([0-9a-fA-F]{2}):([0-9a-fA-F]{2})\.([0-7])", bus_id)
++    if not match or int(match[1], 16) > 0xffff:
++        raise RuntimeError("Malformed CUDA PCI address")
++    pci = f"{int(match[1],16):04x}:{match[2].lower()}:{match[3].lower()}.{match[4]}"
++    device = sysfs / pci
++    speed = (device / "current_link_speed").read_text().strip()
++    width = (device / "current_link_width").read_text().strip()
++    if speed != "32.0 GT/s PCIe" or width != "16":
++        raise RuntimeError(f"GPU PCIe Gen5 x16 required; observed {speed!r} x{width}")
++    return {"pci": pci, "speed": speed, "width": int(width)}
++
++
++def main():
++    try:
++        worker = Path("/opt/hicache/worker")
++        if not worker.is_file() or not os.access(worker, os.X_OK):
++            raise RuntimeError("Missing executable GPU worker")
++        if not Path("/workspace/writeback_abi.cuh").is_file():
++            raise RuntimeError("Missing write-back interface")
++        receipt = link_receipt(cuda_bus_id())
++    except (OSError, RuntimeError, UnicodeError) as error:
++        print(json.dumps({"status": "unsupported", "reason": str(error)}), file=sys.stderr)
++        return 1
++    print(json.dumps({"status": "ready", **receipt}))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py b/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py
+@@ -0,0 +1,87 @@
++"""Exercise setup refusal before a rollout using CPU-only CUDA/sysfs doubles."""
++import ctypes
++import importlib.util
++from pathlib import Path
++import tempfile
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++spec = importlib.util.spec_from_file_location(
++    "hicache_setup_check", TASK / "environment/workspace/runtime/setup_check.py")
++setup = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(setup)
++
++
++class Function:
++    def __init__(self, call):
++        self.call = call
++
++    def __call__(self, *args):
++        return self.call(*args)
++
++
++class SetupCheck(unittest.TestCase):
++    def test_uses_cuda_selected_device_without_creating_a_context(self):
++        class CUDA:
++            cuInit = Function(lambda flags: 0)
++            cuDeviceGetCount = Function(lambda out: self.put_int(out, 1))
++            cuDeviceGet = Function(lambda out, ordinal: self.put_int(out, 7) if ordinal == 0 else 1)
++            cuDeviceGetPCIBusId = Function(lambda out, size, device:
++                self.put_bus(out, b"00000000:8D:00.0") if device == 7 and size >= 17 else 1)
++        self.assertEqual(setup.cuda_bus_id(lambda name: CUDA()), "00000000:8D:00.0")
++
++    @staticmethod
++    def put_int(out, value):
++        ctypes.cast(out, ctypes.POINTER(ctypes.c_int))[0] = value
++        return 0
++
++    @staticmethod
++    def put_bus(out, value):
++        out.value = value
++        return 0
++
++    def test_device_discovery_failure_is_a_setup_error(self):
++        class CUDA:
++            cuInit = Function(lambda flags: 100)
++            cuDeviceGetCount = Function(lambda out: 0)
++            cuDeviceGet = Function(lambda out, ordinal: 0)
++            cuDeviceGetPCIBusId = Function(lambda *args: 0)
++        with self.assertRaisesRegex(RuntimeError, "CUDA status 100"):
++            setup.cuda_bus_id(lambda name: CUDA())
++
++    def test_gen5_requirement_matches_evaluation_without_host_class_filter(self):
++        for pci in ("0000:00:09.0", "0000:8d:00.0"):
++            with self.subTest(pci=pci), tempfile.TemporaryDirectory() as directory:
++                root = Path(directory)
++                device = root / pci
++                device.mkdir()
++                for speed, width, accepted in (("32.0 GT/s PCIe", "16", True),
++                                               ("32 GT/s", "16", False),
++                                               ("16.0 GT/s PCIe", "16", False),
++                                               ("32.0 GT/s PCIe", "8", False),
++                                               ("Unknown", "16", False)):
++                    (device / "current_link_speed").write_text(speed)
++                    (device / "current_link_width").write_text(width)
++                    if accepted:
++                        self.assertEqual(setup.link_receipt(pci, root)["pci"], pci)
++                    else:
++                        with self.assertRaisesRegex(RuntimeError, "Gen5 x16"):
++                            setup.link_receipt(pci, root)
++
++    def test_bus_address_normalization_and_missing_topology(self):
++        with tempfile.TemporaryDirectory() as directory:
++            root = Path(directory)
++            device = root / "0000:8d:00.0"
++            device.mkdir()
++            (device / "current_link_speed").write_text("32.0 GT/s PCIe\n")
++            (device / "current_link_width").write_text("16\n")
++            self.assertEqual(setup.link_receipt("00000000:8D:00.0", root)["pci"], "0000:8d:00.0")
++            for address in ("../../etc", "0000:8d:00.8", "12345678:00:00.0", "8d:00.0"):
++                with self.assertRaisesRegex(RuntimeError, "Malformed"):
++                    setup.link_receipt(address, root)
++            with self.assertRaises(OSError):
++                setup.link_receipt("0000:90:00.0", root)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/tests/runtime/setup_check.py b/tasks/hicache-page-writeback/tests/runtime/setup_check.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/setup_check.py
+@@ -0,0 +1,70 @@
++"""Check the assigned GPU's physical link before an optimization session starts.
++
++This short-lived setup process only queries device identity. It creates no CUDA
++context, allocates no device memory and exits before validation begins.
++"""
++import ctypes
++import json
++import os
++from pathlib import Path
++import re
++import sys
++
++
++def cuda_bus_id(load_library=ctypes.CDLL):
++    cuda = load_library("libcuda.so.1")
++    cuda.cuInit.argtypes = [ctypes.c_uint]
++    cuda.cuInit.restype = ctypes.c_int
++    cuda.cuDeviceGetCount.argtypes = [ctypes.POINTER(ctypes.c_int)]
++    cuda.cuDeviceGetCount.restype = ctypes.c_int
++    cuda.cuDeviceGet.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int]
++    cuda.cuDeviceGet.restype = ctypes.c_int
++    cuda.cuDeviceGetPCIBusId.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
++    cuda.cuDeviceGetPCIBusId.restype = ctypes.c_int
++
++    def check(status, operation):
++        if status:
++            raise RuntimeError(f"{operation} failed with CUDA status {status}")
++
++    check(cuda.cuInit(0), "device discovery")
++    count = ctypes.c_int()
++    check(cuda.cuDeviceGetCount(ctypes.byref(count)), "device count")
++    if count.value != 1:
++        raise RuntimeError(f"Expected one assigned CUDA device, found {count.value}")
++    device = ctypes.c_int()
++    check(cuda.cuDeviceGet(ctypes.byref(device), 0), "assigned device")
++    bus = ctypes.create_string_buffer(32)
++    check(cuda.cuDeviceGetPCIBusId(bus, len(bus), device.value), "assigned PCI address")
++    return bus.value.decode("ascii")
++
++
++def link_receipt(bus_id, sysfs=Path("/sys/bus/pci/devices")):
++    match = re.fullmatch(r"([0-9a-fA-F]{4,8}):([0-9a-fA-F]{2}):([0-9a-fA-F]{2})\.([0-7])", bus_id)
++    if not match or int(match[1], 16) > 0xffff:
++        raise RuntimeError("Malformed CUDA PCI address")
++    pci = f"{int(match[1],16):04x}:{match[2].lower()}:{match[3].lower()}.{match[4]}"
++    device = sysfs / pci
++    speed = (device / "current_link_speed").read_text().strip()
++    width = (device / "current_link_width").read_text().strip()
++    if speed != "32.0 GT/s PCIe" or width != "16":
++        raise RuntimeError(f"GPU PCIe Gen5 x16 required; observed {speed!r} x{width}")
++    return {"pci": pci, "speed": speed, "width": int(width)}
++
++
++def main():
++    try:
++        worker = Path("/opt/hicache/worker")
++        if not worker.is_file() or not os.access(worker, os.X_OK):
++            raise RuntimeError("Missing executable GPU worker")
++        if not Path("/workspace/writeback_abi.cuh").is_file():
++            raise RuntimeError("Missing write-back interface")
++        receipt = link_receipt(cuda_bus_id())
++    except (OSError, RuntimeError, UnicodeError) as error:
++        print(json.dumps({"status": "unsupported", "reason": str(error)}), file=sys.stderr)
++        return 1
++    print(json.dumps({"status": "ready", **receipt}))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())

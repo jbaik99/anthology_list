@@ -1,0 +1,38 @@
+{
+  "base_head": "af5b6ca2f75a4fbe76cc43277b606bda1ce185b6",
+  "file_count": 16,
+  "files": [
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/instruction.md",
+    "tasks/hicache-page-writeback/solution/PAIRED_MEDIAN_REPAIR.md",
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md",
+    "tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md",
+    "tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-estimator-af5.json",
+    "tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_paired_median.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py"
+  ],
+  "patch_sha256": "92fea1933a66f989b939e6c3e7729f0b67b3725834e7460e08dce774fe3c9a36",
+  "cpu_tests_passed": 88,
+  "cpu_test_seconds": 28.032,
+  "cpu_command": "python3 -B -m unittest test_balanced_statistics test_order_preparation test_stability_guard test_paired_median test_review_regressions test_qualification test_memory_admission test_bytecheck test_warmup",
+  "static_counts": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "protected_bytes_identical": true,
+  "both_runtime_statistic_bytes_identical": true,
+  "source_applied": false,
+  "commits": 0,
+  "pushes": 0,
+  "new_gpu_runs": 0,
+  "pr_body_changed": false,
+  "official_result_remains_failure": true
+}

@@ -1,0 +1,27 @@
+{
+  "base_head": "f80c096bc0c49bd0d75fb7cbdc232286142ddd7d",
+  "files": [
+    "tasks/hicache-page-writeback/task.toml",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py",
+    "tasks/hicache-page-writeback/tests/runtime/fixtures.py"
+  ],
+  "patch_sha256": "686d79d2e4355b20221dd8f85819f666bf1d3ec33f4390925eb1d5329fc4becb",
+  "file_count": 4,
+  "changes": "Metric descriptions, recorded-baseline comments, Gen4 refusal documentation and neutral fixture/contract framing.",
+  "runtime_python_ast_unchanged": true,
+  "gpu_sources_and_plans_unchanged": true,
+  "output_schema_unchanged": true,
+  "draw_algorithm_and_disjointness_unchanged": true,
+  "source_applied": false,
+  "commits": 0,
+  "pushes": 0,
+  "new_gpu_jobs": 0,
+  "note": "Raw fixture source receipts and package hashes change on a documentation/comment commit; existing GPU results must not be relabelled as a different receipt.",
+  "static_checks": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "static_exit_code": 0,
+  "patch_apply_and_whitespace_check": "passed"
+}

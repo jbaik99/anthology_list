@@ -1,0 +1,9 @@
+{
+  "head": "af5b6ca2f75a4fbe76cc43277b606bda1ce185b6",
+  "baseline_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+  "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+  "timing_protocols": {
+    "validation": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+    "test": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278"
+  }
+}

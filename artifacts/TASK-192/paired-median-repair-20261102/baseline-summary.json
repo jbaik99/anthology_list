@@ -1,0 +1,85 @@
+{
+  "source_head": "d39640191e937222794010763d7453d0f817cd94",
+  "current_metadata_head": "f80c096bc0c49bd0d75fb7cbdc232286142ddd7d",
+  "all_six_normal": true,
+  "timing_protocol_sha256": "2ad375e9543035a83fe09304e93775451dfdca94ec35b177db2811c50dc67b78",
+  "rows": [
+    {
+      "trial": 1,
+      "split": "validation",
+      "speedup": 0.9998445488007268,
+      "reward": 0.0,
+      "latency_ms": 6.00161525680041,
+      "payload_gbps": 45.983896581801936,
+      "pci": "0000:06:00.0",
+      "numa": -1
+    },
+    {
+      "trial": 1,
+      "split": "test",
+      "speedup": 0.9999014162350568,
+      "reward": 0.0,
+      "latency_ms": 6.0031946430832095,
+      "payload_gbps": 46.09804449246783,
+      "pci": "0000:06:00.0",
+      "numa": -1
+    },
+    {
+      "trial": 2,
+      "split": "validation",
+      "speedup": 1.000764294731214,
+      "reward": 0.015285894624281746,
+      "latency_ms": 6.019294960437779,
+      "payload_gbps": 45.869496612472474,
+      "pci": "0000:3b:00.0",
+      "numa": 0
+    },
+    {
+      "trial": 2,
+      "split": "test",
+      "speedup": 1.0000183192864547,
+      "reward": 0.0003663857290936431,
+      "latency_ms": 5.962868064275059,
+      "payload_gbps": 46.866454499945874,
+      "pci": "0000:0a:00.0",
+      "numa": 0
+    },
+    {
+      "trial": 3,
+      "split": "validation",
+      "speedup": 1.000582932816528,
+      "reward": 0.011658656330562057,
+      "latency_ms": 5.9415135104575105,
+      "payload_gbps": 46.890194011426935,
+      "pci": "0000:0a:00.0",
+      "numa": 0
+    },
+    {
+      "trial": 3,
+      "split": "test",
+      "speedup": 1.0004457908271576,
+      "reward": 0.008915816543151314,
+      "latency_ms": 5.97592497311622,
+      "payload_gbps": 45.91263645931135,
+      "pci": "0000:00:09.0",
+      "numa": -1
+    }
+  ],
+  "identity_control_count": 84,
+  "identity_control_min": 0.9934661768496644,
+  "identity_control_max": 1.0087926201962503,
+  "reward_statistics": {
+    "validation": {
+      "normal_count": 3,
+      "required_count": 3,
+      "mean_of_valid_only": 0.008981516984947934,
+      "population_std_of_valid_only": 0.006521244764768855
+    },
+    "test": {
+      "normal_count": 3,
+      "required_count": 3,
+      "mean_of_valid_only": 0.0030940674240816524,
+      "population_std_of_valid_only": 0.004119314807882669
+    }
+  }
+}

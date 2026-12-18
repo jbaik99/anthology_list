@@ -1,0 +1,32 @@
+[
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/comparison.cu",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/comparison.ptx"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-v",
+      "-O3",
+      "-arch=sm_90",
+      "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/comparison.ptx",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/comparison.cubin"
+    ],
+    "exit": 0,
+    "output": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_striped16' for 'sm_90'\nptxas info    : Function properties for direct_striped16\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 140.314 ms\nptxas info    : Compiling entry function 'direct_striped8' for 'sm_90'\nptxas info    : Function properties for direct_striped8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 147.770 ms\nptxas info    : Compiling entry function 'direct_subwarp16' for 'sm_90'\nptxas info    : Function properties for direct_subwarp16\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 0 barriers\nptxas info    : Compile time = 100.537 ms\nptxas info    : Compiling entry function 'direct_subwarp8' for 'sm_90'\nptxas info    : Function properties for direct_subwarp8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 0 barriers\nptxas info    : Compile time = 137.469 ms\nptxas info    : Compiling entry function 'gather_warp' for 'sm_90'\nptxas info    : Function properties for gather_warp\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 173.977 ms\nptxas info    : Compiling entry function 'direct_warp_wt' for 'sm_90'\nptxas info    : Function properties for direct_warp_wt\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 155.176 ms\nptxas info    : Compiling entry function 'direct_warp_cg' for 'sm_90'\nptxas info    : Function properties for direct_warp_cg\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 153.995 ms\nptxas info    : Compiling entry function 'direct_vector' for 'sm_90'\nptxas info    : Function properties for direct_vector\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 28 registers, used 0 barriers\nptxas info    : Compile time = 12.775 ms\nptxas info    : Compiling entry function 'gather' for 'sm_90'\nptxas info    : Function properties for gather\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 24 registers, used 0 barriers\nptxas info    : Compile time = 15.657 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.571 ms\n"
+  }
+]

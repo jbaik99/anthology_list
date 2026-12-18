@@ -1,0 +1,45 @@
+test_both_calls_refresh_transport_before_worker_preparation (test_order_preparation.BalancedPreparation) ... ok
+test_balanced_in_each_block_and_for_complete_run (test_order_preparation.PredeclaredOrder) ... ok
+test_both_runtime_receipts_bind_the_new_schedule (test_order_preparation.PredeclaredOrder) ... ok
+test_fixed_latency_ratio_and_every_observation_are_preserved (test_order_preparation.PredeclaredOrder) ... ok
+test_medium_identity_uses_the_same_fixed_192_pairs_and_full_checks (test_order_preparation.PredeclaredOrder) ... ok
+test_reproducible_without_a_timing_or_submission_argument (test_order_preparation.PredeclaredOrder) ... ok
+test_single_correctness_pair_requires_explicit_permission (test_order_preparation.PredeclaredOrder) ... ok
+test_aggregate_is_checked_even_when_each_control_is_within_one_percent (test_stability_guard.FixedStabilityRules) ... ok
+test_expanded_controls_require_every_predeclared_pair (test_stability_guard.FixedStabilityRules) ... ok
+test_imbalanced_or_missing_controls_cannot_pass (test_stability_guard.FixedStabilityRules) ... ok
+test_multisample_second_mode_is_detected_without_candidate_timings (test_stability_guard.FixedStabilityRules) ... ok
+test_one_isolated_spike_is_retained_and_tolerated (test_stability_guard.FixedStabilityRules) ... ok
+test_positive_and_negative_identity_bias_are_both_refused (test_stability_guard.FixedStabilityRules) ... ok
+test_recorded_large_doubling_episode_is_still_refused (test_stability_guard.FixedStabilityRules) ... ok
+test_recorded_small_identity_jitter_does_not_masquerade_as_second_mode (test_stability_guard.FixedStabilityRules) ... ok
+test_stable_fast_and_slow_hosts_are_both_accepted (test_stability_guard.FixedStabilityRules) ... ok
+test_bad_identity_is_an_environment_refusal (test_stability_guard.TrustedWorkerControl) ... ok
+test_bad_trusted_bytes_are_infrastructure_failure_not_candidate_zero (test_stability_guard.TrustedWorkerControl) ... ok
+test_both_slots_use_trusted_baseline_and_every_output_is_checked (test_stability_guard.TrustedWorkerControl) ... ok
+test_full_entrypoint_leaves_no_score_on_stability_refusal (test_stability_guard.TrustedWorkerControl) ... ok
+test_pretest_admission_can_request_a_compatible_host (test_stability_guard.TrustedWorkerControl) ... ok
+test_receipt_binds_guard_and_both_supervisors (test_stability_guard.TrustedWorkerControl) ... ok
+test_unsupported_after_any_test_cannot_request_a_retry (test_stability_guard.TrustedWorkerControl) ... ok
+test_old_vector_overlapping_reference_cannot_qualify_at_old_target (test_review_evidence.ReviewEvidence) ... ok
+test_one_bad_host_or_noisy_identity_fails_whole_evidence (test_review_evidence.ReviewEvidence) ... ok
+test_only_inflating_target_does_not_make_reference_attain_it (test_review_evidence.ReviewEvidence) ... ok
+test_repeated_host_stale_reference_missing_case_or_pair_are_rejected (test_review_evidence.ReviewEvidence) ... ok
+test_separated_reference_and_identity_must_both_pass (test_review_evidence.ReviewEvidence) ... ok
+test_all_profiles_preserve_baseline_and_support_the_entire_page_range (test_fixed_official_profiles.FixedPackaging) ... ok
+test_accepts_complete_consistent_raw_pairs_and_retains_orders (test_fixed_official_profiles.OfficialEvidence) ... ok
+test_different_timing_protocols_cannot_be_combined (test_fixed_official_profiles.OfficialEvidence) ... ok
+test_missing_pairs_or_reused_gpu_cannot_qualify (test_fixed_official_profiles.OfficialEvidence) ... ok
+test_nonrepresentative_or_unlabelled_link_cannot_qualify (test_fixed_official_profiles.OfficialEvidence) ... ok
+test_regressing_vector_cannot_make_the_reference_gap_look_larger (test_fixed_official_profiles.OfficialEvidence) ... ok
+test_first_call_penalty_cancels_across_orders (test_warmup.WarmupChecks) ... ok
+test_incorrect_warmup_is_rejected_before_any_score (test_warmup.WarmupChecks) ... ok
+test_large_proposal_case_contributes_to_the_primary_aggregate (test_warmup.WarmupChecks) ... ok
+test_large_regression_is_timed_checked_and_reported_outside_primary_metric (test_warmup.WarmupChecks) ... ok
+test_warmups_are_checked_but_excluded_from_accepted_pairs (test_warmup.WarmupChecks) ... ok
+test_wrong_large_transfer_still_rejects_the_submission (test_warmup.WarmupChecks) ... ok
+
+----------------------------------------------------------------------
+Ran 40 tests in 14.333s
+
+OK

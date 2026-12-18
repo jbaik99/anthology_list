@@ -1,0 +1,10 @@
+{
+  "head": "52e84ae9bdb5a850209939ab685ddfa30db0b965",
+  "workflow": 41171540784,
+  "valid_evaluations": 6,
+  "speedup_geomean": 1.0220401504462084,
+  "vector_valid_evaluations": 5,
+  "vector_speedup_geomean": 1.019128417607812,
+  "qualifies_headroom_major": false,
+  "note": "Archived measured source; old notes are preserved verbatim and describe pre-measurement status. These results cannot qualify the new source or timing protocol."
+}

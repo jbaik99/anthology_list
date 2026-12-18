@@ -1,0 +1,437 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+index 0811eaa4..e3f681aa 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -134,10 +134,11 @@ large transfers, contribute equally to the aggregate. There is no advisory-only
+ subset. Each has two checked warm-up pairs; 4 MiB cases use 24 timed pairs and
+ all other performance cases use twelve, split equally between execution orders.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-The per-order statistic symmetrically removes one quarter of log ratios from
+-EACH tail and averages the rest. The case speedup combines both orders equally.
+-All raw samples, order medians and trim counts remain in the report. The fixed
+-rule does not select cases, retries or the fastest measurements.
++The case statistic is the ratio of the baseline and submission's fixed 25th
++percentile of complete-call latency, using equal counts for both execution orders.
++It measures repeatable fast-state performance while reducing the effect of
++intermittent host stalls. All raw samples and order medians remain in the report.
++The fixed statistic applies to every workload without selecting cases or retries.
+ Quick validation uses `(16,256,4)` and `(16,1024,4)`, scattered mapping, plus
+ four correctness edges. It writes `quick.json` without replacing full validation.
+ Detailed results are written under `/logs/verifier/`.
+@@ -161,9 +162,10 @@ two checked warm-up pairs and twelve checked timed pairs, balanced by order.
+ Every call gets fresh non-answer output and full source/output/mapping checks.
+ The baseline controls and all raw call timings remain in the report.
+ 
+-Fixed bounds reject a control with identity deviation above 1%, log-ratio IQR
+-above log(1.02), or more than 20% of either module's calls above 1.5 times its
+-minimum. The complete control aggregate must also be within 0.3% of unity.
++Fixed bounds reject a control with identity deviation above 1% or more than
++20% of either module's calls above 1.5 times its minimum. Per-call log-ratio
++IQR remains diagnostic because it combines order effects with individual-call
++jitter; it is not uncertainty of the balanced latency statistic. The complete control aggregate must also be within 0.3% of unity.
+ These conditions depend only on trusted baseline calls, never the submission's
+ latency or achieved improvement. Either sign is treated symmetrically. A failed
+ control refuses the entire environment before a result is written; it does not
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+index 5f07995f..c3eedade 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -694,7 +694,7 @@ def run_evaluation(submission, quick, report):
+                     record["speedup"] = summary["speedup"]
+                     record["timing_summary"] = summary
+                     order_medians = summary["order_medians"]
+-                    record["candidate_seconds"] = statistics.median(pair["runs"]["1"]["seconds"] for pair in pairs)
++                    record["candidate_seconds"] = summary["latency_seconds"]["1"]
+                     record["ratio_min"] = min(pair["speedup"] for pair in pairs)
+                     record["ratio_max"] = max(pair["speedup"] for pair in pairs)
+                     record["payload_bytes"] = 2 * l * pages * PAGE * d * 2
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py b/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
+index a83373ec..724b0454 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
+@@ -6,7 +6,6 @@ CONTROL_PAIRS = 12
+ CONTROL_WARMUPS = 2
+ MAX_CASE_DEVIATION = .01
+ MAX_AGGREGATE_DEVIATION = .003
+-MAX_LOG_IQR = math.log(1.02)
+ SLOW_FACTOR = 1.5
+ MAX_SLOW_FRACTION = .20
+ 
+@@ -27,16 +26,16 @@ def summarize_identity(pairs):
+     reasons = []
+     if abs(summary["speedup"] - 1) > MAX_CASE_DEVIATION:
+         reasons.append("trusted identity differs from unity by more than 1%")
+-    if quartiles[2] - quartiles[0] > MAX_LOG_IQR:
+-        reasons.append("trusted identity log-ratio dispersion exceeds the fixed bound")
+     if any(fraction > MAX_SLOW_FRACTION for fraction in slow.values()):
+         reasons.append("trusted baseline latency has a sustained second mode")
+     return {"passed": not reasons, "reasons": reasons,
+             "speedup": summary["speedup"], "order_medians": summary["order_medians"],
++            # Per-call IQR is diagnostic: it mixes order effects and individual
++            # call jitter, not uncertainty of the balanced latency statistic.
+             "log_iqr": quartiles[2] - quartiles[0], "slow_fraction": slow,
+             "thresholds": {"case_deviation": MAX_CASE_DEVIATION,
+                 "aggregate_deviation": MAX_AGGREGATE_DEVIATION,
+-                "log_iqr": MAX_LOG_IQR, "slow_factor": SLOW_FACTOR,
++                "slow_factor": SLOW_FACTOR,
+                 "slow_fraction": MAX_SLOW_FRACTION}}
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+index c6c00afd..cb1454b4 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -17,6 +17,7 @@ def trimmed_log_mean(ratios):
+ 
+ def summarize_pairs(pairs):
+     by_order = {0: [], 1: []}
++    latencies = {"0": [], "1": []}
+     for pair in pairs:
+         order = pair["order"]
+         if order not in ([0, 1], [1, 0], (0, 1), (1, 0)):
+@@ -25,16 +26,22 @@ def summarize_pairs(pairs):
+         if any(not math.isfinite(t) or t <= 0 for t in (baseline, candidate)):
+             raise ValueError("Invalid complete-call timing")
+         by_order[order[0]].append(baseline / candidate)
++        latencies["0"].append(baseline)
++        latencies["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    means = {str(i): trimmed_log_mean(values) for i, values in by_order.items()}
++    # Estimate the repeatable fast state rather than averaging intermittent
++    # host stalls. Both modules have the same number of first/second calls.
++    # This fixed quantile applies to every case; all raw calls remain checked.
++    quartiles = {key: statistics.quantiles(values, n=4, method="inclusive")[0]
++                 for key, values in latencies.items()}
+     return {
+-        "speedup": math.exp(statistics.mean(means.values())),
++        "speedup": quartiles["0"] / quartiles["1"],
+         "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
+-        "order_log_means": means,
+         "pairs_per_order": len(by_order[0]),
+-        "trimmed_per_tail_per_order": len(by_order[0]) // 4,
+-        "statistic": "equal-order 25%-trimmed mean of log baseline/candidate ratios",
++        "latency_quantile": .25,
++        "latency_seconds": quartiles,
++        "statistic": "ratio of fixed 25th-percentile complete-call latencies over balanced orders",
+     }
+ 
+ 
+@@ -58,7 +65,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-guard-v2",
++        "version": "trusted-identity-quantile-v3",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+index 58ecb496..355b0d8c 100644
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -104,7 +104,8 @@ edge patterns. Sources, mappings, and unselected destination regions must remain
+ unchanged. Support empty transfers, single pages, boundary pages, and partial
+ staging chunks as well as the performance workloads.
+ 
+-The primary measure is complete-call CPU-visible latency, including request
++The primary measure is the 25th percentile of complete-call CPU-visible latency,
++including request
+ dispatch, launches, descriptor construction, transfers, pipeline waits, and
+ completion synchronization. Aggregate speedup is the geometric mean of
+ per-workload baseline-to-submission latency ratios across the 24 performance
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index afe881ef..23c3ae56 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,7 +1,8 @@
+ # Current author status and review requirements
+ 
+-The package is an unmeasured local proposal, separate from the published
+-52e84ae9 source. The completed vector and TMA results are recorded without
++The current local change repairs measurement on published source 83fad76.
++The host-row kernel is unchanged from that commit. Collection 41182458192
++compiled it but stopped in trusted controls before submitted execution. The latest v2 control refusal and completed earlier vector/TMA results are recorded without
+ rescoring in `REFERENCE_RESULTS.md`. They do not close either human Major.
+ The previous measured source is preserved in `reference/measured_52e84ae9/`.
+ 
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+index 55c3590b..4caf14ef 100644
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,16 +1,42 @@
+ # Reference evidence and proposed revision
+ 
++## Measurement revision after 83fad76
++
++The official collection 41182458192 ran three validation environments. Each
++stopped in the first 16/256/4 baseline-only control before submitted execution;
++the hidden runs did not start. All six published rewards are missing. This is
++not a candidate performance result. The submitted source compiled, but no GPU
++latency claim for the host-row kernel follows from those controls.
++
++The v2 raw log-IQR cutoff rejected ordinary 7–18% per-call jitter without a
++second mode: the control with aggregate 1.00007388 was rejected solely for IQR.
++The v3 statistic follows the latest QA's lower-quantile option: the ratio of each
++module's fixed 25th-percentile complete-call latency over balanced orders. Every
++raw sample remains checked and recorded. The one-percent per-control bias,
++0.3-percent complete-control aggregate and >20% of calls above 1.5x minimum
++limits remain unchanged. Per-call log IQR is reported rather than treated as
++uncertainty of the aggregate. Percentile and thresholds never depend on a
++submitted implementation's achieved speedup.
++
++Baseline-only replay gives per-control ratios 1.0013813, 1.0081248 and 1.0066928
++for those three small controls. This is a retrospective regression check, not
++new GPU execution or qualification. Replaying the earlier large identical-code
++episodes still refuses the two affected evaluations. The old official results
++are not rescored, relabeled or used to qualify v3. Fresh matching-protocol
++identity/vector/reference evidence and an attainable anchor are still required.
++
+ ## Current local proposal
+ 
+-This package is outside the source branch and has not been committed, pushed or
+-run on a GPU. It preserves the original 24 equally weighted performance cases,
++This local measurement revision is based on published 83fad76. Its device
++source and plan are unchanged; collection 41182458192 compiled them but did not
++execute them. The v3 measurement changes have not been committed or dispatched. It preserves the original 24 equally weighted performance cases,
+ all fifteen large transfers, the original baseline and target. Its host-row TMA
+ path handles every case; public request size selects 64x32 for pages 1..8 and
+ 128x32 otherwise. The earlier TMA source and plan are retained under
+ `reference/measured_52e84ae9/`, rather than overwritten as measurement evidence.
+ 
+ Independent baseline-only controls bracket each measured geometry and change
+-the receipt to `trusted-identity-guard-v2`. The accepted neutral wake remains
++the receipt to `trusted-identity-quantile-v3`. The accepted neutral wake remains
+ unchanged. The withdrawn 160-batch preparation and GPU diagnostic timestamps
+ are not part of this proposal. The guard's hosted behavior remains unmeasured. No old v1 result qualifies
+ this revision. The isolated CPU supervisor still owns the accepted timing and
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+index d47ecac4..5a5ca03f 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+@@ -27,7 +27,7 @@ class BalancedStatistics(unittest.TestCase):
+         summary = summarize_pairs(raw)
+         self.assertAlmostEqual(summary["speedup"], 1.)
+         self.assertEqual(summary["pairs_per_order"], 12)
+-        self.assertEqual(summary["trimmed_per_tail_per_order"], 3)
++        self.assertEqual(summary["latency_quantile"], .25)
+         self.assertEqual(len(raw), 24)
+ 
+     def test_fast_and_slow_tails_are_treated_symmetrically(self):
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+index e84ddef8..0f50462f 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -27,6 +27,43 @@ def raw_pairs(first=1., second=1., *, slow=False):
+ 
+ 
+ class FixedStabilityRules(unittest.TestCase):
++    def test_recorded_small_identity_jitter_does_not_masquerade_as_second_mode(self):
++        # Baseline-only controls from 41182458192, before any submitted kernel.
++        # The source v2 run remains failed; this is a regression replay only.
++        recorded = [
++            [(118.978,115.618),(112.155,112.357),(118.881,114.128),(124.570,124.066),
++             (122.208,115.467),(113.268,112.235),(114.428,113.553),(116.187,113.256),
++             (132.205,120.237),(113.165,113.617),(122.958,116.307),(113.758,116.676)],
++            [(108.867,115.169),(108.798,109.252),(110.058,108.579),(114.803,111.917),
++             (110.088,107.116),(110.972,119.591),(117.440,109.123),(109.616,108.258),
++             (106.446,105.402),(108.790,108.727),(109.046,107.016),(112.645,113.544)],
++            [(109.342,118.911),(114.137,121.197),(107.423,106.246),(111.746,117.102),
++             (107.403,108.884),(107.083,109.318),(114.542,112.734),(111.288,111.196),
++             (111.679,106.522),(112.888,106.613),(114.768,108.647),(109.913,109.176)],
++        ]
++        for measurements in recorded:
++            pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
++                '0': {'seconds': a*1e-6}, '1': {'seconds': b*1e-6}}}
++                for i, (a, b) in enumerate(measurements)]
++            with self.subTest(measurements=measurements):
++                summary = summarize_identity(pairs)
++                self.assertTrue(summary['passed'], summary)
++                self.assertLess(abs(summary['speedup']-1), .01)
++                self.assertEqual(summary['slow_fraction'], {'0': 0., '1': 0.})
++                self.assertEqual(len(pairs), 12)
++
++    def test_recorded_large_doubling_episode_is_still_refused(self):
++        # The old 1.635x identical-code case must not become a valid control.
++        measurements = [(5.474,2.636),(2.635,2.609),(6.453,2.626),(2.634,2.618),
++            (5.401,2.632),(2.650,2.609),(5.464,2.624),(13.410,5.456),
++            (5.545,2.613),(2.622,5.754),(5.762,2.621),(15.438,5.253)]
++        pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
++            '0': {'seconds': a*.001}, '1': {'seconds': b*.001}}}
++            for i, (a, b) in enumerate(measurements)]
++        summary = summarize_identity(pairs)
++        self.assertFalse(summary['passed'])
++        self.assertIn('trusted baseline latency has a sustained second mode', summary['reasons'])
++
+     def test_stable_fast_and_slow_hosts_are_both_accepted(self):
+         for seconds in (.00005, .02, .2):
+             self.assertTrue(summarize_identity(raw_pairs(seconds, seconds))['passed'])
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+index d77ec872..52e75cd7 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -37,7 +37,7 @@ def read_collection(path):
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-identity-guard-v2":
++            if protocol["version"] != "trusted-identity-quantile-v3":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+index 32086b5c..5893c382 100644
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -1,7 +1,10 @@
+ # Proposed host-row bulk-transfer implementation
+ 
+-This source is a local proposal with no GPU measurement. It is not the measured
+-52e84ae9 implementation; that source and its receipts are retained in
++The host-row source was published in 83fad76 and compiled in the hosted image
++in collection 41182458192. All three validations stopped in the baseline-only
++control before submitted execution; hidden runs did not start. There is no GPU
++correctness or performance result for this source. The local v3 changes affect
++measurement, not the kernel. The older measured 52e84ae9 source is retained in
+ `measured_52e84ae9/`. That collection measured 1.02204015x across six valid
+ evaluations; the fixed vector control measured 1.01912842x across five valid
+ evaluations and had one admission failure. These overlapping results did not
+@@ -50,8 +53,8 @@ The complete submitted source must pass the ordinary full GPU validation.
+ 
+ The accepted neutral wake remains unchanged. Independent trusted-baseline
+ controls bracket each measured geometry; the new timing-protocol receipt is
+-`trusted-identity-guard-v2`. Either sign of excessive identity bias, dispersion
+-or a second latency mode refuses the entire environment. Controls never load
++`trusted-identity-quantile-v3`. Either sign of excessive identity bias or a sustained second latency mode
++refuses the entire environment. Per-call dispersion remains diagnostic. Controls never load
+ submitted code and never examine the candidate's achieved performance. All
+ accepted complete-call timing remains in the isolated CPU supervisor.
+ All raw calls, all cases and both latency tails remain in the reports; no host,
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+index e9c62bcf..7ada61d6 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -136,10 +136,11 @@ large transfers, contribute equally to the aggregate. There is no advisory-only
+ subset. Each has two checked warm-up pairs; 4 MiB cases use 24 timed pairs and
+ all other performance cases use twelve, split equally between execution orders.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-The per-order statistic symmetrically removes one quarter of log ratios from
+-EACH tail and averages the rest. The case speedup combines both orders equally.
+-All raw samples, order medians and trim counts remain in the report. The fixed
+-rule does not select cases, retries or the fastest measurements.
++The case statistic is the ratio of the baseline and submission's fixed 25th
++percentile of complete-call latency, using equal counts for both execution orders.
++It measures repeatable fast-state performance while reducing the effect of
++intermittent host stalls. All raw samples and order medians remain in the report.
++The fixed statistic applies to every workload without selecting cases or retries.
+ Quick validation uses `(16,256,4)` and `(16,1024,4)`, scattered mapping, plus
+ four correctness edges. It writes `quick.json` without replacing full validation.
+ Detailed results are written under `/logs/verifier/`.
+@@ -163,9 +164,10 @@ two checked warm-up pairs and twelve checked timed pairs, balanced by order.
+ Every call gets fresh non-answer output and full source/output/mapping checks.
+ The baseline controls and all raw call timings remain in the report.
+ 
+-Fixed bounds reject a control with identity deviation above 1%, log-ratio IQR
+-above log(1.02), or more than 20% of either module's calls above 1.5 times its
+-minimum. The complete control aggregate must also be within 0.3% of unity.
++Fixed bounds reject a control with identity deviation above 1% or more than
++20% of either module's calls above 1.5 times its minimum. Per-call log-ratio
++IQR remains diagnostic because it combines order effects with individual-call
++jitter; it is not uncertainty of the balanced latency statistic. The complete control aggregate must also be within 0.3% of unity.
+ These conditions depend only on trusted baseline calls, never the submission's
+ latency or achieved improvement. Either sign is treated symmetrically. A failed
+ control refuses the entire environment before a result is written; it does not
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+index e774fc94..86e58c73 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -688,7 +688,7 @@ def run_evaluation(submission, quick, report):
+                     record["speedup"] = summary["speedup"]
+                     record["timing_summary"] = summary
+                     order_medians = summary["order_medians"]
+-                    record["candidate_seconds"] = statistics.median(pair["runs"]["1"]["seconds"] for pair in pairs)
++                    record["candidate_seconds"] = summary["latency_seconds"]["1"]
+                     record["ratio_min"] = min(pair["speedup"] for pair in pairs)
+                     record["ratio_max"] = max(pair["speedup"] for pair in pairs)
+                     record["payload_bytes"] = 2 * l * pages * PAGE * d * 2
+diff --git a/tasks/hicache-page-writeback/tests/runtime/stability.py b/tasks/hicache-page-writeback/tests/runtime/stability.py
+index a83373ec..724b0454 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/stability.py
++++ b/tasks/hicache-page-writeback/tests/runtime/stability.py
+@@ -6,7 +6,6 @@ CONTROL_PAIRS = 12
+ CONTROL_WARMUPS = 2
+ MAX_CASE_DEVIATION = .01
+ MAX_AGGREGATE_DEVIATION = .003
+-MAX_LOG_IQR = math.log(1.02)
+ SLOW_FACTOR = 1.5
+ MAX_SLOW_FRACTION = .20
+ 
+@@ -27,16 +26,16 @@ def summarize_identity(pairs):
+     reasons = []
+     if abs(summary["speedup"] - 1) > MAX_CASE_DEVIATION:
+         reasons.append("trusted identity differs from unity by more than 1%")
+-    if quartiles[2] - quartiles[0] > MAX_LOG_IQR:
+-        reasons.append("trusted identity log-ratio dispersion exceeds the fixed bound")
+     if any(fraction > MAX_SLOW_FRACTION for fraction in slow.values()):
+         reasons.append("trusted baseline latency has a sustained second mode")
+     return {"passed": not reasons, "reasons": reasons,
+             "speedup": summary["speedup"], "order_medians": summary["order_medians"],
++            # Per-call IQR is diagnostic: it mixes order effects and individual
++            # call jitter, not uncertainty of the balanced latency statistic.
+             "log_iqr": quartiles[2] - quartiles[0], "slow_fraction": slow,
+             "thresholds": {"case_deviation": MAX_CASE_DEVIATION,
+                 "aggregate_deviation": MAX_AGGREGATE_DEVIATION,
+-                "log_iqr": MAX_LOG_IQR, "slow_factor": SLOW_FACTOR,
++                "slow_factor": SLOW_FACTOR,
+                 "slow_fraction": MAX_SLOW_FRACTION}}
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+index c6c00afd..cb1454b4 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -17,6 +17,7 @@ def trimmed_log_mean(ratios):
+ 
+ def summarize_pairs(pairs):
+     by_order = {0: [], 1: []}
++    latencies = {"0": [], "1": []}
+     for pair in pairs:
+         order = pair["order"]
+         if order not in ([0, 1], [1, 0], (0, 1), (1, 0)):
+@@ -25,16 +26,22 @@ def summarize_pairs(pairs):
+         if any(not math.isfinite(t) or t <= 0 for t in (baseline, candidate)):
+             raise ValueError("Invalid complete-call timing")
+         by_order[order[0]].append(baseline / candidate)
++        latencies["0"].append(baseline)
++        latencies["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    means = {str(i): trimmed_log_mean(values) for i, values in by_order.items()}
++    # Estimate the repeatable fast state rather than averaging intermittent
++    # host stalls. Both modules have the same number of first/second calls.
++    # This fixed quantile applies to every case; all raw calls remain checked.
++    quartiles = {key: statistics.quantiles(values, n=4, method="inclusive")[0]
++                 for key, values in latencies.items()}
+     return {
+-        "speedup": math.exp(statistics.mean(means.values())),
++        "speedup": quartiles["0"] / quartiles["1"],
+         "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
+-        "order_log_means": means,
+         "pairs_per_order": len(by_order[0]),
+-        "trimmed_per_tail_per_order": len(by_order[0]) // 4,
+-        "statistic": "equal-order 25%-trimmed mean of log baseline/candidate ratios",
++        "latency_quantile": .25,
++        "latency_seconds": quartiles,
++        "statistic": "ratio of fixed 25th-percentile complete-call latencies over balanced orders",
+     }
+ 
+ 
+@@ -58,7 +65,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-guard-v2",
++        "version": "trusted-identity-quantile-v3",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},

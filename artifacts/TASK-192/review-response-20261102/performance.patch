@@ -1,0 +1,315 @@
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -21,6 +21,7 @@
+ #include "row_copy.cuh"
+ #include "measured_52e84ae9/tma_rows.cuh"
+ #include "tma_rows.cuh"
++#include "private_rows.cuh"
+ 
+ static void require(bool x, const char* message) {
+   if (!x) throw std::runtime_error(message);
+@@ -419,7 +420,12 @@
+   blockDim.x=threads; gridDim.x=blocks;
+   for (unsigned method = first_method; method < last_method; ++method) {
+     for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+-    if (method==14) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
++    if (method==15) {
++      if (width==2048) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
++      else for(blockIdx.x=0;blockIdx.x<gridDim.x;++blockIdx.x)
++        for(threadIdx.x=0;threadIdx.x<blockDim.x;++threadIdx.x) direct_private_rows(a);
++    }
++    else if (method==14) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
+     else if (method==13) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs);
+     else if (method==12) host_rows_model(a, wait_reads, wait_writes, wait_inputs, sync_inputs);
+     else if (method==11) tma_model(a);
+@@ -442,6 +448,27 @@
+ }
+ int main(int argc, char** argv) {
+   unsigned cases=0;
++  if (argc>1 && std::string(argv[1])=="--private") {
++    for (auto shape:std::vector<std::array<unsigned,3>>{
++        {16,256,4},{16,1024,4},{32,256,8},{32,1024,16},
++        {64,512,16},{16,2048,64},{64,1024,32},{64,1024,64}})
++      for(unsigned mode=0;mode<3;++mode) {
++        check(shape[0],shape[1],shape[2],mode,256,128,15,16);++cases;
++      }
++    for(auto shape:std::vector<std::array<unsigned,2>>{{1,8},{7,256},{7,768},{16,4096}})
++      for(unsigned pages:{0U,1U,3U,65U,128U}) {
++        check(shape[0],shape[1],pages,2,256,128,15,16);++cases;
++      }
++    for(unsigned mode=0;mode<3;++mode) {
++      check(16,256,128,mode,256,128,15,16);++cases;
++    }
++    // An invalid block partition or a different thread count must use the
++    // general exact-copy path rather than lose part of the source mapping.
++    check(16,1024,3,2,7,128,15,16);++cases;
++    check(16,1024,3,2,256,64,15,16);++cases;
++    std::cout<<"Passed "<<cases<<" private-row CPU scenarios, including all 24 full payloads.\n";
++    return 0;
++  }
+   if (argc>1 && std::string(argv[1])=="--cooperative") {
+     for (auto shape:std::vector<std::array<unsigned,3>>{
+         {16,256,4},{16,1024,4},{32,256,8},{32,1024,16},
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+@@ -33,7 +33,8 @@
+                     for width in (8, 24, 256, 768, 1024, 2048):
+                         for pages in range(129):
+                             e = select(plan, layers, width, pages)
+-                            self.assertEqual(e["entry"], entry if name in ("tma_rows", "vector_128") or 1 <= pages <= 8 else "writeback")
++                            expected = ("direct_tma_rows" if width == 2048 else "direct_private_rows") if name == "tma_rows" else entry
++                            self.assertEqual(e["entry"], expected if name in ("tma_rows", "vector_128") or 1 <= pages <= 8 else "writeback")
+             self.assertEqual(read_submission(workspace / "starter"), baseline)
+             with self.assertRaises(ValueError):
+                 fixed_profiles.package(workspace, directory, TASK / "solution", "auto-best")
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+@@ -37,11 +37,11 @@
+                 self.assertEqual(reference.main(root), 0)
+             files, candidate = read_submission(root / "submission")
+             profile = json.loads((TASK / "solution/reference/profile.json").read_text())["profile"]
+-            entry = {"tma_rows": "direct_tma_rows", "vector_128": "direct_vector",
++            entry = {"tma_rows": "direct_private_rows", "vector_128": "direct_vector",
+                      "row_owned": "direct_layer_rows16", "identity": "writeback"}[profile]
+             self.assertEqual(candidate["default"]["entry"], entry if profile in ("tma_rows", "vector_128") else "writeback")
+             if profile == "tma_rows":
+-                self.assertEqual(set(files), {"kernels.cu", "tma_rows.cuh", "cooperative_rows.cuh", "plan.json"})
++                self.assertEqual(set(files), {"kernels.cu", "tma_rows.cuh", "cooperative_rows.cuh", "private_rows.cuh", "plan.json"})
+                 self.assertEqual(files["tma_rows.cuh"],
+                                  (TASK / "solution/reference/tma_rows.cuh").read_text())
+                 self.assertEqual(files["cooperative_rows.cuh"],
+@@ -54,7 +54,8 @@
+             cutoff = 4 if profile == "row_owned" else 0 if profile == "identity" else 8
+             for l, d, p, _, _ in fixtures.cases() + fixtures.regression_cases():
+                 choice = select(candidate, l, d, p)
+-                self.assertEqual(choice["entry"], entry if profile in ("tma_rows", "vector_128") or 1 <= p <= cutoff else "writeback")
++                expected = "direct_tma_rows" if profile == "tma_rows" and d == 2048 else entry
++                self.assertEqual(choice["entry"], expected if profile in ("tma_rows", "vector_128") or 1 <= p <= cutoff else "writeback")
+             self.assertEqual({p.name for p in root.iterdir()}, {"starter", "submission"})
+ 
+     def test_reference_packaging_does_not_touch_evaluator_reports_or_lock(self):
+diff --git a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+--- a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
++++ b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+@@ -32,7 +32,10 @@
+         shutil.copy2(solution / source_directory / header, submission / header)
+         if profile == "tma_rows":
+             shutil.copy2(solution / "reference/cooperative_rows.cuh", submission / "cooperative_rows.cuh")
++            shutil.copy2(solution / "reference/private_rows.cuh", submission / "private_rows.cuh")
+         source += f'\n#include "{header}"\n'
++        if profile == "tma_rows":
++            source += '\n#include "private_rows.cuh"\n'
+         execution = {"form": "direct", "entry": entry, "blocks": blocks, "threads": threads}
+         # A fixed public interval includes all three small proposal geometries,
+         # including eight-page requests. Every intermediate size is supported.
+@@ -42,11 +45,14 @@
+             # fallback must not make the advanced implementation look better.
+             plan["default"] = dict(execution)
+         if profile == "tma_rows":
+-            plan["rules"] = []
+-            plan["default"] = dict(execution, blocks=256)
++            # One committed submission, with a static input-width rule. No
++            # measurement, mapping, host identity or profile switch chooses it.
++            plan["default"] = dict(execution, entry="direct_private_rows", blocks=256)
++            plan["rules"] = [{"when": {"D": 2048},
++                              "execute": dict(execution, blocks=256)}]
+             fixed = json.loads((solution / "reference/plan.json").read_text())
+             if plan != fixed:
+-                raise ValueError("The TMA comparison recipe differs from the final reference plan")
++                raise ValueError("The committed private/bulk recipe differs from the reference plan")
+     (submission / "kernels.cu").write_text(source)
+     (submission / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+     if profile == "tma_rows":
+diff --git a/tasks/hicache-page-writeback/solution/reference/plan.json b/tasks/hicache-page-writeback/solution/reference/plan.json
+--- a/tasks/hicache-page-writeback/solution/reference/plan.json
++++ b/tasks/hicache-page-writeback/solution/reference/plan.json
+@@ -2,9 +2,21 @@
+   "version": 1,
+   "default": {
+     "form": "direct",
+-    "entry": "direct_tma_rows",
++    "entry": "direct_private_rows",
+     "blocks": 256,
+     "threads": 128
+   },
+-  "rules": []
++  "rules": [
++    {
++      "when": {
++        "D": 2048
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 256,
++        "threads": 128
++      }
++    }
++  ]
+ }
+diff --git a/tasks/hicache-page-writeback/solution/reference/private_rows.cuh b/tasks/hicache-page-writeback/solution/reference/private_rows.cuh
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/private_rows.cuh
+@@ -0,0 +1,107 @@
++// Preserve the cooperative row ownership, without shared memory between a
++// producer and its own consumer. Each lane preloads the next private tile.
++#pragma once
++#include "cooperative_rows.cuh"
++
++namespace hicache_private {
++namespace co = hicache_cooperative;
++
++__device__ __forceinline__ uint4 load_vector(const uint4* source) {
++#if defined(__CUDA_ARCH__)
++  uint4 value;
++  asm volatile("ld.global.nc.v4.u32 {%0,%1,%2,%3}, [%4];"
++               : "=r"(value.x), "=r"(value.y), "=r"(value.z), "=r"(value.w)
++               : "l"(source) : "memory");
++  return value;
++#else
++  return *source;
++#endif
++}
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS> struct Values {
++  static_assert(GROUP >= co::WARPS && GROUP % co::WARPS == 0, "Whole warp groups");
++  static_assert(VECTORS % 32 == 0, "Whole vector stripes");
++  static constexpr unsigned LOCAL = GROUP / co::WARPS;
++  static constexpr unsigned STRIPES = VECTORS / 32;
++  static constexpr unsigned COUNT = ROWS * LOCAL * STRIPES;
++  uint4 value[COUNT];
++};
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
++__device__ __forceinline__ Values<GROUP,VECTORS,ROWS> load(
++    WritebackArgs a, co::Tile tile, const co::Bases<GROUP,false>& bases,
++    co::Page& source_page) {
++  using V = Values<GROUP,VECTORS,ROWS>;
++  V result;
++  const size_t token = co::token_index(a.src_indices, tile.token, source_page);
++  const unsigned lane = threadIdx.x % 32;
++#pragma unroll
++  for (unsigned row = 0; row < ROWS; ++row)
++#pragma unroll
++    for (unsigned local = 0; local < V::LOCAL; ++local)
++#pragma unroll
++      for (unsigned stripe = 0; stripe < V::STRIPES; ++stripe) {
++        constexpr unsigned stripes = V::STRIPES;
++        result.value[(row * V::LOCAL + local) * stripes + stripe] = load_vector(
++            bases.value[local] + (token + row) * VECTORS + stripe * 32 + lane);
++      }
++  return result;
++}
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
++__device__ __forceinline__ void store(WritebackArgs a, co::Tile tile,
++    const Values<GROUP,VECTORS,ROWS>& values, co::Page& destination_page) {
++  using V = Values<GROUP,VECTORS,ROWS>;
++  const size_t token = co::token_index(a.dst_indices, tile.token, destination_page);
++  auto* destination = reinterpret_cast<uint4*>(tile.kv ? a.dst_v : a.dst_k)
++      + (token * a.layers + tile.layer) * VECTORS;
++  const unsigned warp = threadIdx.x / 32, lane = threadIdx.x % 32;
++#pragma unroll
++  for (unsigned row = 0; row < ROWS; ++row)
++#pragma unroll
++    for (unsigned local = 0; local < V::LOCAL; ++local)
++#pragma unroll
++      for (unsigned stripe = 0; stripe < V::STRIPES; ++stripe) {
++        const unsigned offset = (row * GROUP + warp + local * co::WARPS) * VECTORS
++            + stripe * 32 + lane;
++        co::store_vector(destination + offset,
++            values.value[(row * V::LOCAL + local) * V::STRIPES + stripe]);
++      }
++}
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
++__device__ __forceinline__ void run(WritebackArgs a) {
++  co::Tile tile = co::decode(a, blockIdx.x);
++  const unsigned stride = gridDim.x / (2 * (a.layers / GROUP)) * ROWS;
++  const unsigned end = a.pages * 64;
++  if (tile.token >= end) return;
++  const auto bases = co::bases<GROUP,false>(a, tile);
++  co::Page source_page, destination_page;
++  auto current = load<GROUP,VECTORS,ROWS>(a, tile, bases, source_page);
++  for (; tile.token < end; tile.token += stride) {
++    auto next = tile;
++    next.token += stride;
++    Values<GROUP,VECTORS,ROWS> prefetched{};
++    if (next.token < end)
++      prefetched = load<GROUP,VECTORS,ROWS>(a, next, bases, source_page);
++    store<GROUP,VECTORS,ROWS>(a, tile, current, destination_page);
++    current = prefetched;
++  }
++}
++
++__device__ __forceinline__ void dispatch(WritebackArgs a) {
++  if (blockDim.x != co::THREADS || a.width > 1024 || !co::supported(a,gridDim.x)) {
++    co::fallback(a);
++    return;
++  }
++  if (a.width == 256) {
++    if (a.layers == 16) run<16,32,2>(a);
++    else run<32,32,1>(a);
++  } else if (a.width == 512) run<16,64,1>(a);
++  else run<8,128,1>(a);
++}
++} // namespace hicache_private
++
++extern "C" __global__ void direct_private_rows(WritebackArgs a) {
++  hicache_private::dispatch(a);
++}
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -1,24 +1,28 @@
+ ## Submitted solution
+ 
+-Gather host-order tiles into two 16 KiB shared buffers with four cooperating
+-warps. Overlap the next input fill with current output. Write host memory using
+-coalesced SM vector stores, retaining TMA only for wide local GPU input. Cache
+-current-request layer bases and page mappings. Each non-bulk producer drains
+-only its own vectors after its input wait, avoiding CTA-wide synchronization.
+-Wide-row bulk input retains its publication and reuse barriers. The fixed
+-launch is 256 x 128.
+-All original 24 geometries/mappings use this implementation; the starter,
+-workload weights, target and exact-copy contract are unchanged.
++Use the existing cooperative tile ownership and per-request cached layer/page
++addresses. For widths through 1024, each thread keeps two private input tiles
++and drains its own vectors with the existing coalesced SM host-store operation.
++This removes the shared-memory round trip and cp.async group waits from that
++path. Width 2048 retains the existing cross-thread bulk-input implementation,
++including both CTA barriers. The plan selects only by public input width; all
++requests use 256 blocks and 128 threads. It never selects by mapping, host,
++measurements or expected answers. All original 24 performance cases, including
++all 15 large cases, retain their equal weights and complete-call checks.
+ 
+ ## Experiments
+ 
+-CPU byte/ownership tests and SM90 compilation are development checks, not GPU
+-performance. The previous 32 KiB TMA-output implementation completed four Gen5
+-runs around 1.022x but regressed to 0.911076x on Test 3. That regression remains
+-part of the record. It does not measure this cooperative SM-output source.
+-The subsequent d91561efd SM-output source measured 1.014119x--1.030545x on
+-three Gen5 evaluations. The ownership change measured 1.021875x--1.032929x in three completed
+-evaluations at 07b45221b; all 24 cases improved in each, but three paired
+-results are missing after startup healthcheck failures. The collection remains
+-failure. The current admission-only repair changes no kernel or plan and has
+-no hosted result. See TMA_NOTES.md for synchronization, risks and references.
++This source has CPU full-payload checks for all 24 proposal cases, plus generic,
++empty, repeated-source, permuted/scattered, full-pool and fallback cases: 49
++scenarios. Native CPU tests are not CUDA/PTX execution or GPU performance.
++SM90 compilation reports 121 registers, zero shared memory and zero spills for
++the private entry. The old bulk entry and unchanged starter retain identical
++machine-code sections. The private entry's register use is higher than the old
++entry's 56; no GPU gain or cross-host stability is inferred from compilation.
++
++The prior 07b45221b reference had three completed Gen5 measurements of
++1.021875x--1.032929x and three missing results. They do not measure this source.
++The subsequent 8817daae2 baseline completed five evaluations and stopped Test 3
++on a trusted baseline-only second latency mode. These records are retained;
++none is converted to a successful collection. This candidate has no hosted
++measurement. No target, reward function or baseline was changed.

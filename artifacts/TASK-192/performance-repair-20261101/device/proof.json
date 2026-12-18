@@ -1,0 +1,12 @@
+{
+  "baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+  "baseline_machine_code_identical": true,
+  "warp_input_instructions_present": true,
+  "input_wait_groups_present": true,
+  "bulk_output_read_wait_present": true,
+  "module_globals_or_externals": false,
+  "local_memory": false,
+  "registers": 48,
+  "shared_memory_bytes": 24600,
+  "gpu_execution": false
+}

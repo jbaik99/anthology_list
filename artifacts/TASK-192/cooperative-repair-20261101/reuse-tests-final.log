@@ -1,0 +1,9 @@
+test_bulk_transport_refreshes_only_changed_pages_without_losing_bytes (test_fixture_reuse.FixtureReuse) ... ok
+test_incremental_input_bytes_are_exact_and_repeated_stage_forces_refresh (test_fixture_reuse.FixtureReuse) ... ok
+test_repeated_maps_poison_and_full_oracle_agree_with_independent_copy (test_fixture_reuse.FixtureReuse) ... ok
+test_replay_of_the_recorded_seed_sequence_is_identical (test_fixture_reuse.FixtureReuse) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.173s
+
+OK

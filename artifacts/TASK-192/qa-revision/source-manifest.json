@@ -1,0 +1,262 @@
+{
+  "kind": "normal task source; no diagnostic entrypoint override",
+  "files": {
+    "environment/Dockerfile": {
+      "sha256": "16345f3c3fff419d90315cd6449911545e40e1c5aa17a7e6bbdb981ebbc7351c"
+    },
+    "environment/workspace/plan_schema.json": {
+      "sha256": "26a98b5dcdfdab9eef1b85e43ea2fccba5bcf7bacb2954b7fafaa34be65e95a7"
+    },
+    "environment/workspace/provenance/SGLANG-LICENSE": {
+      "sha256": "1495e1e757ef4d0925a2350563cf5754bb23c51701a8ec4fb3c5cdcbedae6747"
+    },
+    "environment/workspace/provenance/SGLANG.md": {
+      "sha256": "f3b3f387cfbc34ecd8d21752dc7301fada4b808e168710a63d126898c1e8bda9"
+    },
+    "environment/workspace/runtime/CONTRACT.md": {
+      "sha256": "c30d80d033bd45f4d4a07d72a22f55c0378bf8613f72db9665a21d872af075eb"
+    },
+    "environment/workspace/runtime/bootstrap.cpp": {
+      "sha256": "d626af485f76561e1ff00a45f3bc31ed0926e08467fb8d018470e7df539026d7"
+    },
+    "environment/workspace/runtime/evaluate.py": {
+      "sha256": "5c604db7abc5756b7429ff026e00bb1c135d085bd1d763700b04dabd449ffa21"
+    },
+    "environment/workspace/runtime/evaluate_entry.py": {
+      "sha256": "d7f3274574bfb92a0cf406acc6a3d5fdc6c2f33deda0f25fb2d331ffc55d1110"
+    },
+    "environment/workspace/runtime/fixtures.py": {
+      "sha256": "079861847690cfa4a2cb129a9dabbc703a2127beab161eb81b2d9d5cb986a938"
+    },
+    "environment/workspace/runtime/memory_probe.h": {
+      "sha256": "85feea1f23fc79a0fd00347a12cfc5e1d1273f1ed589f8f68dee2ad846f09136"
+    },
+    "environment/workspace/runtime/placement.h": {
+      "sha256": "448bcd616a56c822903fe16800ba33525b0295366c46239da8a216bb4f0d03fa"
+    },
+    "environment/workspace/runtime/plan.py": {
+      "sha256": "7008bacfe120a54dc148418e9ae16dcdf75bd7ee0a0af7657f7f84e7d7b4a6bd"
+    },
+    "environment/workspace/runtime/settings.json": {
+      "sha256": "939d29bac67770d1b1eda64b3f5445f7878cc4fbc7fd7dae45e8cd312fda1938"
+    },
+    "environment/workspace/runtime/suite.json": {
+      "sha256": "782eaf767980f5e31778b8e820d241d1a357229ba6c128f5c02bb56907137870"
+    },
+    "environment/workspace/runtime/transport.h": {
+      "sha256": "9b3b98a50cf389fae73d5de5f3f34e081168eef5a675ceb8dd0e4b2f77f02e3a"
+    },
+    "environment/workspace/runtime/transport.py": {
+      "sha256": "9c877af9b6708b0d48379ce18ab8911957d7c3adbb08a431fbd3ce641fd9c867"
+    },
+    "environment/workspace/runtime/uvm_guard/PROVENANCE.md": {
+      "sha256": "20e804d3f027e239283e7ba042c147088e4924eec70c7b6dbe712646c2f5e97c"
+    },
+    "environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md": {
+      "sha256": "01c6ee1424d4c69cdb313ff9c72fecf1fe4b34ba83bc0e4653647505fbf74e99"
+    },
+    "environment/workspace/runtime/uvm_guard/driver_adapter.h": {
+      "sha256": "79231fc7046247ee513617dcd76fb21cf236b8f061cf52d803936fca5cda0093"
+    },
+    "environment/workspace/runtime/uvm_guard/guard.cc": {
+      "sha256": "8dbeb073b59fbfb2a0c29cf465f726b3c6b782f68cbe4b451bd730f88dca067d"
+    },
+    "environment/workspace/runtime/uvm_guard/guard.h": {
+      "sha256": "249ad57974961b94dbae611310487f69fc320eac15f75c10c8ca5b9b0f404d4b"
+    },
+    "environment/workspace/runtime/worker.cpp": {
+      "sha256": "9b9ed5811806b2db0d053f3d41a5040a49a329642af9596093cb97dc88843b76"
+    },
+    "environment/workspace/starter/kernels.cu": {
+      "sha256": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13"
+    },
+    "environment/workspace/starter/plan.json": {
+      "sha256": "dd8399a74259979c7c3c2a5583d12c3154625626357c88cc12436205d151360e"
+    },
+    "environment/workspace/starter/summary.md": {
+      "sha256": "99615db71419666edb0115e00d06b72e810b047fa47fd7891f6f3429ff08ef31"
+    },
+    "environment/workspace/validation/val.sh": {
+      "sha256": "c27fc47f563a5a6ffb4494e535279ad2175067feb1262469069f35ee7fdab4a3"
+    },
+    "environment/workspace/writeback_abi.cuh": {
+      "sha256": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a"
+    },
+    "instruction.md": {
+      "sha256": "de6fd44a64ea183a2bafebe5301cfd99234f679a88eb2e5f55f9716b23cf96c7"
+    },
+    "solution/AUTHOR_NOTES.md": {
+      "sha256": "1fc2c806049783119d99b7e4fd5d05fc18924c99bb32380ce2889142078e479e"
+    },
+    "solution/author_checks/cpu_transport_worker.cpp": {
+      "sha256": "6a6d252559ac44ffcad486fe6319ea7cf72474bf52c8300aeb4262b5ba1652ed"
+    },
+    "solution/author_checks/guard_test.cpp": {
+      "sha256": "af605392bf913d182cb6b292427951afc155121b19cca421481222771434ed75"
+    },
+    "solution/author_checks/test_cpu_contract.py": {
+      "sha256": "1db8ced789ce7d7b099f23181b5d44f753f5eb93f2d7c0efc5717388a4fa13ad"
+    },
+    "solution/author_checks/test_memory_admission.py": {
+      "sha256": "2a1ac9666d86f2e0d70296a86a42d78990177a7c57604beab2c0c8d7db3a216c"
+    },
+    "solution/author_checks/test_probe_package.py": {
+      "sha256": "029aaeb9570004d7cc33e1f5a9e8db35ce0033508755e84f7b72a7d6fb9496a7"
+    },
+    "solution/author_checks/test_qualification.py": {
+      "sha256": "679a3202ea6244e5ceb4143aab9a64ca2580023b855fd1a6416db00e42f2cc86"
+    },
+    "solution/author_checks/test_recovery_probe.py": {
+      "sha256": "60e3d4cd5caac4c4366aa4e041d0b8b3a3621bc3cf127e569f9268e256e8ec24"
+    },
+    "solution/author_checks/test_review_regressions.py": {
+      "sha256": "819262e6505aa7bf16ac93b67df3a42c02afaeb509dc95e2b10264c2669c08d1"
+    },
+    "solution/author_checks/test_timing_probe.py": {
+      "sha256": "945b064c3f50ffb81d1dd1ad2c5346557fde9dbd17561173559e93a73ebe9c94"
+    },
+    "solution/author_checks/test_warmup.py": {
+      "sha256": "2fb1b814a5f23b22a1348fca03d2448af12a1f1a328af4a0f4509ef8acd7dda9"
+    },
+    "solution/baseline.sh": {
+      "sha256": "483bd2d713c83c4fe476a6836eee327e518248338489e837d5629c2ae85bbb88"
+    },
+    "solution/comparator/direct_vector.cuh": {
+      "sha256": "3168b281ab4e3afae582ca6a2a06a0308d535ab1abf244074cfaa0d3a9609080"
+    },
+    "solution/comparator/kernels.cu": {
+      "sha256": "5c24c17fc4203c50f24e9a46c519d76f7942d35007f2ab873e100df12f765bb4"
+    },
+    "solution/comparator/plan.json": {
+      "sha256": "a4c156c6905f31a8873ffe42f9d59fd576ffef6a6d45b3a2a9ddac044b44e6c1"
+    },
+    "solution/comparator/summary.md": {
+      "sha256": "4bbd548b99b26f2a22e4ab10192abcb719309391219bb07fca3076e3ee2b47ea"
+    },
+    "solution/negative_controls/kernels.cu": {
+      "sha256": "e1fa0a2d6d20c8abf44b7434a741c8ded6d2814874e3f860406cb603fef8088e"
+    },
+    "solution/negative_controls/make_control.py": {
+      "sha256": "6e1d09332cdc19b6430eeb1da20976547b26b4d7016d6e45b9d9c5c51938a976"
+    },
+    "solution/provenance/HISTORICAL_AUTHOR_NOTES.md": {
+      "sha256": "3759dc05bdb06b57b01c423e59a7ba6aba2a6f2803e57eb3e03d20e1e5e7874d"
+    },
+    "solution/provenance/UVM_PROVENANCE.md": {
+      "sha256": "ebfa55c435660d9a253792874d622eaafdc1d41270aae5b4ee37b7399cb69db9"
+    },
+    "solution/provenance/UVM_UPSTREAM_AUDIT.md": {
+      "sha256": "e5dfa6bee1ac1415eacd5519a626e5e04b66230d45b8b46aa8ff1a66f316a022"
+    },
+    "solution/qualification/analyze_qualification.py": {
+      "sha256": "ff35454f9599518a5473ba86550fd486da40ef2b18b8b2eec254f7fa4c4c61fe"
+    },
+    "solution/qualification/link_probe.cpp": {
+      "sha256": "22142b9779cb00e92a8f6214eba757e7d50e1de630683de7de764e33cbdc1c0d"
+    },
+    "solution/qualification/package_probe.py": {
+      "sha256": "fadd4d318c97ede98deb53730f24e229338ddf864a79b02d6873178678da53c8"
+    },
+    "solution/qualification/probe.py": {
+      "sha256": "3b1b69e69a4dbaa1362d1a163569775fff12a54f657bebe78598dc11cf793cb7"
+    },
+    "solution/qualification/qualify.py": {
+      "sha256": "5e96e0c38295db5a96e25dfa74ca51e7a31f115f286020fa9a8d2e8d1522ea03"
+    },
+    "solution/qualification/recovery_probe.py": {
+      "sha256": "9170eaae47b6fd32368a890c482b8a3990ae4a3e5aac3f6ef54cc5b251a82915"
+    },
+    "solution/qualification/timing_probe.py": {
+      "sha256": "9a5084fe311c3e1cae2e9ac9f17db2c6966925e000a01202e571f00792458f25"
+    },
+    "solution/solve.sh": {
+      "sha256": "f43d0be6ad06992d3da8678f064076a1c72e31497956b2a3c80931b6dfddb208"
+    },
+    "task.toml": {
+      "sha256": "fedfb7b6555d8b1523ab7a75778c5396485d4d9d2b00d99a5a5b035ebfc92e1a"
+    },
+    "tests/Dockerfile": {
+      "sha256": "c1db5acc2fd1f73536c68101a406c714377e4373980611b3a053173a16d627b0"
+    },
+    "tests/provenance/SGLANG-LICENSE": {
+      "sha256": "1495e1e757ef4d0925a2350563cf5754bb23c51701a8ec4fb3c5cdcbedae6747"
+    },
+    "tests/provenance/SGLANG.md": {
+      "sha256": "f3b3f387cfbc34ecd8d21752dc7301fada4b808e168710a63d126898c1e8bda9"
+    },
+    "tests/runtime/CONTRACT.md": {
+      "sha256": "c30d80d033bd45f4d4a07d72a22f55c0378bf8613f72db9665a21d872af075eb"
+    },
+    "tests/runtime/bootstrap.cpp": {
+      "sha256": "d626af485f76561e1ff00a45f3bc31ed0926e08467fb8d018470e7df539026d7"
+    },
+    "tests/runtime/evaluate.py": {
+      "sha256": "5c604db7abc5756b7429ff026e00bb1c135d085bd1d763700b04dabd449ffa21"
+    },
+    "tests/runtime/evaluate_entry.py": {
+      "sha256": "d7f3274574bfb92a0cf406acc6a3d5fdc6c2f33deda0f25fb2d331ffc55d1110"
+    },
+    "tests/runtime/fixtures.py": {
+      "sha256": "079861847690cfa4a2cb129a9dabbc703a2127beab161eb81b2d9d5cb986a938"
+    },
+    "tests/runtime/memory_probe.h": {
+      "sha256": "85feea1f23fc79a0fd00347a12cfc5e1d1273f1ed589f8f68dee2ad846f09136"
+    },
+    "tests/runtime/placement.h": {
+      "sha256": "448bcd616a56c822903fe16800ba33525b0295366c46239da8a216bb4f0d03fa"
+    },
+    "tests/runtime/plan.py": {
+      "sha256": "7008bacfe120a54dc148418e9ae16dcdf75bd7ee0a0af7657f7f84e7d7b4a6bd"
+    },
+    "tests/runtime/settings.json": {
+      "sha256": "939d29bac67770d1b1eda64b3f5445f7878cc4fbc7fd7dae45e8cd312fda1938"
+    },
+    "tests/runtime/suite.json": {
+      "sha256": "77bdde987e1666d183c4273ff34e8083059d742ae826024143ee0e144e7c8fdc"
+    },
+    "tests/runtime/transport.h": {
+      "sha256": "9b3b98a50cf389fae73d5de5f3f34e081168eef5a675ceb8dd0e4b2f77f02e3a"
+    },
+    "tests/runtime/transport.py": {
+      "sha256": "9c877af9b6708b0d48379ce18ab8911957d7c3adbb08a431fbd3ce641fd9c867"
+    },
+    "tests/runtime/uvm_guard/PROVENANCE.md": {
+      "sha256": "20e804d3f027e239283e7ba042c147088e4924eec70c7b6dbe712646c2f5e97c"
+    },
+    "tests/runtime/uvm_guard/UPSTREAM_AUDIT.md": {
+      "sha256": "01c6ee1424d4c69cdb313ff9c72fecf1fe4b34ba83bc0e4653647505fbf74e99"
+    },
+    "tests/runtime/uvm_guard/driver_adapter.h": {
+      "sha256": "79231fc7046247ee513617dcd76fb21cf236b8f061cf52d803936fca5cda0093"
+    },
+    "tests/runtime/uvm_guard/guard.cc": {
+      "sha256": "8dbeb073b59fbfb2a0c29cf465f726b3c6b782f68cbe4b451bd730f88dca067d"
+    },
+    "tests/runtime/uvm_guard/guard.h": {
+      "sha256": "249ad57974961b94dbae611310487f69fc320eac15f75c10c8ca5b9b0f404d4b"
+    },
+    "tests/runtime/worker.cpp": {
+      "sha256": "9b9ed5811806b2db0d053f3d41a5040a49a329642af9596093cb97dc88843b76"
+    },
+    "tests/starter/kernels.cu": {
+      "sha256": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13"
+    },
+    "tests/starter/plan.json": {
+      "sha256": "dd8399a74259979c7c3c2a5583d12c3154625626357c88cc12436205d151360e"
+    },
+    "tests/starter/summary.md": {
+      "sha256": "99615db71419666edb0115e00d06b72e810b047fa47fd7891f6f3429ff08ef31"
+    },
+    "tests/test.sh": {
+      "sha256": "41d9e43ddd01991bca7316b36786587dfe529841e3b9a3df1462e0e63703349f"
+    },
+    "tests/writeback_abi.cuh": {
+      "sha256": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a"
+    }
+  },
+  "zip_sha256": "32075582660bfd2a17c69ad4fb911bb604a3e6b274f5c5c0621c35c2b396fde2",
+  "zip_bytes": 167545,
+  "diagnostic_only_difference": [
+    "hicache-page-writeback/solution/baseline.sh"
+  ]
+}

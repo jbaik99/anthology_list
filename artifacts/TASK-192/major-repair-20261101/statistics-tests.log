@@ -1,0 +1,14 @@
+test_common_order_state_cancels_for_genuine_improvements (test_balanced_statistics.BalancedStatistics) ... ok
+test_fast_and_slow_tails_are_treated_symmetrically (test_balanced_statistics.BalancedStatistics) ... ok
+test_genuine_sustained_slowdown_is_retained (test_balanced_statistics.BalancedStatistics) ... ok
+test_geometry_budgets_are_fixed_and_both_orders_receive_equal_counts (test_balanced_statistics.BalancedStatistics) ... ok
+test_one_sample_per_order_preserves_the_symmetric_ratio (test_balanced_statistics.BalancedStatistics) ... ok
+test_order_and_host_state_do_not_create_an_identity_gain (test_balanced_statistics.BalancedStatistics) ... ok
+test_order_penalty_and_two_spikes_cannot_set_a_twelve_sample_order (test_balanced_statistics.BalancedStatistics) ... ok
+test_unbalanced_nonfinite_and_nonpositive_timings_fail (test_balanced_statistics.BalancedStatistics) ... ok
+test_installed_helpers_match_and_normalization_is_identical (test_balanced_statistics.ResultMapping) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.003s
+
+OK

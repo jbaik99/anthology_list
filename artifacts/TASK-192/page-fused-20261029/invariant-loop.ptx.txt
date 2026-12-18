@@ -1,0 +1,23 @@
+$L__BB0_36:
+	shl.b64 	%rd391, %rd1144, 4;
+	add.s64 	%rd392, %rd40, %rd391;
+	ld.global.v4.u32 	{%r408, %r409, %r410, %r411}, [%rd392];
+	cvt.u64.u32 	%rd393, %r1392;
+	add.s64 	%rd394, %rd37, %rd393;
+	shl.b64 	%rd395, %rd394, 4;
+	add.s64 	%rd396, %rd3, %rd395;
+	add.s64 	%rd397, %rd39, %rd391;
+	ld.global.v4.u32 	{%r416, %r417, %r418, %r419}, [%rd397];
+	st.global.v4.u32 	[%rd396], {%r416, %r417, %r418, %r419};
+	add.s64 	%rd398, %rd4, %rd395;
+	st.global.v4.u32 	[%rd398], {%r408, %r409, %r410, %r411};
+	add.s64 	%rd1144, %rd1144, %rd33;
+	add.s32 	%r1392, %r1392, %r31;
+	setp.lt.u32 	%p34, %r1392, 262144;
+	@%p34 bra 	$L__BB0_36;
+
+	add.s32 	%r1389, %r1389, %r28;
+	setp.lt.u32 	%p35, %r1389, %r256;
+	@%p35 bra 	$L__BB0_35;
+	bra.uni 	$L__BB0_223;
+

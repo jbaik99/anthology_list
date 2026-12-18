@@ -1,0 +1,178 @@
+{
+  "scope": "Historical host costs for main 24-case matrices only; excludes startup, input generation, admission, compilation, controls, additional shapes, link diagnostics, image build and subsequent starter validation",
+  "historical_source": "completed-qualification-eb39995/qualification.json",
+  "main_pair_count_max": 864,
+  "median_based_seconds": 2133.07992262901,
+  "max_based_seconds": 2634.989691567496,
+  "cases": [
+    {
+      "case": "16/256/4/contiguous",
+      "historical_pair_median_seconds": 0.32781879999093644,
+      "historical_pair_max_seconds": 0.3881495570050323,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/256/4/permuted",
+      "historical_pair_median_seconds": 0.3280585169843239,
+      "historical_pair_max_seconds": 0.39586005601755814,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/256/4/scattered",
+      "historical_pair_median_seconds": 0.32780018600207084,
+      "historical_pair_max_seconds": 0.3895156100011558,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/1024/4/contiguous",
+      "historical_pair_median_seconds": 1.2728230170069124,
+      "historical_pair_max_seconds": 1.553114627991238,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/1024/4/permuted",
+      "historical_pair_median_seconds": 1.2767543279900693,
+      "historical_pair_max_seconds": 1.6309306190038702,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/1024/4/scattered",
+      "historical_pair_median_seconds": 1.2681427400039085,
+      "historical_pair_max_seconds": 1.5391811099955195,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "32/256/8/contiguous",
+      "historical_pair_median_seconds": 0.6633882649965277,
+      "historical_pair_max_seconds": 0.7915057400129148,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "32/256/8/permuted",
+      "historical_pair_median_seconds": 0.661958915999468,
+      "historical_pair_max_seconds": 0.7883768520071888,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "32/256/8/scattered",
+      "historical_pair_median_seconds": 0.669456891006033,
+      "historical_pair_max_seconds": 0.800501949990273,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "32/1024/16/contiguous",
+      "historical_pair_median_seconds": 2.5255618769859787,
+      "historical_pair_max_seconds": 3.077078024012721,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "32/1024/16/permuted",
+      "historical_pair_median_seconds": 2.5296362620078385,
+      "historical_pair_max_seconds": 3.0188037230105094,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "32/1024/16/scattered",
+      "historical_pair_median_seconds": 2.559348251005617,
+      "historical_pair_max_seconds": 3.1465370080091937,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/512/16/contiguous",
+      "historical_pair_median_seconds": 2.5848855690032586,
+      "historical_pair_max_seconds": 3.104761529995395,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/512/16/permuted",
+      "historical_pair_median_seconds": 2.5322633549963984,
+      "historical_pair_max_seconds": 3.04426563001603,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/512/16/scattered",
+      "historical_pair_median_seconds": 2.552061366014085,
+      "historical_pair_max_seconds": 3.2476937299822795,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/2048/64/contiguous",
+      "historical_pair_median_seconds": 3.126472788984201,
+      "historical_pair_max_seconds": 3.8436138990023716,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/2048/64/permuted",
+      "historical_pair_median_seconds": 2.8756659670089566,
+      "historical_pair_max_seconds": 3.81390488901445,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "16/2048/64/scattered",
+      "historical_pair_median_seconds": 2.560647737984875,
+      "historical_pair_max_seconds": 3.1266873760068057,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/1024/32/contiguous",
+      "historical_pair_median_seconds": 4.769131712004771,
+      "historical_pair_max_seconds": 5.878129731990187,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/1024/32/permuted",
+      "historical_pair_median_seconds": 4.767372972006644,
+      "historical_pair_max_seconds": 5.836081366001298,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/1024/32/scattered",
+      "historical_pair_median_seconds": 4.777840304010274,
+      "historical_pair_max_seconds": 5.925757483004097,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/1024/64/contiguous",
+      "historical_pair_median_seconds": 4.761306552017135,
+      "historical_pair_max_seconds": 5.960188851996461,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/1024/64/permuted",
+      "historical_pair_median_seconds": 4.767241681014701,
+      "historical_pair_max_seconds": 5.947252352014015,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    },
+    {
+      "case": "64/1024/64/scattered",
+      "historical_pair_median_seconds": 4.766582018003071,
+      "historical_pair_max_seconds": 5.946266383016537,
+      "screen_pairs": 21,
+      "confirmation_pairs_max": 15
+    }
+  ],
+  "author_budget_seconds": 4800
+}

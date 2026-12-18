@@ -1,0 +1,9 @@
+{
+  "gpu_execution": false,
+  "baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+  "entry_machine_code_bytes": 47232,
+  "protected_unchanged": 30,
+  "full_estimator_unchanged": true,
+  "module_ptx_admission": true,
+  "source_sha256": "e265e59a4d69e8d090edf54d9b31a2020ff8b53eb867dbd03ae0017d3ac4fb24"
+}

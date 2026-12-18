@@ -1,0 +1,1 @@
+Probe 5c2b75a9 failed before compilation/timing: the worker could not read /sys/module/nvidia/version. This ZIP is not verified compatible with the platform probe environment. Do not rerun it unchanged. See ../probe-5c2b75a9-analysis/diagnosis.json. No performance evidence was obtained.

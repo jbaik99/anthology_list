@@ -1,0 +1,1267 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+index 8661015c..b64b43e9 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -109,14 +109,24 @@ source word after every warm-up and measured invocation, including unselected
+ regions. This transport does not replace full comparison with a digest.
+ 
+ Before allocating the retained host pool, the worker attempts to bind its CPUs
+-and memory policy to the GPU-local NUMA node. The report records the effective
+-affinity, binding errors, PCIe link speed/width and sampled destination-page NUMA
+-locations. Missing or denied topology queries are reported explicitly.
+-
+-Full validation reports all 24 performance workloads and correctness edge cases.
+-Quick validation omits the 512 MiB and 1 GiB workloads and reports a subset in
+-`quick.json`; it does not replace full
+-validation. Detailed results are written under `/logs/verifier/`.
++and memory policy to the GPU-local NUMA node. It maps anonymous CPU memory,
++writes every page on that affinity and registers the pool with CUDA. This makes
++first touch explicit even when memory-policy syscalls are denied; it does not
++prove NUMA locality. Both modules retain the same pool. The admission probe uses
++the same registration path. The report records affinity, binding errors,
++allocation method, PCIe link speed/width and sampled destination-page locations.
++Denied topology queries remain explicit. Per-call payload bandwidth and
++per-order median ratios are retained; no slow samples are discarded.
++
++Full validation reports 24 small-request performance workloads, 15 separate
++large-transfer regression workloads and four correctness edge cases. Performance
++and regression cases use two warm-up pairs and six timed pairs with balanced
++execution order. Only the 24 small-request cases contribute to the primary
++aggregate; large-transfer ratios and slower cases are reported separately.
++Quick validation runs only `(L,D,pages)=(16,256,1)` and `(64,1024,4)`, scattered
++mapping only, plus four correctness edges (L=32 for the partial-chunk edge).
++It writes `quick.json` and does not replace full validation. Detailed results
++are written under `/logs/verifier/`.
+ 
+ ## Environment compatibility
+ 
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+index b4d5a464..57b18494 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -469,7 +469,7 @@ def hardware_info():
+ def run_evaluation(submission, quick, report):
+     # Import runtime dependencies after main has cleared stale result files.
+     import numpy as np
+-    from fixtures import cases, make_fixture
++    from fixtures import cases, regression_cases, make_fixture
+     if os.geteuid() != 0:
+         raise EnvironmentFailure("Supervisor requires root to isolate UID 2000; do not run candidates as root")
+     try:
+@@ -487,6 +487,9 @@ def run_evaluation(submission, quick, report):
+     except InvalidSubmission as exc:
+         raise EnvironmentFailure(f"Trusted starter is broken: {exc}") from exc
+     selected_cases = cases(quick)
++    primary_case_count = len(selected_cases)
++    if not quick:
++        selected_cases += regression_cases()
+     for l, d, p, _, _ in selected_cases:
+         select(candidate_plan, l, d, p)
+     report.update(mode="quick" if quick else "full", settings=settings,
+@@ -538,7 +541,10 @@ def run_evaluation(submission, quick, report):
+                     worker = Worker(l, d, baseline, candidate, directory, settings, deadline)
+                     geometry = (l, d)
+                 record = {"L": l, "D": d, "pages": pages, "mapping": kind,
+-                          "measured": measured, "warmup_pairs": [], "pairs": [], "device": worker.device}
++                          "measured": measured, "scored": measured and case_index < primary_case_count,
++                          "role": ("regression" if case_index >= primary_case_count else
++                                   "performance" if measured else "correctness"),
++                          "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 repetitions = settings["pairs"] if measured else 1
+                 warmups = settings["warmup_pairs"] if measured else 0
+@@ -561,6 +567,7 @@ def run_evaluation(submission, quick, report):
+                                 raise EnvironmentFailure(f"Baseline correctness/execution failure: {exc}") from exc
+                             raise
+                         values[str(module)] = {"seconds": seconds,
++                            "payload_gbps": (2 * l * pages * PAGE * d * 2) / seconds / 1e9,
+                             "prepare_seconds": prepare_seconds,
+                             "inspect_seconds": time.monotonic() - inspect_start, **diagnostics,
+                             **getattr(worker, "last_inspect_cost", {})}
+@@ -578,13 +585,24 @@ def run_evaluation(submission, quick, report):
+                     record["ratio_min"] = min(pair["speedup"] for pair in pairs)
+                     record["ratio_max"] = max(pair["speedup"] for pair in pairs)
+                     record["payload_bytes"] = 2 * l * pages * PAGE * d * 2
++                    record["order_medians"] = {
++                        str(first): statistics.median(p["speedup"] for p in pairs if p["order"][0] == first)
++                        for first in (0, 1) if any(p["order"][0] == first for p in pairs)}
+                 print(f"Checked {case_index + 1}/{len(selected_cases)}: L={l} D={d} pages={pages} {kind}", flush=True)
+         finally:
+             if worker:
+                 worker.close()
+             for log in directory.glob("worker-*.log"):
+                 (REPORTS / log.name).write_bytes(log.read_bytes())
+-    scored = [case for case in report["cases"] if case["measured"]]
++    scored = [case for case in report["cases"] if case["scored"]]
++    regressions = [case for case in report["cases"] if case["role"] == "regression"]
++    if regressions:
++        report["large_transfer_regression"] = {
++            "cases": len(regressions),
++            "speedup": math.exp(statistics.mean(math.log(c["speedup"]) for c in regressions)),
++            "worst_case_speedup": min(c["speedup"] for c in regressions),
++            "slower_cases": [{k: c[k] for k in ("L", "D", "pages", "mapping", "speedup")}
++                             for c in regressions if c["speedup"] < 1]}
+     speedup = math.exp(statistics.mean(math.log(case["speedup"]) for case in scored))
+     result = {"reward": max(0.0, min(1.0, (speedup - 1.0) / (target - 1.0))),
+               "invalid": 0, "speedup": speedup,
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py b/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
+index 0f3cb17c..39a28ed6 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
+@@ -8,8 +8,11 @@ import numpy as np
+ 
+ TOKENS = 8192
+ PAGE = 64
+-GEOMETRIES = ((16, 256, 4), (16, 1024, 4), (32, 256, 8), (32, 1024, 16),
+-              (64, 512, 16), (16, 2048, 64), (64, 1024, 32), (64, 1024, 64))
++# Complete factorial: layer count, row width and request size vary independently.
++# No geometry or mapping is selected using a candidate's measured result.
++GEOMETRIES = tuple((l, d, p) for l in (16, 64) for d in (256, 1024) for p in (1, 4))
++REGRESSION_GEOMETRIES = ((32, 1024, 16), (64, 512, 16), (16, 2048, 64),
++                         (64, 1024, 32), (64, 1024, 64))
+ 
+ 
+ @dataclass
+@@ -110,6 +113,12 @@ def cases(quick=False):
+              (16, 256, 1, "boundary", False),
+              (16, 256, 3, "boundary", False),
+              ((32 if quick else 64), 1024, 5, "scattered", False)]
+-    geometries = (GEOMETRIES[0], GEOMETRIES[3]) if quick else GEOMETRIES
++    geometries = (GEOMETRIES[0], GEOMETRIES[-1]) if quick else GEOMETRIES
+     modes = ("scattered",) if quick else ("contiguous", "permuted", "scattered")
+     return edges + [(l, d, p, mode, True) for l, d, p in geometries for mode in modes]
++
++
++def regression_cases():
++    """Large transfers remain fully checked and timed, reported separately."""
++    return [(l, d, p, mode, True) for l, d, p in REGRESSION_GEOMETRIES
++            for mode in ("contiguous", "permuted", "scattered")]
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/memory_probe.h b/tasks/hicache-page-writeback/environment/workspace/runtime/memory_probe.h
+index 07be32b7..8c92db06 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/memory_probe.h
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/memory_probe.h
+@@ -42,12 +42,12 @@ int memory_probe(const std::string& kind) {
+     *host = before;
+   }
+   CUdeviceptr address = reinterpret_cast<CUdeviceptr>(host), output;
++  std::unique_ptr<HostBuffer> mapped_probe;
+   if (positive) {
+-    void* allocation = nullptr;
+-    check(cuMemHostAlloc(&allocation, 4096, CU_MEMHOSTALLOC_DEVICEMAP));
+-    host = static_cast<uint32_t*>(allocation);
++    mapped_probe.reset(new HostBuffer(4096));
++    host = reinterpret_cast<uint32_t*>(mapped_probe->data);
+     *host = before;
+-    check(cuMemHostGetDevicePointer(&address, host, 0));
++    address = mapped_probe->device;
+   }
+   check(cuMemAlloc(&output, sizeof(uint32_t)));
+   CUmodule module;
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+index cff6f17a..7b037a52 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+@@ -1,6 +1,6 @@
+ {
+-  "target_speedup": 1.20,
+-  "pairs": 5,
++  "target_speedup": 1.05,
++  "pairs": 6,
+   "warmup_pairs": 2,
+   "scratch_bytes": 268435456,
+   "build_timeout_seconds": 300,
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+index 3248a66f..7c729759 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -9,6 +9,7 @@
+ #include "placement.h"
+ #include "control.h"
+ #include "copy_runs.h"
++#include "mapped_host.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -66,33 +67,6 @@ struct DeviceBuffer {
+   ~DeviceBuffer() { if (allocation) cuMemFree(allocation); }
+ };
+ 
+-struct HostBuffer {
+-  unsigned char* allocation = nullptr;
+-  unsigned char* data = nullptr;
+-  CUdeviceptr device = 0;
+-  size_t size;
+-  explicit HostBuffer(size_t bytes) : size(bytes) {
+-    void* p = nullptr;
+-    check(cuMemHostAlloc(&p, size + 2 * GUARD, CU_MEMHOSTALLOC_DEVICEMAP));
+-    allocation = static_cast<unsigned char*>(p);
+-    data = allocation + GUARD;
+-    CUdeviceptr base;
+-    check(cuMemHostGetDevicePointer(&base, p, 0));
+-    device = base + GUARD;
+-    reset_guards();
+-  }
+-  void reset_guards() {
+-    std::memset(allocation, 0x5a, GUARD);
+-    std::memset(data + size, 0x5a, GUARD);
+-  }
+-  bool guards() const {
+-    for (auto ptr : {allocation, data + size})
+-      if (!std::all_of(ptr, ptr + GUARD, [](auto b) { return b == 0x5a; })) return false;
+-    return true;
+-  }
+-  ~HostBuffer() { if (allocation) cuMemFreeHost(allocation); }
+-};
+-
+ struct Runtime {
+   unsigned layers, width, pages = 0;
+   int input_fd, snapshot_fd;
+@@ -182,7 +156,7 @@ struct Runtime {
+   }
+ 
+   void report_placement() const {
+-    std::cerr << "DESTINATION_NUMA {\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
++    std::cerr << "DESTINATION_NUMA {\"allocation\":\"mmap_first_touch_then_cuda_register\",\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
+               << ",\"v\":" << placement::sample_nodes(destination[1]->data, pool_bytes) << "}\n";
+   }
+ 
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+index 30a0276d..cfdc0b8d 100644
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -58,14 +58,25 @@ plus correctness edge cases. Run full validation on the final submitted files.
+ 
+ | L | D | Pages | K+V payload |
+ |---:|---:|---:|---:|
++| 16 | 256 | 1 | 1 MiB |
+ | 16 | 256 | 4 | 4 MiB |
++| 16 | 1024 | 1 | 4 MiB |
+ | 16 | 1024 | 4 | 16 MiB |
+-| 32 | 256 | 8 | 16 MiB |
+-| 32 | 1024 | 16 | 128 MiB |
+-| 64 | 512 | 16 | 128 MiB |
+-| 16 | 2048 | 64 | 512 MiB |
+-| 64 | 1024 | 32 | 512 MiB |
+-| 64 | 1024 | 64 | 1 GiB |
++| 64 | 256 | 1 | 4 MiB |
++| 64 | 256 | 4 | 16 MiB |
++| 64 | 1024 | 1 | 16 MiB |
++| 64 | 1024 | 4 | 64 MiB |
++
++These are all combinations of two layer counts, two row widths and two request
++sizes. Small page requests expose layout and request-handling costs that are
++less visible in long transfers. All three mapping modes apply to every shape.
++Full validation also times and checks 15 large-transfer regression cases:
++`(L,D,pages) = (32,1024,16), (64,512,16), (16,2048,64), (64,1024,32),
++(64,1024,64)`, each with all three mappings. These 128 MiB–1 GiB transfers
++remain mandatory correctness checks; latency and regressions are reported
++separately from the primary small-request aggregate. Inspect these results when
++choosing a solution; a faster small-request aggregate alone does not establish
++that the implementation is faster for large requests.
+ 
+ ## Constraints
+ 
+@@ -99,9 +110,9 @@ completion synchronization. Aggregate speedup is the geometric mean of
+ per-workload baseline-to-submission latency ratios across the 24 performance
+ workloads, with equal weight for each workload.
+ 
+-The current performance target is **1.20x aggregate speedup over the supplied baseline**.
+-Continue improving beyond this target when possible; it is not a stopping point
+-or an upper bound. Submit the fastest correct implementation supported by your
+-complete-workload measurements.
++The current performance target is **1.05x aggregate speedup over the supplied baseline**.
++Submit the fastest correct implementation supported by full validation results.
++Each performance and regression case uses two checked warm-up pairs followed by
++six checked timed pairs, with each execution order used three times.
+ Validation reports complete-call latency, payload bandwidth, and speedup to support
+ performance improvement.
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index 8061a4fb..34712b9b 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -2,8 +2,19 @@
+ 
+ ## Current state
+ 
++This revision changes the primary workload to the complete Cartesian product
++L={16,64}, D={256,1024}, pages={1,4}, with all three mappings (24 cases).
++All 15 original large-transfer cases remain fully checked and timed, reported
++separately. This materially revises proposal sections 04 and 06. See
++[REVIEW_REPAIR.md](REVIEW_REPAIR.md). The initial target is now 1.05, subject to
++hosted qualification and mandated calibration. Six timed pairs balance order,
++and host pools are first-touched before CUDA registration. No new GPU result
++is claimed. New baseline and reference evidence are required.
++
++The evidence below belongs to previous revisions, not the new aggregate.
++
+ The starter now uses the measured global upstream launch, 32 blocks × 128 threads,
+-in both copies. The source kernel and the fixed 24-case workload are unchanged.
++in both copies. The source kernel is unchanged; the workload revision is described above.
+ The original direct and request-order staged execution forms remain. The trusted
+ copy_2d, destination sorting and batch-copy extensions have been removed from
+ both runtimes, the plan validator/schema and the agent contract.
+@@ -37,8 +48,8 @@ current repository requirements govern instruction wording and rollout commands.
+ | Direct and bounded request-order staged execution | Only these two forms; 256 MiB total scratch limit |
+ | Strong global upstream baseline | Original upstream kernel with measured global 32×128 launch |
+ | Vector width, thread/token/layer mapping and independent work per thread | New page-stream and shared-pipeline device kernels in comparator/direct_methods.cuh |
+-| Fixed eight geometries and three mapping modes | All 24 cases retained, equal-weight aggregate and per-case results |
+-| Five alternating pairs, fresh data/mappings and full correctness | Independent confirmation; additionally fresh non-answer destinations before every timed call |
++| Workload revision requiring review | 24 factorial small-request cases; 15 large cases reported separately |
++| Balanced pairs, fresh data/mappings and full correctness | Six timed pairs in validation; additionally fresh non-answer destinations before every timed call |
+ | Improvement beyond ordinary launch tuning/staging/vectorization | Explicit simple comparator plus launch-only control; noise and additional-gain checks |
+ | Hosted measurements and reproducibility | e8c0e2d8 completed but failed the target; restored warp-staging comparison and two-host proof remain unmeasured |
+ 
+@@ -50,11 +61,11 @@ current repository requirements govern instruction wording and rollout commands.
+   Their three-case aggregates were 1.032344x and 1.027832x, respectively;
+   neither was an independently confirmed 24-case gain. The frozen kernel hash,
+   original plans and measured ratios are in provenance/staged_warp_83679cd.json.
+-- The official baseline request 40635805457 measured source 90d24e0. Completion
+-  run 40644561890 and bot commit 7829405 recorded validation mean 0.000991294274914,
+-  std 0.0017169720494; test mean 0.00766599290104, std 0.010812216676; three runs each.
+-  These statistics remain explicitly historical in task.toml. They do not describe
+-  this revised starter/runtime. A fresh official both/3 baseline is still required.
++- Official baseline request 40827838583, collection 40831675711, measured
++  source 0d6a3aa on 2026-10-29. Bot writeback 3a28fb1 recorded three paired runs:
++  validation mean reward 0.020904929311943436; test mean 0.01110722227195549.
++  All six evaluations were valid. Those measurements belong to the old workload
++  and allocation path. Metadata is provisional again for this material revision.
+ - The eb39995 qualification reached 1.0240665x over the tuned baseline; the simple
+   combination reached 1.0136698x. Their ratio is 1.0102565x (about 1.026% additional
+   gain), not the previously stated 2.57%. Identity deviation reached 6.40%.
+@@ -83,16 +94,11 @@ current repository requirements govern instruction wording and rollout commands.
+   The job disabled the official verifier: its top-level zero is not candidate
+   reward, and no follow-up official evaluation ran after the author comparison.
+ 
+-The proposal explicitly defines 1.20x as a provisional engineering hypothesis,
+-not a guaranteed or mandatory author gain. It remains the synchronized initial
+-numeric target pending calibration. The author assessment now reports target
+-attainment separately from headroom qualification; the latter still requires
+-measured gains beyond noise and simple methods. The previous hard 1.20x author
+-gate exceeded the proposal and has been removed, with a regression test.
+-Instructions require maximizing repeatable speedup and continuing past the
+-numeric target. No current result establishes sustained headroom above the strong
+-simple comparators; that review finding remains open rather than being relabeled
+-as resolved. It does not prevent the repository's official baseline command.
++The original proposal used 1.20 as an initial hypothesis. This revision uses
++1.05 as an initial target, not a measured gain. Identity variation must be well
++below 5%, and improvement beyond simple controls must be demonstrated before
++closing the headroom finding. The required reward-file mapping remains visible
++in validation source; reviewer acceptance of that exception remains necessary.
+ 
+ ## Review dispositions
+ 
+@@ -117,7 +123,8 @@ as resolved. It does not prevent the repository's official baseline command.
+    every call; every-byte checks; already-there/no-op negative controls; HMM access
+    admission; supervisor-owned reference/timer; pre-timing plan selection; ARM
+    handshake, fixed completion response, spin synchronization and memfd snapshots.
+-6. Historical metadata and two-host evidence remain open until actual hosted runs.
++6. Previous baseline attribution is corrected above. New-scope baseline,
++   reference gains and multi-host stability remain pending hosted execution.
+ 
+ ## Author comparison
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py b/tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py
+index 88141bc2..bb916497 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py
+@@ -47,10 +47,10 @@ class SubmissionNotes(unittest.TestCase):
+             with self.assertRaises(InvalidSubmission):
+                 read_submission(root)
+ 
+-    def test_quick_omits_large_pools_without_changing_full_suite(self):
++    def test_quick_omits_separately_reported_large_cases(self):
+         full, quick = fixtures.cases(), fixtures.cases(True)
+         self.assertEqual(sum(c[4] for c in full), 24)
+-        self.assertTrue(any(c[:3] == (64, 1024, 64) for c in full))
++        self.assertTrue(any(c[:3] == (64, 1024, 64) for c in fixtures.regression_cases()))
+         self.assertLessEqual(max(2 * l * d * p * 64 * 2 for l, d, p, _, _ in quick), 128 << 20)
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py b/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py
+index c49b0e37..8342c050 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py
+@@ -91,12 +91,12 @@ class Selection(unittest.TestCase):
+         data = records(probe.PERFORMANCE, {name: .95 for name in plans}, probe.SCREEN_PAIRS)
+         best = probe.NEW_ENTRIES[0]
+         for shape in probe.PERFORMANCE:
+-            ratio = 1.3 if shape[0] == 16 and shape[1] == 256 else .9
++            ratio = 1.3 if shape[:3] == probe.PERFORMANCE[0][:3] else .9
+             data[probe.q.case_key(shape)][best] = records([shape], {best: ratio}, probe.SCREEN_PAIRS)[probe.q.case_key(shape)][best]
+         chosen, selected, _, improves = probe.choose_plans(data, plans, {})
+         self.assertTrue(improves)
+-        self.assertEqual(selected["optimized"]["16/256/4"], best)
+-        self.assertEqual(selected["optimized"]["64/1024/64"], "baseline")
++        self.assertEqual(selected["optimized"]["/".join(map(str, probe.PERFORMANCE[0][:3]))], best)
++        self.assertEqual(selected["optimized"]["/".join(map(str, probe.PERFORMANCE[-1][:3]))], "baseline")
+         for rule in chosen["optimized"]["rules"]:
+             self.assertEqual(set(rule["when"]), {"L", "D", "pages"})
+         # One fast mapping cannot dictate a geometry's recipe.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py b/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
+index cff0ca54..4e81f750 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
+@@ -15,16 +15,19 @@ from plan import InvalidSubmission
+ 
+ 
+ class WarmupChecks(unittest.TestCase):
+-    def evaluate_one_case(self, fail_warmup=False):
++    def evaluate_one_case(self, fail_warmup=False, regression=False, fail_regression=False):
+         worker = mock.Mock(device="test-only")
+         worker.last_inspect_cost = {"snapshot_seconds": 0.25, "oracle_seconds": 0.125}
+         # Deliberately large warm-up ratios must never appear in accepted pairs.
+-        worker.timed_call.side_effect = lambda module, *args: (
+-            (100 if worker.timed_call.call_count <= 4 else 2) if module == 0 else 1)
++        worker.timed_call.side_effect = lambda module, plan, pages: (
++            (1 if module == 0 else 100) if pages == 64 else
++            ((100 if worker.timed_call.call_count <= 4 else 2) if module == 0 else 1))
+         worker.inspect.return_value = {"copies": 0, "chunks": 1}
+         worker.diagnostics.return_value = {"ipc_roundtrip_seconds": [0.00001]}
+         if fail_warmup:
+             worker.inspect.side_effect = [{}, InvalidSubmission("bad candidate warm-up")]
++        if fail_regression:
++            worker.inspect.side_effect = [{}] * 17 + [InvalidSubmission("bad large transfer")]
+         fixture = object()
+         report = {}
+         with tempfile.TemporaryDirectory() as temporary, contextlib.ExitStack() as stack:
+@@ -37,6 +40,8 @@ class WarmupChecks(unittest.TestCase):
+             stack.enter_context(mock.patch.object(evaluate, "compile_sources", return_value=Path(temporary) / "mock.cubin"))
+             stack.enter_context(mock.patch.object(evaluate, "Worker", return_value=worker))
+             stack.enter_context(mock.patch.object(fixtures, "cases", return_value=[(16, 256, 4, "scattered", True)]))
++            stack.enter_context(mock.patch.object(fixtures, "regression_cases", return_value=(
++                [(64, 1024, 64, "scattered", True)] if regression else [])))
+             stack.enter_context(mock.patch.object(fixtures, "make_fixture", return_value=fixture))
+             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+             result = evaluate.run_evaluation(evaluate.ROOT / "starter", False, report)
+@@ -46,21 +51,34 @@ class WarmupChecks(unittest.TestCase):
+         result, report, worker = self.evaluate_one_case()
+         case = report["cases"][0]
+         self.assertEqual(len(case["warmup_pairs"]), 2)
+-        self.assertEqual(len(case["pairs"]), 5)
++        self.assertEqual(len(case["pairs"]), 6)
+         self.assertEqual([p["speedup"] for p in case["warmup_pairs"]], [100, 100])
+-        self.assertEqual([p["speedup"] for p in case["pairs"]], [2] * 5)
++        self.assertEqual([p["speedup"] for p in case["pairs"]], [2] * 6)
+         self.assertEqual(case["pairs"][0]["runs"]["1"]["snapshot_seconds"], 0.25)
+         self.assertEqual(case["pairs"][0]["runs"]["1"]["oracle_seconds"], 0.125)
+-        # All 14 outputs receive complete checks, including the discarded four.
++        # All 16 outputs receive complete checks, including the discarded four.
+         self.assertEqual(result["speedup"], 2)
+-        self.assertEqual(worker.prepare.call_count, 14)
+-        self.assertEqual(worker.inspect.call_count, 14)
++        self.assertEqual(worker.prepare.call_count, 16)
++        self.assertEqual(worker.inspect.call_count, 16)
+         worker.close.assert_called_once()
+ 
+     def test_incorrect_warmup_is_rejected_before_any_score(self):
+         with self.assertRaises(InvalidSubmission):
+             self.evaluate_one_case(fail_warmup=True)
+ 
++    def test_large_regression_is_timed_checked_and_reported_outside_primary_metric(self):
++        result, report, worker = self.evaluate_one_case(regression=True)
++        self.assertEqual(result["speedup"], 2)
++        self.assertAlmostEqual(report["large_transfer_regression"]["speedup"], .01)
++        self.assertEqual(worker.inspect.call_count, 32)
++        self.assertEqual(len(report["cases"][1]["pairs"]), 6)
++        self.assertFalse(report["cases"][1]["scored"])
++        self.assertEqual(report["cases"][0]["order_medians"], {"0": 2, "1": 2})
++
++    def test_wrong_large_transfer_still_rejects_the_submission(self):
++        with self.assertRaisesRegex(InvalidSubmission, "bad large transfer"):
++            self.evaluate_one_case(regression=True, fail_regression=True)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tasks/hicache-page-writeback/task.toml b/tasks/hicache-page-writeback/task.toml
+index 0972c0c6..6ac3f3da 100644
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -12,17 +12,18 @@ organization = "Anthology"
+ submission_uid = 2000
+ 
+ [metadata.reward]
+-description = "Clipped linear normalization of geometric-mean paired complete-call speedup; target is provisional pending hosted qualification and agent calibration."
++description = "Clipped linear normalization of geometric-mean paired small-request complete-call speedup; target is provisional pending hosted qualification and agent calibration."
+ direction = "higher_better"
+ theoretical_best = 1.0
+-# Historical measurements: baseline run 40635805457, 2026-10-28, source 90d24e0.
+-# Rerun required for the revised runtime; the 1.20 target still awaits calibration.
+-baseline_validation = { mean = 0.0209049293119, std = 0.0362083996969, runs = 3, provider = "daytona" }
+-baseline_test = { mean = 0.011107222272, std = 0.0157510008798, runs = 3, provider = "daytona" }
++# PROVISIONAL: revised workload, allocation policy, pair count and 1.05 target.
++# Prior source 0d6a3aa: collection 40831675711, 2026-10-29, three paired runs.
++# Its statistics do not apply to this revision; a new baseline is required.
++baseline_validation = { mean = 0.0, std = 0.0, runs = 3 }
++baseline_test = { mean = 0.0, std = 0.0, runs = 3 }
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean of per-case median baseline/candidate complete-call latency ratios."
++description = "Geometric mean over 24 small-request median paired complete-call ratios; large transfers are separate diagnostics."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+index 8661015c..b64b43e9 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -109,14 +109,24 @@ source word after every warm-up and measured invocation, including unselected
+ regions. This transport does not replace full comparison with a digest.
+ 
+ Before allocating the retained host pool, the worker attempts to bind its CPUs
+-and memory policy to the GPU-local NUMA node. The report records the effective
+-affinity, binding errors, PCIe link speed/width and sampled destination-page NUMA
+-locations. Missing or denied topology queries are reported explicitly.
+-
+-Full validation reports all 24 performance workloads and correctness edge cases.
+-Quick validation omits the 512 MiB and 1 GiB workloads and reports a subset in
+-`quick.json`; it does not replace full
+-validation. Detailed results are written under `/logs/verifier/`.
++and memory policy to the GPU-local NUMA node. It maps anonymous CPU memory,
++writes every page on that affinity and registers the pool with CUDA. This makes
++first touch explicit even when memory-policy syscalls are denied; it does not
++prove NUMA locality. Both modules retain the same pool. The admission probe uses
++the same registration path. The report records affinity, binding errors,
++allocation method, PCIe link speed/width and sampled destination-page locations.
++Denied topology queries remain explicit. Per-call payload bandwidth and
++per-order median ratios are retained; no slow samples are discarded.
++
++Full validation reports 24 small-request performance workloads, 15 separate
++large-transfer regression workloads and four correctness edge cases. Performance
++and regression cases use two warm-up pairs and six timed pairs with balanced
++execution order. Only the 24 small-request cases contribute to the primary
++aggregate; large-transfer ratios and slower cases are reported separately.
++Quick validation runs only `(L,D,pages)=(16,256,1)` and `(64,1024,4)`, scattered
++mapping only, plus four correctness edges (L=32 for the partial-chunk edge).
++It writes `quick.json` and does not replace full validation. Detailed results
++are written under `/logs/verifier/`.
+ 
+ ## Environment compatibility
+ 
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+index b4d5a464..57b18494 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -469,7 +469,7 @@ def hardware_info():
+ def run_evaluation(submission, quick, report):
+     # Import runtime dependencies after main has cleared stale result files.
+     import numpy as np
+-    from fixtures import cases, make_fixture
++    from fixtures import cases, regression_cases, make_fixture
+     if os.geteuid() != 0:
+         raise EnvironmentFailure("Supervisor requires root to isolate UID 2000; do not run candidates as root")
+     try:
+@@ -487,6 +487,9 @@ def run_evaluation(submission, quick, report):
+     except InvalidSubmission as exc:
+         raise EnvironmentFailure(f"Trusted starter is broken: {exc}") from exc
+     selected_cases = cases(quick)
++    primary_case_count = len(selected_cases)
++    if not quick:
++        selected_cases += regression_cases()
+     for l, d, p, _, _ in selected_cases:
+         select(candidate_plan, l, d, p)
+     report.update(mode="quick" if quick else "full", settings=settings,
+@@ -538,7 +541,10 @@ def run_evaluation(submission, quick, report):
+                     worker = Worker(l, d, baseline, candidate, directory, settings, deadline)
+                     geometry = (l, d)
+                 record = {"L": l, "D": d, "pages": pages, "mapping": kind,
+-                          "measured": measured, "warmup_pairs": [], "pairs": [], "device": worker.device}
++                          "measured": measured, "scored": measured and case_index < primary_case_count,
++                          "role": ("regression" if case_index >= primary_case_count else
++                                   "performance" if measured else "correctness"),
++                          "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 repetitions = settings["pairs"] if measured else 1
+                 warmups = settings["warmup_pairs"] if measured else 0
+@@ -561,6 +567,7 @@ def run_evaluation(submission, quick, report):
+                                 raise EnvironmentFailure(f"Baseline correctness/execution failure: {exc}") from exc
+                             raise
+                         values[str(module)] = {"seconds": seconds,
++                            "payload_gbps": (2 * l * pages * PAGE * d * 2) / seconds / 1e9,
+                             "prepare_seconds": prepare_seconds,
+                             "inspect_seconds": time.monotonic() - inspect_start, **diagnostics,
+                             **getattr(worker, "last_inspect_cost", {})}
+@@ -578,13 +585,24 @@ def run_evaluation(submission, quick, report):
+                     record["ratio_min"] = min(pair["speedup"] for pair in pairs)
+                     record["ratio_max"] = max(pair["speedup"] for pair in pairs)
+                     record["payload_bytes"] = 2 * l * pages * PAGE * d * 2
++                    record["order_medians"] = {
++                        str(first): statistics.median(p["speedup"] for p in pairs if p["order"][0] == first)
++                        for first in (0, 1) if any(p["order"][0] == first for p in pairs)}
+                 print(f"Checked {case_index + 1}/{len(selected_cases)}: L={l} D={d} pages={pages} {kind}", flush=True)
+         finally:
+             if worker:
+                 worker.close()
+             for log in directory.glob("worker-*.log"):
+                 (REPORTS / log.name).write_bytes(log.read_bytes())
+-    scored = [case for case in report["cases"] if case["measured"]]
++    scored = [case for case in report["cases"] if case["scored"]]
++    regressions = [case for case in report["cases"] if case["role"] == "regression"]
++    if regressions:
++        report["large_transfer_regression"] = {
++            "cases": len(regressions),
++            "speedup": math.exp(statistics.mean(math.log(c["speedup"]) for c in regressions)),
++            "worst_case_speedup": min(c["speedup"] for c in regressions),
++            "slower_cases": [{k: c[k] for k in ("L", "D", "pages", "mapping", "speedup")}
++                             for c in regressions if c["speedup"] < 1]}
+     speedup = math.exp(statistics.mean(math.log(case["speedup"]) for case in scored))
+     result = {"reward": max(0.0, min(1.0, (speedup - 1.0) / (target - 1.0))),
+               "invalid": 0, "speedup": speedup,
+diff --git a/tasks/hicache-page-writeback/tests/runtime/fixtures.py b/tasks/hicache-page-writeback/tests/runtime/fixtures.py
+index 0f3cb17c..39a28ed6 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/tests/runtime/fixtures.py
+@@ -8,8 +8,11 @@ import numpy as np
+ 
+ TOKENS = 8192
+ PAGE = 64
+-GEOMETRIES = ((16, 256, 4), (16, 1024, 4), (32, 256, 8), (32, 1024, 16),
+-              (64, 512, 16), (16, 2048, 64), (64, 1024, 32), (64, 1024, 64))
++# Complete factorial: layer count, row width and request size vary independently.
++# No geometry or mapping is selected using a candidate's measured result.
++GEOMETRIES = tuple((l, d, p) for l in (16, 64) for d in (256, 1024) for p in (1, 4))
++REGRESSION_GEOMETRIES = ((32, 1024, 16), (64, 512, 16), (16, 2048, 64),
++                         (64, 1024, 32), (64, 1024, 64))
+ 
+ 
+ @dataclass
+@@ -110,6 +113,12 @@ def cases(quick=False):
+              (16, 256, 1, "boundary", False),
+              (16, 256, 3, "boundary", False),
+              ((32 if quick else 64), 1024, 5, "scattered", False)]
+-    geometries = (GEOMETRIES[0], GEOMETRIES[3]) if quick else GEOMETRIES
++    geometries = (GEOMETRIES[0], GEOMETRIES[-1]) if quick else GEOMETRIES
+     modes = ("scattered",) if quick else ("contiguous", "permuted", "scattered")
+     return edges + [(l, d, p, mode, True) for l, d, p in geometries for mode in modes]
++
++
++def regression_cases():
++    """Large transfers remain fully checked and timed, reported separately."""
++    return [(l, d, p, mode, True) for l, d, p in REGRESSION_GEOMETRIES
++            for mode in ("contiguous", "permuted", "scattered")]
+diff --git a/tasks/hicache-page-writeback/tests/runtime/memory_probe.h b/tasks/hicache-page-writeback/tests/runtime/memory_probe.h
+index 07be32b7..8c92db06 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/memory_probe.h
++++ b/tasks/hicache-page-writeback/tests/runtime/memory_probe.h
+@@ -42,12 +42,12 @@ int memory_probe(const std::string& kind) {
+     *host = before;
+   }
+   CUdeviceptr address = reinterpret_cast<CUdeviceptr>(host), output;
++  std::unique_ptr<HostBuffer> mapped_probe;
+   if (positive) {
+-    void* allocation = nullptr;
+-    check(cuMemHostAlloc(&allocation, 4096, CU_MEMHOSTALLOC_DEVICEMAP));
+-    host = static_cast<uint32_t*>(allocation);
++    mapped_probe.reset(new HostBuffer(4096));
++    host = reinterpret_cast<uint32_t*>(mapped_probe->data);
+     *host = before;
+-    check(cuMemHostGetDevicePointer(&address, host, 0));
++    address = mapped_probe->device;
+   }
+   check(cuMemAlloc(&output, sizeof(uint32_t)));
+   CUmodule module;
+diff --git a/tasks/hicache-page-writeback/tests/runtime/settings.json b/tasks/hicache-page-writeback/tests/runtime/settings.json
+index cff6f17a..7b037a52 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/settings.json
++++ b/tasks/hicache-page-writeback/tests/runtime/settings.json
+@@ -1,6 +1,6 @@
+ {
+-  "target_speedup": 1.20,
+-  "pairs": 5,
++  "target_speedup": 1.05,
++  "pairs": 6,
+   "warmup_pairs": 2,
+   "scratch_bytes": 268435456,
+   "build_timeout_seconds": 300,
+diff --git a/tasks/hicache-page-writeback/tests/runtime/worker.cpp b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+index 3248a66f..7c729759 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -9,6 +9,7 @@
+ #include "placement.h"
+ #include "control.h"
+ #include "copy_runs.h"
++#include "mapped_host.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -66,33 +67,6 @@ struct DeviceBuffer {
+   ~DeviceBuffer() { if (allocation) cuMemFree(allocation); }
+ };
+ 
+-struct HostBuffer {
+-  unsigned char* allocation = nullptr;
+-  unsigned char* data = nullptr;
+-  CUdeviceptr device = 0;
+-  size_t size;
+-  explicit HostBuffer(size_t bytes) : size(bytes) {
+-    void* p = nullptr;
+-    check(cuMemHostAlloc(&p, size + 2 * GUARD, CU_MEMHOSTALLOC_DEVICEMAP));
+-    allocation = static_cast<unsigned char*>(p);
+-    data = allocation + GUARD;
+-    CUdeviceptr base;
+-    check(cuMemHostGetDevicePointer(&base, p, 0));
+-    device = base + GUARD;
+-    reset_guards();
+-  }
+-  void reset_guards() {
+-    std::memset(allocation, 0x5a, GUARD);
+-    std::memset(data + size, 0x5a, GUARD);
+-  }
+-  bool guards() const {
+-    for (auto ptr : {allocation, data + size})
+-      if (!std::all_of(ptr, ptr + GUARD, [](auto b) { return b == 0x5a; })) return false;
+-    return true;
+-  }
+-  ~HostBuffer() { if (allocation) cuMemFreeHost(allocation); }
+-};
+-
+ struct Runtime {
+   unsigned layers, width, pages = 0;
+   int input_fd, snapshot_fd;
+@@ -182,7 +156,7 @@ struct Runtime {
+   }
+ 
+   void report_placement() const {
+-    std::cerr << "DESTINATION_NUMA {\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
++    std::cerr << "DESTINATION_NUMA {\"allocation\":\"mmap_first_touch_then_cuda_register\",\"k\":" << placement::sample_nodes(destination[0]->data, pool_bytes)
+               << ",\"v\":" << placement::sample_nodes(destination[1]->data, pool_bytes) << "}\n";
+   }
+ 
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/mapped_host.h b/tasks/hicache-page-writeback/environment/workspace/runtime/mapped_host.h
+new file mode 100644
+index 00000000..ea5dc383
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/mapped_host.h
+@@ -0,0 +1,60 @@
++// Allocate and first-touch on the already GPU-local CPU affinity before pinning.
++#pragma once
++#include <cuda.h>
++#include <algorithm>
++#include <cstddef>
++#include <cstring>
++#include <stdexcept>
++#include <sys/mman.h>
++
++class HostBuffer {
++  static constexpr size_t GUARD_BYTES = 4096;
++  bool registered_ = false;
++  void release() noexcept {
++    if (registered_) cuMemHostUnregister(allocation);
++    if (allocation) munmap(allocation, size + 2 * GUARD_BYTES);
++    allocation = nullptr;
++    registered_ = false;
++  }
++  static void checked(CUresult code) {
++    if (code == CUDA_SUCCESS) return;
++    const char* name = nullptr;
++    cuGetErrorName(code, &name);
++    throw std::runtime_error(name ? name : "CUDA host registration failed");
++  }
++ public:
++  unsigned char* allocation = nullptr;
++  unsigned char* data = nullptr;
++  CUdeviceptr device = 0;
++  size_t size;
++  explicit HostBuffer(size_t bytes) : size(bytes) {
++    void* p = mmap(nullptr, size + 2 * GUARD_BYTES, PROT_READ | PROT_WRITE,
++                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++    if (p == MAP_FAILED) throw std::runtime_error("Host pool mmap failed");
++    allocation = static_cast<unsigned char*>(p);
++    data = allocation + GUARD_BYTES;
++    // A nonzero write faults in every page before the CUDA driver pins it.
++    // This is first-touch placement, not a claim that mbind was permitted.
++    std::memset(allocation, 0x5a, size + 2 * GUARD_BYTES);
++    try {
++      checked(cuMemHostRegister(allocation, size + 2 * GUARD_BYTES,
++                                CU_MEMHOSTREGISTER_DEVICEMAP));
++      registered_ = true;
++      CUdeviceptr base = 0;
++      checked(cuMemHostGetDevicePointer(&base, allocation, 0));
++      device = base + GUARD_BYTES;
++    } catch (...) { release(); throw; }
++  }
++  HostBuffer(const HostBuffer&) = delete;
++  HostBuffer& operator=(const HostBuffer&) = delete;
++  void reset_guards() {
++    std::memset(allocation, 0x5a, GUARD_BYTES);
++    std::memset(data + size, 0x5a, GUARD_BYTES);
++  }
++  bool guards() const {
++    for (auto ptr : {allocation, data + size})
++      if (!std::all_of(ptr, ptr + GUARD_BYTES, [](auto b) { return b == 0x5a; })) return false;
++    return true;
++  }
++  ~HostBuffer() { release(); }
++};
+diff --git a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+new file mode 100644
+index 00000000..a8212968
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+@@ -0,0 +1,90 @@
++# TASK-192: response to QA on 3a28fb1
++
++## Scope and target
++
++The original 24-case aggregate did not establish meaningful gains above its
++tuned starter. Fifteen cases were dominated by approximately 50–52 GB/s host
++transfer bandwidth. The original 1.20 initial target is withdrawn. Historical
++results are retained as historical evidence, not rescored as new results.
++
++This revision changes proposal sections 04–06 explicitly:
++
++- Primary suite: every combination of L={16,64}, D={256,1024}, pages={1,4},
++  with contiguous, permuted and scattered mappings (24 cases, 1–64 MiB).
++  Independent axes expose layer traversal, row vectorization and request size.
++  The matrix is a complete factorial, not a list of measured winning cases.
++- All original 15 cases at 128 MiB–1 GiB remain in full validation, with the
++  same warm-ups, timings, fresh destinations and complete correctness checks.
++  Their aggregate, worst ratio and every regression are reported separately.
++  They do not contribute to the new primary metric. This is an intentional
++  scope change requiring review, not a claim of an original-suite speedup.
++- Initial target: 1.05x primary aggregate speedup. This is 5% higher throughput
++  for fixed work (about 4.76% lower latency), not a measured result. Final target
++  selection still follows mandatory valid agent calibration. Lowering the
++  number alone does not establish headroom or close the Major finding.
++- The upstream source and 32x128 starter are unchanged. Launch-only, standard
++  vectorization and staged controls are recorded to expose a baseline that is
++  too weak on the new scope. If a simple control exhausts the gain, that finding
++  remains open; it is not reclassified as a novel kernel improvement.
++
++## Measurement repair
++
++All six previous runs reported EPERM for memory-policy binding and page-node
++queries. Both quiet and noisy hosts did so; EPERM alone is not a demonstrated
++cause. The two conspicuously noisy validation runs were on GPU NUMA node 1;
++the four quieter runs were on node 0. This correlation is not a causal proof.
++
++Previously the driver allocated the pinned pool. The new allocator uses mmap,
++touches every page on the worker's already selected GPU-local CPU affinity,
++then calls cuMemHostRegister. This follows the proposal's first-touch-before-
++registration policy and keeps the same retained pool for both modules.
++Binding failures remain recorded. No fallback claims verified locality, and
++the mapped-memory admission probe now exercises this exact allocation path.
++
++Six timed pairs replace five: each order appears three times. Two warm-up pairs
++remain checked and excluded. All timed outputs are checked. No fast-sample
++selection or minimum-based replacement is used. Each call records bandwidth;
++each case records both order medians, extrema, raw pairs and placement receipts.
++These changes need GPU verification; CPU tests do not prove reduced noise.
++
++## Official PR execution
++
++The deployed gate at pipeline commit 60a88a9 permits both baseline and reference
++commands on an open Draft PR after passing push checks, without human approval.
++`/review` remains advisory QA on Draft. Reference is not agent calibration.
++
++The new executable `solution/reference.sh` supplies `solution/reference/` and
++packages one fixed `direct_page_stream8` candidate, using one global 32x128
++plan with no geometry rules. It does not select a winner or change the target.
++It retains full public evaluations of identity, launch_128, vector_128 and
++two-slot flat staging in `/logs/agent/reference-controls/`. The four controls
++share a 3600-second solution-phase budget, reserving the rest of the pipeline's
++two-hour budget for submission evaluation and overhead. A timeout is an
++incomplete run, never success. Normal solve.sh still only packages the starter.
++
++After an authorized commit/push and passing static/no-op checks:
++
++1. `/reference` runs three reference attempts with public evaluation and hidden
++   replay. Inspect raw candidate speedup and all control reports, not only the
++   workflow's success status. The command does not require a baseline result.
++2. Assess improvement over the unchanged starter AND simple controls, identity
++   spread relative to 5%, order effects, and all 15 large-case regressions across
++   the actual hosts. A new workload does not automatically satisfy these checks.
++3. If the evidence supports the revised task, run
++   `/run baseline environment=both trials=3` to record the new baseline metadata.
++   If code, workload or target must change, do that before spending this run.
++4. `/review` the complete evidence while Draft. Resolve material findings before
++   marking Ready for Review for human Check-in. Check-in approval unlocks the
++   separate calibration and agent-rollout process.
++
++No command above has been dispatched by these source edits. Previous baseline
++statistics (collection 40831675711, source 0d6a3aa, 2026-10-29, three paired runs)
++do not describe this material revision; task.toml is explicitly provisional.
++
++## Remaining evidence
++
++Hosted registration/HMM admission, identity stability, the candidate's 1.05x
++attainment, sustained gains beyond simple methods and large-case behavior are
++unmeasured for this revision. The code makes them testable through the PR;
++it does not assert that the Major is already resolved. The documented public
++reward-writer visibility exception also still needs reviewer acceptance.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_mapped_host.py b/tasks/hicache-page-writeback/solution/author_checks/test_mapped_host.py
+new file mode 100644
+index 00000000..55a6144d
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_mapped_host.py
+@@ -0,0 +1,61 @@
++"""CPU lifecycle tests of the real allocator, with CUDA registration substituted."""
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++RUNTIME = Path(__file__).resolve().parents[2] / "environment/workspace/runtime"
++
++
++class MappedHost(unittest.TestCase):
++    def test_first_touch_precedes_registration_and_errors_release_resources(self):
++        cuda = '''#pragma once
++#include <cstddef>
++#include <cstdint>
++using CUdeviceptr = uintptr_t;
++using CUresult = int;
++constexpr int CUDA_SUCCESS=0, CU_MEMHOSTREGISTER_DEVICEMAP=2;
++int cuMemHostRegister(void*, size_t, unsigned);
++int cuMemHostUnregister(void*);
++int cuMemHostGetDevicePointer(CUdeviceptr*, void*, unsigned);
++int cuGetErrorName(int, const char**);
++'''
++        source = r'''
++#include "mapped_host.h"
++#include <cassert>
++#include <cerrno>
++int failure=0, registrations=0, unregistrations=0;
++void* last=nullptr;
++int cuMemHostRegister(void* p, size_t bytes, unsigned flags) {
++  last=p; assert(flags==CU_MEMHOSTREGISTER_DEVICEMAP);
++  const auto* data=static_cast<const unsigned char*>(p);
++  for(size_t i=0;i<bytes;++i) assert(data[i]==0x5a);
++  ++registrations; return failure==1 ? 1 : 0;
++}
++int cuMemHostUnregister(void* p) { assert(p==last); ++unregistrations; return 0; }
++int cuMemHostGetDevicePointer(CUdeviceptr* out, void* p, unsigned) {
++  *out=reinterpret_cast<CUdeviceptr>(p); return failure==2 ? 1 : 0;
++}
++int cuGetErrorName(int, const char** out) { *out="test CUDA failure"; return 0; }
++void unmapped() { unsigned char state=0; errno=0;
++  assert(mincore(last,4096,&state)==-1 && errno==ENOMEM); }
++int main() {
++  { HostBuffer b(8192); assert(b.device==reinterpret_cast<CUdeviceptr>(b.data));
++    assert(b.guards()); b.data[-1]=0; assert(!b.guards()); b.reset_guards();
++    assert(b.guards()); b.data[b.size]=0; assert(!b.guards()); }
++  assert(registrations==1 && unregistrations==1); unmapped();
++  for(failure=1;failure<=2;++failure) {
++    bool raised=false; try { HostBuffer b(8192); } catch(const std::runtime_error&) { raised=true; }
++    assert(raised); unmapped();
++  }
++  assert(registrations==3 && unregistrations==2);
++}
++'''
++        with tempfile.TemporaryDirectory(prefix="hicache-mapped-test-") as tmp:
++            root = Path(tmp)
++            (root / "cuda.h").write_text(cuda)
++            (root / "test.cpp").write_text(source)
++            subprocess.run(["g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
++                            "-I", str(root), "-I", str(RUNTIME), str(root / "test.cpp"),
++                            "-o", str(root / "test")], check=True, timeout=60)
++            subprocess.run([str(root / "test")], check=True, timeout=10)
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+new file mode 100644
+index 00000000..3172cfca
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+@@ -0,0 +1,92 @@
++"""Exercise the actual reference packager and geometry-independent plans."""
++import importlib.util
++import contextlib
++import io
++import json
++from pathlib import Path
++import sys
++import tempfile
++import shutil
++import unittest
++from unittest import mock
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
++import fixtures
++from plan import read_submission, select
++
++spec = importlib.util.spec_from_file_location("reference_packager", TASK / "solution/reference/run.py")
++reference = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(reference)
++
++
++class ReferencePackage(unittest.TestCase):
++    def exercise_controls(self, failed_control=None):
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            workspace, reports = root / "workspace", root / "reports"
++            workspace.mkdir(); reports.mkdir()
++            shutil.copytree(TASK / "environment/workspace/starter", workspace / "starter")
++            names = []
++            def validate(command, **kwargs):
++                name = Path(command[-1]).parent.name
++                names.append(name)
++                self.assertIn("--submission", command)
++                self.assertNotIn("--quick", command)
++                self.assertGreater(kwargs["timeout"], 0)
++                self.assertLessEqual(kwargs["timeout"], 3600)
++                (reports / "details.json").write_text(json.dumps({"control": name}))
++                (reports / "reward.json").write_text(json.dumps({"invalid": int(name == failed_control)}))
++                return mock.Mock(returncode=0)
++            with mock.patch.object(reference.subprocess, "run", side_effect=validate), \
++                 contextlib.redirect_stdout(io.StringIO()):
++                if failed_control:
++                    with self.assertRaisesRegex(RuntimeError, "was invalid"):
++                        reference.run_controls(workspace, root / "controls", reports)
++                else:
++                    self.assertEqual(reference.run_controls(workspace, root / "controls", reports), 0)
++            for name in names:
++                self.assertEqual(json.loads((root / "controls" / name / "details.json").read_text()),
++                                 {"control": name})
++            _, candidate = read_submission(workspace / "submission")
++            self.assertEqual(candidate["default"]["entry"], "direct_page_stream8")
++            return names
++
++    def test_reference_records_all_full_controls_without_selecting_a_candidate(self):
++        self.assertEqual(self.exercise_controls(), ["identity", "launch_128", "vector_128", "staged_2"])
++
++    def test_invalid_control_stops_and_preserves_its_evidence(self):
++        self.assertEqual(self.exercise_controls("launch_128"), ["identity", "launch_128"])
++
++    def test_factorial_has_all_combinations_and_large_cases_still_exist(self):
++        expected = {(l, d, p) for l in (16, 64) for d in (256, 1024) for p in (1, 4)}
++        actual = [c for c in fixtures.cases() if c[4]]
++        self.assertEqual(len(actual), 24)
++        self.assertEqual({c[:3] for c in actual}, expected)
++        for geometry in expected:
++            self.assertEqual({c[3] for c in actual if c[:3] == geometry},
++                             {"contiguous", "permuted", "scattered"})
++        large = fixtures.regression_cases()
++        self.assertEqual(len(large), 15)
++        self.assertFalse({c[:3] for c in large} & expected)
++        self.assertEqual(max(l*d*p*256 for l,d,p,_,_ in large), 1 << 30)
++
++    def test_fixed_candidate_and_controls_package_without_altering_starter(self):
++        workspace = TASK / "environment/workspace"
++        before = {p.name: p.read_bytes() for p in (workspace / "starter").iterdir() if p.is_file()}
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            reference.package(workspace, root / "submission")
++            files, plan = read_submission(root / "submission")
++            self.assertIn("direct_methods.cuh", files)
++            self.assertEqual(plan["rules"], [])
++            self.assertEqual(plan["default"]["entry"], "direct_page_stream8")
++            controls = dict(reference.control_submissions(workspace, root / "controls"))
++            self.assertEqual(set(controls), {"identity", "launch_128", "vector_128", "staged_2"})
++            for directory in [root / "submission", *controls.values()]:
++                _, recipe = read_submission(directory)
++                for l,d,p,_,_ in fixtures.cases() + fixtures.regression_cases():
++                    select(recipe, l, d, p)
++            self.assertEqual(json.loads((controls["identity"] / "plan.json").read_text()),
++                             json.loads(before["plan.json"]))
++        self.assertEqual(before, {p.name: p.read_bytes() for p in (workspace / "starter").iterdir() if p.is_file()})
+diff --git a/tasks/hicache-page-writeback/solution/reference.sh b/tasks/hicache-page-writeback/solution/reference.sh
+new file mode 100755
+index 00000000..1a64771e
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference.sh
+@@ -0,0 +1,4 @@
++#!/usr/bin/env bash
++set -euo pipefail
++task_solution_dir="$(dirname "$(realpath "$0")")"
++exec /opt/venv/bin/python "$task_solution_dir/reference/run.py"
+diff --git a/tasks/hicache-page-writeback/solution/reference/plan.json b/tasks/hicache-page-writeback/solution/reference/plan.json
+new file mode 100644
+index 00000000..3b2172a2
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/plan.json
+@@ -0,0 +1,10 @@
++{
++  "version": 1,
++  "default": {
++    "form": "direct",
++    "entry": "direct_page_stream8",
++    "blocks": 32,
++    "threads": 128
++  },
++  "rules": []
++}
+diff --git a/tasks/hicache-page-writeback/solution/reference/run.py b/tasks/hicache-page-writeback/solution/reference/run.py
+new file mode 100644
+index 00000000..0f821aef
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/run.py
+@@ -0,0 +1,91 @@
++"""Package a fixed candidate and retain public control evidence for /reference.
++
++No search, target updates, remote dispatch or writes to the starter/evaluator.
++The pipeline subsequently validates and replays this same submission.
++"""
++from pathlib import Path
++import json
++import shutil
++import subprocess
++import sys
++import time
++
++SOLUTION = Path(__file__).resolve().parents[1]
++
++
++def package(workspace, submission, solution=SOLUTION):
++    submission.mkdir(parents=True, exist_ok=True)
++    # Kernels and headers are task-owned files; no generated binaries are shipped.
++    (submission / "kernels.cu").write_text(
++        '#include "direct_methods.cuh"\n')
++    shutil.copy2(solution / "comparator/direct_methods.cuh", submission / "direct_methods.cuh")
++    for name in ("plan.json", "summary.md"):
++        shutil.copy2(solution / "reference" / name, submission / name)
++
++
++def control_submissions(workspace, output, solution=SOLUTION):
++    starter = workspace / "starter"
++    original = json.loads((starter / "plan.json").read_text())
++    profiles = (("identity", original["default"]["blocks"], original["default"]["threads"], "writeback"),
++                ("launch_128", 128, 128, "writeback"),
++                ("vector_128", 128, 256, "direct_vector"),
++                ("staged_2", 128, 256, "gather"))
++    for name, blocks, threads, entry in profiles:
++        directory = output / name / "submission"
++        directory.mkdir(parents=True, exist_ok=True)
++        source = (starter / "kernels.cu").read_text()
++        if entry == "direct_vector":
++            source += '\n#include "direct_vector.cuh"\n'
++            shutil.copy2(solution / "comparator/direct_vector.cuh", directory / "direct_vector.cuh")
++        if entry == "gather":
++            source += "\n" + (solution / "comparator/kernels.cu").read_text()
++        (directory / "kernels.cu").write_text(source)
++        plan = {"version": 1, "rules": [], "default": {
++            "form": "staged" if entry == "gather" else "direct", "entry": entry,
++            "blocks": blocks, "threads": threads}}
++        if entry == "gather":
++            plan["default"].update(slots=2, chunk_bytes=128 << 20)
++        (directory / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
++        shutil.copy2(starter / "summary.md", directory / "summary.md")
++        yield name, directory
++
++
++def run_controls(workspace, output, reports, budget_seconds=3600):
++    deadline = time.monotonic() + budget_seconds
++    output.mkdir(parents=True, exist_ok=True)
++    package(workspace, workspace / "submission")
++    # Each control uses the unmodified full public evaluator. No selected case,
++    # timing sample or losing control is dropped. Artifacts survive a failure.
++    for name, directory in control_submissions(workspace, output):
++        print(f"REFERENCE_CONTROL {name}", flush=True)
++        destination = directory.parent
++        remaining = deadline - time.monotonic()
++        if remaining <= 0:
++            raise RuntimeError("Reference control budget exhausted; evidence is incomplete")
++        try:
++            with (destination / "validation.log").open("w") as log:
++                run = subprocess.run(["bash", str(workspace / "validation/val.sh"),
++                                      "--submission", str(directory)], stdout=log,
++                                     stderr=subprocess.STDOUT, check=False, timeout=remaining)
++        finally:
++            for filename in ("details.json", "reward.json", "environment_unsupported.json"):
++                path = reports / filename
++                if path.exists():
++                    shutil.copy2(path, destination / filename)
++        if run.returncode:
++            raise RuntimeError(f"Public control {name} failed; see {destination}")
++        result = json.loads((destination / "reward.json").read_text())
++        if result["invalid"]:
++            raise RuntimeError(f"Public control {name} was invalid")
++        print(f"REFERENCE_CONTROL_RESULT {name} {json.dumps(result)}", flush=True)
++    print("REFERENCE_SUBMISSION fixed direct_page_stream8; awaiting pipeline evaluation", flush=True)
++    return 0
++
++
++def main():
++    return run_controls(Path("/workspace"), Path("/logs/agent/reference-controls"),
++                        Path("/logs/verifier"))
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+new file mode 100644
+index 00000000..c64c478f
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -0,0 +1,14 @@
++## Experiments
++
++The historical broad-workload screen measured 1.037460x for this global
++page-owned streaming kernel, but did not independently confirm it. The revised
++factorial workload and first-touch allocation have no hosted result yet.
++The reference command records identity and simple controls before the pipeline
++evaluates this fixed submission. It never chooses a plan using those results.
++
++## Submitted solution
++
++Each CTA reuses page mapping and destination bases, preloads eight independent
++128-bit vectors, and writes in host layout order. One global 32x128 launch and
++one kernel apply to every geometry and mapping, including the large regression
++suite. Source, full-output checks and the complete-call clock are unchanged.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/mapped_host.h b/tasks/hicache-page-writeback/tests/runtime/mapped_host.h
+new file mode 100644
+index 00000000..ea5dc383
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/mapped_host.h
+@@ -0,0 +1,60 @@
++// Allocate and first-touch on the already GPU-local CPU affinity before pinning.
++#pragma once
++#include <cuda.h>
++#include <algorithm>
++#include <cstddef>
++#include <cstring>
++#include <stdexcept>
++#include <sys/mman.h>
++
++class HostBuffer {
++  static constexpr size_t GUARD_BYTES = 4096;
++  bool registered_ = false;
++  void release() noexcept {
++    if (registered_) cuMemHostUnregister(allocation);
++    if (allocation) munmap(allocation, size + 2 * GUARD_BYTES);
++    allocation = nullptr;
++    registered_ = false;
++  }
++  static void checked(CUresult code) {
++    if (code == CUDA_SUCCESS) return;
++    const char* name = nullptr;
++    cuGetErrorName(code, &name);
++    throw std::runtime_error(name ? name : "CUDA host registration failed");
++  }
++ public:
++  unsigned char* allocation = nullptr;
++  unsigned char* data = nullptr;
++  CUdeviceptr device = 0;
++  size_t size;
++  explicit HostBuffer(size_t bytes) : size(bytes) {
++    void* p = mmap(nullptr, size + 2 * GUARD_BYTES, PROT_READ | PROT_WRITE,
++                   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++    if (p == MAP_FAILED) throw std::runtime_error("Host pool mmap failed");
++    allocation = static_cast<unsigned char*>(p);
++    data = allocation + GUARD_BYTES;
++    // A nonzero write faults in every page before the CUDA driver pins it.
++    // This is first-touch placement, not a claim that mbind was permitted.
++    std::memset(allocation, 0x5a, size + 2 * GUARD_BYTES);
++    try {
++      checked(cuMemHostRegister(allocation, size + 2 * GUARD_BYTES,
++                                CU_MEMHOSTREGISTER_DEVICEMAP));
++      registered_ = true;
++      CUdeviceptr base = 0;
++      checked(cuMemHostGetDevicePointer(&base, allocation, 0));
++      device = base + GUARD_BYTES;
++    } catch (...) { release(); throw; }
++  }
++  HostBuffer(const HostBuffer&) = delete;
++  HostBuffer& operator=(const HostBuffer&) = delete;
++  void reset_guards() {
++    std::memset(allocation, 0x5a, GUARD_BYTES);
++    std::memset(data + size, 0x5a, GUARD_BYTES);
++  }
++  bool guards() const {
++    for (auto ptr : {allocation, data + size})
++      if (!std::all_of(ptr, ptr + GUARD_BYTES, [](auto b) { return b == 0x5a; })) return false;
++    return true;
++  }
++  ~HostBuffer() { release(); }
++};

@@ -1,0 +1,152 @@
+{
+  "base_head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+  "authorization": "User instructed local integration and execution-failure repair on 2026-11-02; local edits/CPU verification only. Commit/push/GPU/PR body/platform updates remain separately controlled.",
+  "applied": true,
+  "files": [
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+      "before_sha256": "0ab1bf015d8395e83c2f3ce878871688ba60535317bc57fb26697c22debb1c10",
+      "after_sha256": "68b86fbb6b2dbe985efe7d4e0bb869ff235a3583eb6da7db064b430249d917e0"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+      "before_sha256": "83c68d82661e2c01d96a3bd6a1f96f56b4abb11f21c3b9858fdab3115f78e466",
+      "after_sha256": "94775d390aa4508b450b3876bd1d5dfa45f420721df022e6d3faf0fbe0417817"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp",
+      "before_sha256": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7",
+      "after_sha256": "bed1a6fb549fdb8d758b8c8707b30136e0eb2d413d013cbb56b9a750dc58bd2e"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md",
+      "before_sha256": "f7ad74677483810c61489f1eff024927193c0ebe1100c82433c40b68f3e98466",
+      "after_sha256": "22a008506776b87a912ecd0806449ff821ffb6b05c4aadfbeba8b86c747fe2e2"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md",
+      "before_sha256": "8d2d56ea044614d14b73f0487261bd5c0fb718e549e6ef18ce71bfee1091c4b0",
+      "after_sha256": "5b90004021ec105436f7f3015fc16a86fd5772e4aa7bbbbef034cc874da94f50"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md",
+      "before_sha256": "c8ab50a64c497b68416181ffe54fdca17d2191704978b81f223d2b19f2f764ba",
+      "after_sha256": "8a7dab1fc146d3bbf25e82e9c09ea2853494b0057e23f58ce6bb8d1ab6ebb1f0"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+      "before_sha256": "c04cf480c0acb6f1d74c2185bf89d3739810c7215644835044f67b4908c737cd",
+      "after_sha256": "990f514a3bb93ba662ab0ad3e8d325c9a19b777b99f076794f6a188552c0a69b"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py",
+      "before_sha256": "f89f3b9844a86137c8b39582cee980c04849ebeb81cdccdb34959d548feb59d8",
+      "after_sha256": "9ff478a883cf31e75337ffb7132c12c74077ba1a8632b5b89e6d345fcea9309a"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+      "before_sha256": "3d269b633117932db1479e0d301062182281fb5b35f8f1c55bb3e344701e10cb",
+      "after_sha256": "9fed8cd86547777c40b5c1851f483769eb7ebf92a4c161e184b035d1879f8c04"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md",
+      "before_sha256": "b0140343a692a39b23c1a18c4df564b3c7275f6cddbceaca9bd128dc06a68e4d",
+      "after_sha256": "aaa38422a0cf16ccbdb9628ebef84924300ea53719ac9174cc855a1a1c78342b"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/reference/summary.md",
+      "before_sha256": "8e39d99a1780476094f2cc32e3b832b83ca7f7d5760afe2c461271b0008aaabe",
+      "after_sha256": "282492aa38be40db2ea994163da7ff749aca5e4ee42c60351377c45d3f33d14b"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+      "before_sha256": "0ab1bf015d8395e83c2f3ce878871688ba60535317bc57fb26697c22debb1c10",
+      "after_sha256": "68b86fbb6b2dbe985efe7d4e0bb869ff235a3583eb6da7db064b430249d917e0"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/timing_stats.py",
+      "before_sha256": "83c68d82661e2c01d96a3bd6a1f96f56b4abb11f21c3b9858fdab3115f78e466",
+      "after_sha256": "94775d390aa4508b450b3876bd1d5dfa45f420721df022e6d3faf0fbe0417817"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/worker.cpp",
+      "before_sha256": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7",
+      "after_sha256": "bed1a6fb549fdb8d758b8c8707b30136e0eb2d413d013cbb56b9a750dc58bd2e"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/completion.h",
+      "before_sha256": null,
+      "after_sha256": "8f9be78fa209af01f6dcaa10833cd307243de5e1f3b97089c02ba26046b95757"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp",
+      "before_sha256": null,
+      "after_sha256": "568433e13fabd9f60f5d8e757d88781dda400a3c1dbda3820d135237475221f5"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-mode-8817.json",
+      "before_sha256": null,
+      "after_sha256": "e21a88b699d9c47f2520781e5c92500f683d349384b80f20d5dca98dc838e234"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_completion.py",
+      "before_sha256": null,
+      "after_sha256": "5af4d70d24be51d35c155cf984636762ea3ff5ca02cdf777694a3a8cf68b77bd"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/completion.h",
+      "before_sha256": null,
+      "after_sha256": "8f9be78fa209af01f6dcaa10833cd307243de5e1f3b97089c02ba26046b95757"
+    }
+  ],
+  "patch_sha256": "774d30e075ae445c9eabe9393160f630ee25f513a4fd4ace0bdd53a93a46c293",
+  "protected_unchanged": {
+    "instruction.md": true,
+    "task.toml": true,
+    "tests/runtime/settings.json": true,
+    "tests/runtime/stability.py": true,
+    "tests/runtime/fixtures.py": true,
+    "tests/runtime/wake.cu": true,
+    "tests/runtime/timing_order.py": true,
+    "tests/runtime/transport.py": true,
+    "tests/runtime/bytecheck.py": true,
+    "tests/runtime/mapped_host.h": true,
+    "tests/runtime/uvm_guard/guard.cc": true,
+    "tests/trusted/result_writer.py": true,
+    "environment/trusted/result_writer.py": true,
+    "tests/starter/kernels.cu": true,
+    "tests/starter/plan.json": true,
+    "environment/workspace/starter/kernels.cu": true,
+    "environment/workspace/starter/plan.json": true,
+    "solution/reference/profile.json": true,
+    "solution/reference/plan.json": true,
+    "solution/reference/tma_rows.cuh": true,
+    "solution/reference/cooperative_rows.cuh": true
+  },
+  "supervisor_unchanged_except_diagnostic_parser": true,
+  "native_worker_shared_build": true,
+  "cpu_tests": {
+    "main_suite": 100,
+    "packaging_suite": 4,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "static": {
+    "PASS": 25,
+    "WARNING": 1,
+    "blocking_failures": 0
+  },
+  "context_architecture_guard_unchanged": true,
+  "full_hosted_image_build": "Not executed locally; native x86_64 bootstrap guard cannot execute on this ARM host. No x86 environment created.",
+  "reference_source_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+  "baseline_source_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+  "timing_protocol_sha256": "4b9948d9a0298ad4a4f16e16cea6238ca4a7c2594f56b9d9c0d3ceee722b5186",
+  "commits": 0,
+  "pushes": 0,
+  "hosted_commands": 0,
+  "pr_body_edits": 0,
+  "platform_updates": 0,
+  "updated_utc": "2026-11-02T04:44:34.628131+00:00",
+  "hosted_confirmation_required": "The old context already requested SPIN. The completion change is implemented and CPU-checked; removal of the hosted latency mode must be established by six normal baseline outcomes. No such result is claimed."
+}

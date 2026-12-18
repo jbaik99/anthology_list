@@ -1,0 +1,21 @@
+test_aggregate_is_checked_even_when_each_control_is_within_one_percent (test_stability_guard.FixedStabilityRules) ... ok
+test_expanded_controls_require_every_predeclared_pair (test_stability_guard.FixedStabilityRules) ... ok
+test_imbalanced_or_missing_controls_cannot_pass (test_stability_guard.FixedStabilityRules) ... ok
+test_multisample_second_mode_is_detected_without_candidate_timings (test_stability_guard.FixedStabilityRules) ... ok
+test_one_isolated_spike_is_retained_and_tolerated (test_stability_guard.FixedStabilityRules) ... ok
+test_positive_and_negative_identity_bias_are_both_refused (test_stability_guard.FixedStabilityRules) ... ok
+test_recorded_large_doubling_episode_is_still_refused (test_stability_guard.FixedStabilityRules) ... ok
+test_recorded_small_jitter_and_signed_bias_are_classified_separately (test_stability_guard.FixedStabilityRules) ... ok
+test_stable_fast_and_slow_hosts_are_both_accepted (test_stability_guard.FixedStabilityRules) ... ok
+test_bad_identity_is_an_environment_refusal (test_stability_guard.TrustedWorkerControl) ... ok
+test_bad_trusted_bytes_are_infrastructure_failure_not_candidate_zero (test_stability_guard.TrustedWorkerControl) ... ok
+test_both_slots_use_trusted_baseline_and_every_output_is_checked (test_stability_guard.TrustedWorkerControl) ... ok
+test_full_entrypoint_leaves_no_score_on_stability_refusal (test_stability_guard.TrustedWorkerControl) ... ok
+test_pretest_admission_can_request_a_compatible_host (test_stability_guard.TrustedWorkerControl) ... ok
+test_receipt_binds_guard_and_both_supervisors (test_stability_guard.TrustedWorkerControl) ... ok
+test_unsupported_after_any_test_cannot_request_a_retry (test_stability_guard.TrustedWorkerControl) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 1.513s
+
+OK

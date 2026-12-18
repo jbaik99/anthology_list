@@ -1,0 +1,540 @@
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/active_link.h
+@@ -0,0 +1,14 @@
++// Trusted link admission only; no candidate, clock, bandwidth or score input.
++#pragma once
++
++namespace active_link {
++template<class Traffic, class Synchronize, class Observe>
++auto capture(Traffic traffic, Synchronize synchronize, Observe observe) {
++  traffic();
++  synchronize();
++  traffic();
++  auto receipt = observe();
++  synchronize();
++  return receipt;
++}
++}  // namespace active_link
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -67,12 +67,15 @@
+             pci = placement["pci"]
+             speed = placement["pcie_link_speed"]
+             width = placement["pcie_link_width"]
++            observation = placement.get("pcie_link_observation")
+         except (ValueError, TypeError, KeyError) as exc:
+             raise EnvironmentUnsupported(f"GPU PCIe link receipt malformed ({probe['probe']})") from exc
+         if not isinstance(pci, str) or not pci:
+             raise EnvironmentUnsupported(f"GPU PCIe device identity unavailable ({probe['probe']})")
+         probe["pcie_link"] = {"pci": pci, "speed": speed, "width": width}
+         pci_addresses.add(pci)
++        if observation != "after_trusted_d2h_warmup":
++            raise EnvironmentUnsupported("GPU PCIe link receipt was not refreshed after trusted activation")
+         if speed != "32.0 GT/s PCIe" or width != "16":
+             raise EnvironmentUnsupported(
+                 f"GPU PCIe Gen5 x16 required; {probe['probe']} observed {speed!r} x{width!s}")
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/placement.h
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/placement.h
+@@ -50,15 +50,13 @@
+ }
+ struct Policy {
+   std::string pci, link_speed, link_width, max_link_speed, max_link_width, before, after;
++  std::string link_observation;
+   int node = -1, affinity_errno = 0, memory_errno = 0;
+   bool cpu_bound = false, memory_bound = false;
+   explicit Policy(std::string address) : pci(std::move(address)), before(affinity()) {
+     std::transform(pci.begin(), pci.end(), pci.begin(), [](unsigned char c) { return std::tolower(c); });
+     const std::string root = "/sys/bus/pci/devices/" + pci + "/";
+-    link_speed = read(root + "current_link_speed");
+-    link_width = read(root + "current_link_width");
+-    max_link_speed = read(root + "max_link_speed");
+-    max_link_width = read(root + "max_link_width");
++    refresh_link("before_context");
+     try { node = std::stoi(read(root + "numa_node")); } catch (...) {}
+     if (node >= 0 && node < 4096) {
+       cpu_set_t allowed, selected;
+@@ -79,6 +77,15 @@
+     }
+     after = affinity();
+   }
++  template<class Read = decltype(&read)>
++  void refresh_link(const std::string& observation, Read read_link = &read) {
++    const std::string root = "/sys/bus/pci/devices/" + pci + "/";
++    link_speed = read_link(root + "current_link_speed");
++    link_width = read_link(root + "current_link_width");
++    max_link_speed = read_link(root + "max_link_speed");
++    max_link_width = read_link(root + "max_link_width");
++    link_observation = observation;
++  }
+   std::string json() const {
+     std::ostringstream out;
+     out << "{\"pci\":" << std::quoted(pci) << ",\"gpu_numa_node\":" << node
+@@ -86,6 +93,7 @@
+         << ",\"pcie_link_width\":" << std::quoted(link_width)
+         << ",\"pcie_max_link_speed\":" << std::quoted(max_link_speed)
+         << ",\"pcie_max_link_width\":" << std::quoted(max_link_width)
++        << ",\"pcie_link_observation\":" << std::quoted(link_observation)
+         << ",\"cpu_affinity_before\":" << std::quoted(before)
+         << ",\"cpu_affinity_after\":" << std::quoted(after)
+         << ",\"cpu_bound\":" << (cpu_bound ? "true" : "false")
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v10-native-transport",
++        "version": "trusted-order-quantile-v11-active-link-admission",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h")},
+         # Bind the complete CPU request/response path. Hardware admission
+         # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -11,6 +11,7 @@
+ #include "copy_runs.h"
+ #include "mapped_host.h"
+ #include "completion.h"
++#include "active_link.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -69,6 +70,40 @@
+   }
+   ~DeviceBuffer() { if (allocation) cuMemFree(allocation); }
+ };
++
++std::string active_link_placement(placement::Policy& policy) {
++  // Fixed, input-independent traffic before any submitted module is loaded.
++  // Capability is never substituted for the actually observed link speed.
++  constexpr size_t bytes = 64ULL << 20;
++  constexpr unsigned copies = 8;
++  DeviceBuffer source(bytes);
++  HostBuffer destination(bytes);
++  check(cuCtxSynchronize());  // Complete private-buffer initialization first.
++  CUstream stream{};
++  check(cuStreamCreate(&stream, CU_STREAM_NON_BLOCKING));
++  std::string receipt;
++  try {
++    const auto traffic = [&] {
++      for (unsigned i = 0; i < copies; ++i)
++        check(cuMemcpyDtoHAsync(destination.data, source.data, bytes, stream));
++    };
++    const auto synchronize = [&] { check(cuStreamSynchronize(stream)); };
++    receipt = active_link::capture(traffic, synchronize, [&] {
++      policy.refresh_link("after_trusted_d2h_warmup");
++      return policy.json();
++    });
++  } catch (...) {
++    // Drain before unregistering/freeing either endpoint, including failures
++    // while reading sysfs or serializing the receipt.
++    cuStreamSynchronize(stream);
++    cuStreamDestroy(stream);
++    throw;
++  }
++  check(cuStreamDestroy(stream));
++  std::cerr << "LINK_ACTIVATION {\"bytes_per_copy\":" << bytes
++            << ",\"copies_per_batch\":" << copies << ",\"batches\":2}\n";
++  return receipt;
++}
+ 
+ struct Runtime {
+   unsigned layers, width, pages = 0;
+@@ -339,7 +374,7 @@
+     check(cuDeviceGetName(name, sizeof(name), device));
+     check(cuDeviceGetPCIBusId(pci, sizeof(pci), device));
+     placement::Policy policy(pci);
+-    std::cerr << "PLACEMENT " << policy.json() << "\n";
++    std::cerr << "PLACEMENT_COLD " << policy.json() << "\n";
+     check(cuDriverGetVersion(&driver_version));
+     check(cuDeviceTotalMem(&total_memory, device));
+     std::cerr << "DEVICE name=" << name << " pci=" << pci << " driver=" << driver_version
+@@ -362,6 +397,8 @@
+       return 78;
+     }
+     std::cerr << "UVM_GUARD " << hicache_uvm_guard_status_json() << "\n";
++    const auto active_placement = active_link_placement(policy);
++    std::cerr << "PLACEMENT " << active_placement << "\n";
+     if (probing) return memory_probe(argv[2]);
+     {
+       Runtime runtime(std::stoul(argv[1]), std::stoul(argv[2]), argv[3], argv[4],
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/ACTIVE_LINK_REPAIR.md
+@@ -0,0 +1,49 @@
++# Refresh PCIe admission after trusted traffic
++
++Baseline 41435375440 on 33ad763cf completed validation 1, test 1 and
++validation 2. All three completed the original 24 performance cases, four
++correctness cases and 14 trusted stability controls. Their speedups were
++0.9998848813, 1.0009444979 and 1.0005813068. These are identity results,
++not measurements of the optimized reference.
++
++Test 2 and validation 3 were refused before testing. Both final receipts
++reported current 16 GT/s x16 and maximum 32 GT/s x16. Their job logs show
++three automatic retries, also refused. Test 3 did not start after validation
++3 failed. The collection remains incomplete; missing results are not zeroes.
++
++## Defect and change
++
++Policy previously read current_link_speed in its constructor before CUDA
++context creation. That cached value was printed and used for admission
++without a refresh. NVIDIA documents that current PCIe generation/width may
++be reduced while a GPU is idle. The retained receipts therefore do not
++establish that these hosts are permanently limited to Gen4.
++
++After context creation and UVM verification, trusted code now performs two
++fixed batches of eight 64 MiB D2H copies on private buffers. The first batch
++completes before the second is queued. Current and maximum link properties
++are reread while the second batch is queued; that batch is drained before
++the buffers are released. Cold and refreshed receipts are separately named.
++No submitted module, request input, oracle, timer or performance ratio is
++used by this activation step.
++
++Both evaluators require the refreshed observation and actual 32 GT/s x16.
++A host still reporting 16 GT/s, x8, missing properties or only maximum
++Gen5 capability remains unsupported. Admission happens before submitted
++compilation/testing. CUDA/transfer errors remain explicit errors.
++
++Protocol v11 also binds placement.h and active_link.h. Earlier v10 outcomes
++are historical evidence and cannot be combined with v11 qualification.
++The GPU starter/reference sources and plans, 24 equal weights, 15 large
++cases, all correctness checks and timing/stability limits are unchanged.
++
++The candidate-specific host-variation and narrow-headroom dispositions in
++NATIVE_TRANSPORT_REPAIR.md still apply. This change repairs link observation;
++it does not add host-class filtering, reward changes or new reference claims.
++The agreed path remains required successful validation, current QA with a
++response to every finding, and honest disclosure for human Check-in review.
++
++## Reference
++
++NVIDIA System Management Interface, GPU Link information, Current and Max:
++https://docs.nvidia.com/deploy/nvidia-smi/
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/active_link_test.cpp
+@@ -0,0 +1,44 @@
++#include "active_link.h"
++#include "placement.h"
++#include <cassert>
++#include <iostream>
++#include <stdexcept>
++
++int main() {
++  for (bool fixed_gen4 : {false,true}) {
++    placement::Policy policy("hicache-cpu-test-nonexistent-device");
++    bool pending=false, warmed=false;
++    unsigned transfers=0, waits=0;
++    const auto read_link=[&](const std::string& path)->std::string {
++      if (path.find("current_link_speed")!=std::string::npos)
++        return !fixed_gen4 && warmed && pending ? "32.0 GT/s PCIe" : "16.0 GT/s PCIe";
++      if (path.find("max_link_speed")!=std::string::npos) return "32.0 GT/s PCIe";
++      return "16";
++    };
++    policy.refresh_link("before_context",read_link);
++    assert(policy.link_speed=="16.0 GT/s PCIe");
++    const auto receipt=active_link::capture([&] {pending=true;++transfers;},
++      [&] {assert(pending);pending=false;warmed=true;++waits;},[&] {
++        assert(pending && warmed);
++        policy.refresh_link("after_trusted_d2h_warmup",read_link);
++        return policy.json();
++      });
++    assert(transfers==2 && waits==2 && !pending);
++    assert(policy.link_speed==(fixed_gen4 ? "16.0 GT/s PCIe" : "32.0 GT/s PCIe"));
++    assert(receipt.find("after_trusted_d2h_warmup")!=std::string::npos);
++  }
++  {
++    unsigned observations=0;
++    try {
++      active_link::capture([] {},[] {throw std::runtime_error("DMA failed");},
++                           [&] {++observations;return 0;});
++      assert(false);
++    } catch (const std::runtime_error&) {assert(observations==0);}
++  }
++  {
++    placement::Policy policy("hicache-cpu-test-nonexistent-device");
++    policy.refresh_link("after_trusted_d2h_warmup",[](const std::string&) {return std::string();});
++    assert(policy.link_speed.empty() && policy.link_width.empty());
++  }
++  std::cout << "Passed cold-to-active, fixed Gen4, DMA failure and missing-sysfs scenarios\n";
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_active_link.py
+@@ -0,0 +1,24 @@
++"""Compile and execute the actual activation/receipt helpers without CUDA."""
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++TASK=Path(__file__).resolve().parents[2]
++
++
++class ActiveLink(unittest.TestCase):
++    def test_cold_to_active_and_unsupported_hardware_with_actual_helpers(self):
++        with tempfile.TemporaryDirectory(prefix='hicache-active-link-') as temporary:
++            binary=Path(temporary)/'active-link'
++            result=subprocess.run(['g++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
++                '-I',str(TASK/'tests/runtime'),str(Path(__file__).with_name('active_link_test.cpp')),
++                '-o',str(binary)],capture_output=True,text=True,timeout=60)
++            self.assertEqual(result.returncode,0,result.stderr)
++            result=subprocess.run([str(binary)],capture_output=True,text=True,timeout=10)
++            self.assertEqual(result.returncode,0,result.stderr)
++            self.assertIn('Passed cold-to-active',result.stdout)
++
++
++if __name__=='__main__':
++    unittest.main()
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
+@@ -19,17 +19,20 @@
+ 
+ 
+ class MemoryAdmission(unittest.TestCase):
+-    def run_probes(self, fault=None, placement=None, runtime=evaluate):
++    def run_probes(self, fault=None, placement=None, runtime=evaluate, cold=None):
+         seen = []
+ 
+         def start(command, **kwargs):
+             kind = command[-1]
+             seen.append(kind)
+             receipt = {"pci": "0000:0a:00.0", "pcie_link_speed": "32.0 GT/s PCIe",
+-                       "pcie_link_width": "16"}
++                       "pcie_link_width": "16",
++                       "pcie_link_observation": "after_trusted_d2h_warmup"}
+             if placement is not None:
+                 receipt = placement(len(seen), receipt)
+             if receipt is not None:
++                if cold is not None:
++                    kwargs["stderr"].write(("PLACEMENT_COLD " + json.dumps(cold) + "\n").encode())
+                 kwargs["stderr"].write(("PLACEMENT " + json.dumps(receipt) + "\n").encode())
+             process = mock.Mock(returncode=0)
+             output = f"MEMORY_PROBE {kind} {'allowed' if kind == 'mapped' else 'blocked'}\n".encode()
+@@ -59,12 +62,26 @@
+             "missing": lambda _, receipt: None,
+             "different_gpu": lambda index, receipt:
+                 {**receipt, "pci": "0000:0b:00.0"} if index == 8 else receipt,
++            "cold_receipt": lambda _, receipt: {**receipt, "pcie_link_observation": "before_context"},
++            "unmarked_receipt": lambda _, receipt: {k:v for k,v in receipt.items()
++                                                    if k != "pcie_link_observation"},
++            "max32_active16": lambda _, receipt: {**receipt,
++                "pcie_link_speed": "16.0 GT/s PCIe", "pcie_max_link_speed": "32.0 GT/s PCIe"},
+         }
+         for name, placement in variants.items():
+             with self.subTest(name=name):
+                 for runtime in (evaluate, protected_evaluate):
+                     with self.assertRaises(runtime.EnvironmentUnsupported):
+                         self.run_probes(placement=placement, runtime=runtime)
++
++    def test_idle_gen4_receipt_cannot_override_refreshed_actual_gen5(self):
++        cold = {"pci":"0000:8b:00.0","pcie_link_speed":"16.0 GT/s PCIe",
++                "pcie_max_link_speed":"32.0 GT/s PCIe","pcie_link_width":"16",
++                "pcie_link_observation":"before_context"}
++        for runtime in (evaluate,protected_evaluate):
++            _,result=self.run_probes(runtime=runtime,cold=cold)
++            self.assertEqual(len(result),8)
++            self.assertTrue(all(p['pcie_link']['speed']=='32.0 GT/s PCIe' for p in result))
+ 
+     def test_unsupported_host_stops_before_candidate_compilation(self):
+         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+@@ -90,7 +107,8 @@
+                 def start(command, **kwargs):
+                     kind = command[-1]
+                     receipt = {"pci": "0000:00:09.0", "pcie_link_speed": "16.0 GT/s PCIe",
+-                               "pcie_link_width": "16"}
++                               "pcie_link_width": "16",
++                               "pcie_link_observation": "after_trusted_d2h_warmup"}
+                     kwargs["stderr"].write(("PLACEMENT " + json.dumps(receipt) + "\n").encode())
+                     process = mock.Mock(returncode=0)
+                     expected = "allowed" if kind == "mapped" else "blocked"
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,9 +183,11 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v10-native-transport")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v11-active-link-admission")
+         self.assertIn("native_io.cpp",receipts[0]["source_sha256"])
+         self.assertIn("native_io.py",receipts[0]["source_sha256"])
++        self.assertIn("active_link.h",receipts[0]["source_sha256"])
++        self.assertIn("placement.h",receipts[0]["source_sha256"])
+ 
+ 
+ if __name__ == "__main__":
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v10-native-transport":
++            if protocol["version"] != "trusted-order-quantile-v11-active-link-admission":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/active_link.h
+@@ -0,0 +1,14 @@
++// Trusted link admission only; no candidate, clock, bandwidth or score input.
++#pragma once
++
++namespace active_link {
++template<class Traffic, class Synchronize, class Observe>
++auto capture(Traffic traffic, Synchronize synchronize, Observe observe) {
++  traffic();
++  synchronize();
++  traffic();
++  auto receipt = observe();
++  synchronize();
++  return receipt;
++}
++}  // namespace active_link
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -67,12 +67,15 @@
+             pci = placement["pci"]
+             speed = placement["pcie_link_speed"]
+             width = placement["pcie_link_width"]
++            observation = placement.get("pcie_link_observation")
+         except (ValueError, TypeError, KeyError) as exc:
+             raise EnvironmentUnsupported(f"GPU PCIe link receipt malformed ({probe['probe']})") from exc
+         if not isinstance(pci, str) or not pci:
+             raise EnvironmentUnsupported(f"GPU PCIe device identity unavailable ({probe['probe']})")
+         probe["pcie_link"] = {"pci": pci, "speed": speed, "width": width}
+         pci_addresses.add(pci)
++        if observation != "after_trusted_d2h_warmup":
++            raise EnvironmentUnsupported("GPU PCIe link receipt was not refreshed after trusted activation")
+         if speed != "32.0 GT/s PCIe" or width != "16":
+             raise EnvironmentUnsupported(
+                 f"GPU PCIe Gen5 x16 required; {probe['probe']} observed {speed!r} x{width!s}")
+--- a/tasks/hicache-page-writeback/tests/runtime/placement.h
++++ b/tasks/hicache-page-writeback/tests/runtime/placement.h
+@@ -50,15 +50,13 @@
+ }
+ struct Policy {
+   std::string pci, link_speed, link_width, max_link_speed, max_link_width, before, after;
++  std::string link_observation;
+   int node = -1, affinity_errno = 0, memory_errno = 0;
+   bool cpu_bound = false, memory_bound = false;
+   explicit Policy(std::string address) : pci(std::move(address)), before(affinity()) {
+     std::transform(pci.begin(), pci.end(), pci.begin(), [](unsigned char c) { return std::tolower(c); });
+     const std::string root = "/sys/bus/pci/devices/" + pci + "/";
+-    link_speed = read(root + "current_link_speed");
+-    link_width = read(root + "current_link_width");
+-    max_link_speed = read(root + "max_link_speed");
+-    max_link_width = read(root + "max_link_width");
++    refresh_link("before_context");
+     try { node = std::stoi(read(root + "numa_node")); } catch (...) {}
+     if (node >= 0 && node < 4096) {
+       cpu_set_t allowed, selected;
+@@ -79,6 +77,15 @@
+     }
+     after = affinity();
+   }
++  template<class Read = decltype(&read)>
++  void refresh_link(const std::string& observation, Read read_link = &read) {
++    const std::string root = "/sys/bus/pci/devices/" + pci + "/";
++    link_speed = read_link(root + "current_link_speed");
++    link_width = read_link(root + "current_link_width");
++    max_link_speed = read_link(root + "max_link_speed");
++    max_link_width = read_link(root + "max_link_width");
++    link_observation = observation;
++  }
+   std::string json() const {
+     std::ostringstream out;
+     out << "{\"pci\":" << std::quoted(pci) << ",\"gpu_numa_node\":" << node
+@@ -86,6 +93,7 @@
+         << ",\"pcie_link_width\":" << std::quoted(link_width)
+         << ",\"pcie_max_link_speed\":" << std::quoted(max_link_speed)
+         << ",\"pcie_max_link_width\":" << std::quoted(max_link_width)
++        << ",\"pcie_link_observation\":" << std::quoted(link_observation)
+         << ",\"cpu_affinity_before\":" << std::quoted(before)
+         << ",\"cpu_affinity_after\":" << std::quoted(after)
+         << ",\"cpu_bound\":" << (cpu_bound ? "true" : "false")
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v10-native-transport",
++        "version": "trusted-order-quantile-v11-active-link-admission",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h")},
+         # Bind the complete CPU request/response path. Hardware admission
+         # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -11,6 +11,7 @@
+ #include "copy_runs.h"
+ #include "mapped_host.h"
+ #include "completion.h"
++#include "active_link.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -69,6 +70,40 @@
+   }
+   ~DeviceBuffer() { if (allocation) cuMemFree(allocation); }
+ };
++
++std::string active_link_placement(placement::Policy& policy) {
++  // Fixed, input-independent traffic before any submitted module is loaded.
++  // Capability is never substituted for the actually observed link speed.
++  constexpr size_t bytes = 64ULL << 20;
++  constexpr unsigned copies = 8;
++  DeviceBuffer source(bytes);
++  HostBuffer destination(bytes);
++  check(cuCtxSynchronize());  // Complete private-buffer initialization first.
++  CUstream stream{};
++  check(cuStreamCreate(&stream, CU_STREAM_NON_BLOCKING));
++  std::string receipt;
++  try {
++    const auto traffic = [&] {
++      for (unsigned i = 0; i < copies; ++i)
++        check(cuMemcpyDtoHAsync(destination.data, source.data, bytes, stream));
++    };
++    const auto synchronize = [&] { check(cuStreamSynchronize(stream)); };
++    receipt = active_link::capture(traffic, synchronize, [&] {
++      policy.refresh_link("after_trusted_d2h_warmup");
++      return policy.json();
++    });
++  } catch (...) {
++    // Drain before unregistering/freeing either endpoint, including failures
++    // while reading sysfs or serializing the receipt.
++    cuStreamSynchronize(stream);
++    cuStreamDestroy(stream);
++    throw;
++  }
++  check(cuStreamDestroy(stream));
++  std::cerr << "LINK_ACTIVATION {\"bytes_per_copy\":" << bytes
++            << ",\"copies_per_batch\":" << copies << ",\"batches\":2}\n";
++  return receipt;
++}
+ 
+ struct Runtime {
+   unsigned layers, width, pages = 0;
+@@ -339,7 +374,7 @@
+     check(cuDeviceGetName(name, sizeof(name), device));
+     check(cuDeviceGetPCIBusId(pci, sizeof(pci), device));
+     placement::Policy policy(pci);
+-    std::cerr << "PLACEMENT " << policy.json() << "\n";
++    std::cerr << "PLACEMENT_COLD " << policy.json() << "\n";
+     check(cuDriverGetVersion(&driver_version));
+     check(cuDeviceTotalMem(&total_memory, device));
+     std::cerr << "DEVICE name=" << name << " pci=" << pci << " driver=" << driver_version
+@@ -362,6 +397,8 @@
+       return 78;
+     }
+     std::cerr << "UVM_GUARD " << hicache_uvm_guard_status_json() << "\n";
++    const auto active_placement = active_link_placement(policy);
++    std::cerr << "PLACEMENT " << active_placement << "\n";
+     if (probing) return memory_probe(argv[2]);
+     {
+       Runtime runtime(std::stoul(argv[1]), std::stoul(argv[2]), argv[3], argv[4],

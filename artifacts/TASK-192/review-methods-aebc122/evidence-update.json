@@ -1,0 +1,72 @@
+{
+  "current_host": "PCIe Gen5 x16; driver 580.105.08",
+  "current_small_case_armed_ping_us": 2.774,
+  "baseline_and_reference": [
+    {
+      "shape": "16/256/4/scattered",
+      "baseline_ms": 0.11806950000000001,
+      "baseline_GBps": 35.524026103269684,
+      "contiguous_D2H_ms": 0.092825,
+      "baseline_time_over_contiguous_time": 1.2719579854565042,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "16/1024/4/scattered",
+      "baseline_ms": 0.35535449999999996,
+      "baseline_GBps": 47.21261725966606,
+      "contiguous_D2H_ms": 0.336934,
+      "baseline_time_over_contiguous_time": 1.054670944457965,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "32/256/8/scattered",
+      "baseline_ms": 0.374376,
+      "baseline_GBps": 44.81381285125115,
+      "contiguous_D2H_ms": 0.32232099999999997,
+      "baseline_time_over_contiguous_time": 1.1615004917458063,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "32/1024/16/scattered",
+      "baseline_ms": 2.621486,
+      "baseline_GBps": 51.19910157826515,
+      "contiguous_D2H_ms": 2.75,
+      "baseline_time_over_contiguous_time": 0.9532676363636364,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "64/512/16/scattered",
+      "baseline_ms": 2.6413445,
+      "baseline_GBps": 50.81416982903972,
+      "contiguous_D2H_ms": 2.750724,
+      "baseline_time_over_contiguous_time": 0.9602361051126904,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "16/2048/64/scattered",
+      "baseline_ms": 10.392634,
+      "baseline_GBps": 51.658791409377066,
+      "contiguous_D2H_ms": 10.928309,
+      "baseline_time_over_contiguous_time": 0.9509828098747939,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "64/1024/32/scattered",
+      "baseline_ms": 10.339668999999999,
+      "baseline_GBps": 51.92341379593486,
+      "contiguous_D2H_ms": 10.941699,
+      "baseline_time_over_contiguous_time": 0.94497838041423,
+      "reference_is_not_a_physical_limit": true
+    },
+    {
+      "shape": "64/1024/64/scattered",
+      "baseline_ms": 20.6122095,
+      "baseline_GBps": 52.092514584620346,
+      "contiguous_D2H_ms": 21.900916,
+      "baseline_time_over_contiguous_time": 0.941157415516319,
+      "reference_is_not_a_physical_limit": true
+    }
+  ],
+  "prior_improvement_over_simple_corrected": 0.010256505129914828,
+  "note": "Correct prior notes: optimized/simple = 1.026%, not 2.57%. Latest review inherited stale pre-measurement notes. No performance inference across different hosts."
+}

@@ -1,0 +1,19 @@
+{
+  "restored_source_manifest": "../performance-repair-20261101/local-ready-v7.json",
+  "all_30_tested_source_hashes_match": true,
+  "comparison_experiment_removed": true,
+  "profile": "tma_rows",
+  "profile_changed": false,
+  "cpu_verification": {
+    "passed": 168,
+    "seconds": 242.804,
+    "log": "cpu-v7.log"
+  },
+  "static_verification": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "new_commit_push_or_gpu_run": false,
+  "requested_execution_scope": "After explicit authorization: one official baseline command, then /review; no /reference, no profile switches, no additional comparison measurements.",
+  "evidence_limit": "The scope excludes fresh optimized-TMA GPU comparison evidence. Existing CPU checks and canonical-starter baseline alone do not demonstrate the optimization-headroom Major."
+}

@@ -1,0 +1,26 @@
+{
+  "head": "07b45221b9736d92b4ed04b423fc5e3773042618",
+  "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+  "baseline_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+  "submission_files": [
+    "cooperative_rows.cuh",
+    "kernels.cu",
+    "plan.json",
+    "tma_rows.cuh"
+  ],
+  "plan": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "direct_tma_rows",
+      "blocks": 256,
+      "threads": 128
+    },
+    "rules": []
+  },
+  "timing_protocols": {
+    "validation": "0a8a645b9fb63e6b188e2ee1586526d47d36bfab3d4f3e22f6dc5b98ce233d5a",
+    "test": "0a8a645b9fb63e6b188e2ee1586526d47d36bfab3d4f3e22f6dc5b98ce233d5a"
+  },
+  "author_python_ast_normalization": "Python 3.12 type_params=[] for FunctionDef, AsyncFunctionDef, ClassDef; container Python differs from native 3.10."
+}

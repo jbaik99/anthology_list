@@ -1,0 +1,2487 @@
+[
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/RUN_PROBE.md",
+    "bytes": 4546,
+    "modified_utc": "2026-10-27T15:28:46.349478+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/TASK-192-direct-methods-aebc122-20261029.manifest.json",
+    "bytes": 30007,
+    "modified_utc": "2026-10-29T03:25:52.654722+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/TASK-192-direct-methods-aebc122-20261029.zip",
+    "bytes": 237061,
+    "modified_utc": "2026-10-29T03:25:52.653722+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/baseline-40831675711-audit.json",
+    "bytes": 1731,
+    "modified_utc": "2026-10-29T06:56:23.331135+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/baseline-completed-41094908284/analysis.json",
+    "bytes": 48299,
+    "modified_utc": "2026-10-30T17:20:44.717608+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/baseline-failure-41031132373/diagnosis.json",
+    "bytes": 23756,
+    "modified_utc": "2026-10-30T09:36:29.054880+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/HANDOFF.ko.md",
+    "bytes": 3755,
+    "modified_utc": "2026-10-28T11:52:15.905828+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/budget-estimate.json",
+    "bytes": 1264,
+    "modified_utc": "2026-10-28T11:49:01.328028+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/cpu-oracle-benchmark.json",
+    "bytes": 970,
+    "modified_utc": "2026-10-28T11:40:10.359099+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/cpu-tests.log",
+    "bytes": 98,
+    "modified_utc": "2026-10-28T11:50:15.193712+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/file-checks.txt",
+    "bytes": 56,
+    "modified_utc": "2026-10-28T11:52:17.985848+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/observed-fixture-overhead.json",
+    "bytes": 998,
+    "modified_utc": "2026-10-28T11:47:33.493215+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/prior-oracle.txt",
+    "bytes": 90736,
+    "modified_utc": "2026-10-28T11:38:22.661102+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/prior-qualification.json",
+    "bytes": 1613016,
+    "modified_utc": "2026-10-28T11:38:22.660102+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/prior-trial.json",
+    "bytes": 4629,
+    "modified_utc": "2026-10-28T11:38:22.661102+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T11:52:17.706845+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/static-checks.log",
+    "bytes": 1817,
+    "modified_utc": "2026-10-28T11:52:17.709845+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/budget-recovery/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T11:52:17.708845+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/backup-sha256.json",
+    "bytes": 187,
+    "modified_utc": "2026-10-31T07:37:37.809952+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/scope-fix.json",
+    "bytes": 638,
+    "modified_utc": "2026-10-31T07:39:47.494128+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/static-results.json",
+    "bytes": 18901,
+    "modified_utc": "2026-10-31T07:37:51.358075+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/static-results.md",
+    "bytes": 14457,
+    "modified_utc": "2026-10-31T07:37:51.360075+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/tracked-static-results.json",
+    "bytes": 11422,
+    "modified_utc": "2026-10-31T07:38:43.858551+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/tracked-static-results.md",
+    "bytes": 6494,
+    "modified_utc": "2026-10-31T07:38:43.859551+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/ci-scope-17f1b7/tracked-static.log",
+    "bytes": 2950,
+    "modified_utc": "2026-10-31T07:38:43.870551+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/completed-qualification-eb39995/analysis.json",
+    "bytes": 1034,
+    "modified_utc": "2026-10-28T13:44:40.346251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/completed-qualification-eb39995/chosen-baseline.json",
+    "bytes": 139,
+    "modified_utc": "2026-10-28T13:44:40.325251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/completed-qualification-eb39995/confirmation-plans.json",
+    "bytes": 11944,
+    "modified_utc": "2026-10-28T13:44:40.326251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/completed-qualification-eb39995/oracle.txt",
+    "bytes": 115416,
+    "modified_utc": "2026-10-28T13:44:40.325251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/completed-qualification-eb39995/qualification.json",
+    "bytes": 2368369,
+    "modified_utc": "2026-10-28T13:44:40.323251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/VALIDATION.txt",
+    "bytes": 1868,
+    "modified_utc": "2026-10-29T03:22:01.370655+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/audit.json",
+    "bytes": 430,
+    "modified_utc": "2026-10-29T03:20:47.441998+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/changed-files.json",
+    "bytes": 6752,
+    "modified_utc": "2026-10-29T03:20:47.439998+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/compilation.json",
+    "bytes": 3858,
+    "modified_utc": "2026-10-29T03:12:26.343644+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/cost-estimate.json",
+    "bytes": 1764,
+    "modified_utc": "2026-10-29T03:17:39.661343+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/cpu-direct-final.log",
+    "bytes": 201,
+    "modified_utc": "2026-10-29T03:20:02.132597+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/cpu-tests.log",
+    "bytes": 8686,
+    "modified_utc": "2026-10-29T03:18:10.749616+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/full-patch-whitespace.json",
+    "bytes": 186,
+    "modified_utc": "2026-10-29T03:21:03.070137+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/implementation.patch",
+    "bytes": 178348,
+    "modified_utc": "2026-10-29T03:20:47.438998+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/static-results.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T03:17:41.121356+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/static-results.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T03:17:41.122356+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/FINAL_STATUS.json",
+    "bytes": 9608,
+    "modified_utc": "2026-10-31T12:53:08.860007+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/REPORT.md",
+    "bytes": 17727,
+    "modified_utc": "2026-10-31T12:54:31.431711+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/audit-commands.log",
+    "bytes": 654840,
+    "modified_utc": "2026-10-31T12:53:08.859007+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/branch-commit-history.tsv",
+    "bytes": 3749,
+    "modified_utc": "2026-10-31T12:53:08.705005+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/branch-commits-kst.tsv",
+    "bytes": 3749,
+    "modified_utc": "2026-10-31T12:53:08.706005+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/changed-files.txt",
+    "bytes": 1597,
+    "modified_utc": "2026-10-31T12:53:08.723006+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/current-task-requirements.md",
+    "bytes": 44167,
+    "modified_utc": "2026-10-31T12:41:26.629069+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/final.patch",
+    "bytes": 83758,
+    "modified_utc": "2026-10-31T12:53:08.717005+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/github-evidence.json",
+    "bytes": 530421,
+    "modified_utc": "2026-10-31T12:32:29.570685+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/cpu-general.log",
+    "bytes": 99,
+    "modified_utc": "2026-10-31T12:27:16.520146+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/cpu-large.log",
+    "bytes": 99,
+    "modified_utc": "2026-10-31T12:29:54.627478+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/device-check.json",
+    "bytes": 1053,
+    "modified_utc": "2026-10-31T12:26:36.971797+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/nvcc.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T12:26:36.697795+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/ptxas.log",
+    "bytes": 607,
+    "modified_utc": "2026-10-31T12:26:36.969797+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/static.json",
+    "bytes": 11786,
+    "modified_utc": "2026-10-31T12:26:38.475810+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/static.log",
+    "bytes": 3314,
+    "modified_utc": "2026-10-31T12:26:38.490810+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/layer-cache-validation/static.md",
+    "bytes": 6533,
+    "modified_utc": "2026-10-31T12:26:38.477810+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/remote-source-check.json",
+    "bytes": 1067,
+    "modified_utc": "2026-10-31T12:53:08.952008+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/task-commit-history.tsv",
+    "bytes": 3602,
+    "modified_utc": "2026-10-31T12:53:08.699005+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/comparator-26.log",
+    "bytes": 125,
+    "modified_utc": "2026-10-31T12:49:44.343266+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/cpu-142.log",
+    "bytes": 244,
+    "modified_utc": "2026-10-31T12:35:00.899895+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/cpu-144.log",
+    "bytes": 246,
+    "modified_utc": "2026-10-31T12:48:04.135416+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/device-check.json",
+    "bytes": 1053,
+    "modified_utc": "2026-10-31T12:51:43.433279+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/nvcc.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T12:51:43.131276+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/ptxas.log",
+    "bytes": 607,
+    "modified_utc": "2026-10-31T12:51:43.430279+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/static.json",
+    "bytes": 12054,
+    "modified_utc": "2026-10-31T12:51:44.819291+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/static.log",
+    "bytes": 3575,
+    "modified_utc": "2026-10-31T12:51:44.831291+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/validation/static.md",
+    "bytes": 6800,
+    "modified_utc": "2026-10-31T12:51:44.820291+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/github-diagnostic-preparation/HANDOFF.ko.md",
+    "bytes": 2540,
+    "modified_utc": "2026-10-28T09:13:51.539623+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/github-diagnostic-preparation/SUPERSEDED.txt",
+    "bytes": 256,
+    "modified_utc": "2026-10-28T11:52:15.993829+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/github-diagnostic-preparation/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T09:13:00.199164+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/github-diagnostic-preparation/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T09:13:00.200164+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/hicache-page-writeback-probe.manifest.json",
+    "bytes": 12467,
+    "modified_utc": "2026-10-27T15:28:46.449479+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/hicache-page-writeback-probe.zip",
+    "bytes": 82094,
+    "modified_utc": "2026-10-27T15:28:46.448479+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/inspection-path.txt",
+    "bytes": 59,
+    "modified_utc": "2026-10-27T15:29:14.983739+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/large-staged-probe/RUN_FOCUSED_PROBE.md",
+    "bytes": 2421,
+    "modified_utc": "2026-10-28T02:19:14.950697+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/large-staged-probe/hicache-page-writeback-large-staged-probe.manifest.json",
+    "bytes": 13080,
+    "modified_utc": "2026-10-27T17:18:28.428813+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/large-staged-probe/hicache-page-writeback-large-staged-probe.zip",
+    "bytes": 90019,
+    "modified_utc": "2026-10-27T17:18:28.427813+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/large-staged-probe/static-results.json",
+    "bytes": 11146,
+    "modified_utc": "2026-10-27T17:18:41.495933+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/large-staged-probe/static-results.md",
+    "bytes": 6240,
+    "modified_utc": "2026-10-27T17:18:41.496933+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/local-integration-aebc122/VALIDATION.txt",
+    "bytes": 4050,
+    "modified_utc": "2026-10-29T02:47:27.955660+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/local-integration-aebc122/changed-files.json",
+    "bytes": 4531,
+    "modified_utc": "2026-10-29T02:45:34.669590+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/local-integration-aebc122/compilation.json",
+    "bytes": 4464,
+    "modified_utc": "2026-10-29T02:41:33.417307+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/local-integration-aebc122/local-integration.patch",
+    "bytes": 163095,
+    "modified_utc": "2026-10-29T02:45:34.694590+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/local-integration-aebc122/static-results.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T02:42:56.927098+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/local-integration-aebc122/static-results.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T02:42:56.929098+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/COMMIT_MESSAGE.txt",
+    "bytes": 428,
+    "modified_utc": "2026-10-29T10:28:53.202294+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/HANDOFF.md",
+    "bytes": 1868,
+    "modified_utc": "2026-10-29T10:28:53.202294+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/PR_DESCRIPTION.md",
+    "bytes": 3371,
+    "modified_utc": "2026-10-29T10:34:25.357487+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/compilation.json",
+    "bytes": 820,
+    "modified_utc": "2026-10-29T10:21:53.024259+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/compile.log",
+    "bytes": 320,
+    "modified_utc": "2026-10-29T10:21:53.020259+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/invariant-loop.ptx.txt",
+    "bytes": 743,
+    "modified_utc": "2026-10-29T10:26:27.802891+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/measured-context.json",
+    "bytes": 3148,
+    "modified_utc": "2026-10-29T10:18:27.306297+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/packaged-reference/plan.json",
+    "bytes": 148,
+    "modified_utc": "2026-10-29T10:17:00.674471+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/packaged-reference/summary.md",
+    "bytes": 1396,
+    "modified_utc": "2026-10-29T10:24:53.280977+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/static.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T10:27:09.021289+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/static.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T10:27:09.022289+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/submission/plan.json",
+    "bytes": 148,
+    "modified_utc": "2026-10-29T10:17:00.674471+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/submission/summary.md",
+    "bytes": 874,
+    "modified_utc": "2026-10-29T10:06:59.941732+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/verification.json",
+    "bytes": 2434,
+    "modified_utc": "2026-10-29T10:28:53.202294+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/DO_NOT_RERUN.txt",
+    "bytes": 288,
+    "modified_utc": "2026-10-28T09:00:15.968300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/HANDOFF.ko.md",
+    "bytes": 6379,
+    "modified_utc": "2026-10-28T08:31:35.842893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/PREPARATION_STATUS.json",
+    "bytes": 590,
+    "modified_utc": "2026-10-28T08:31:35.842893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/PR_DESCRIPTION.md",
+    "bytes": 3062,
+    "modified_utc": "2026-10-28T08:31:35.842893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/cpu-tests.log",
+    "bytes": 275,
+    "modified_utc": "2026-10-28T08:31:35.838893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/device-build.json",
+    "bytes": 2622,
+    "modified_utc": "2026-10-28T08:24:22.388149+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/hicache-performance-55min.manifest.json",
+    "bytes": 22728,
+    "modified_utc": "2026-10-28T08:30:16.732205+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/hicache-performance-55min.zip",
+    "bytes": 175059,
+    "modified_utc": "2026-10-28T08:30:16.731205+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/hicache-task-source.zip",
+    "bytes": 174886,
+    "modified_utc": "2026-10-28T08:31:35.818893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/ptx-instruction-audit.json",
+    "bytes": 596,
+    "modified_utc": "2026-10-28T08:25:17.311619+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/source-manifest.json",
+    "bytes": 13749,
+    "modified_utc": "2026-10-28T08:31:35.838893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T08:29:31.008808+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-revision/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T08:29:31.009808+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/PR_DESCRIPTION.md",
+    "bytes": 1953,
+    "modified_utc": "2026-10-29T06:56:23.331135+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/compilation.json",
+    "bytes": 4065,
+    "modified_utc": "2026-10-29T05:55:27.537950+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/previous-static-results.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T05:49:53.153797+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/previous-static-results.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T05:49:53.154797+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/static-results.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T05:58:12.462510+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/static-results.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T05:58:12.463510+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/task-files.sha256.json",
+    "bytes": 13006,
+    "modified_utc": "2026-10-29T05:59:38.227318+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/ANALYSIS.md",
+    "bytes": 2948,
+    "modified_utc": "2026-10-27T16:56:13.425521+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/config.json",
+    "bytes": 1100,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/job.log",
+    "bytes": 318,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/lock.json",
+    "bytes": 2623,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/baseline-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/negative_controls-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/probe-report.json",
+    "bytes": 12538,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/staged-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/worker-16-256.log",
+    "bytes": 1043,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/worker-32-1024.log",
+    "bytes": 149,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/hicache-probe/worker-64-1024.log",
+    "bytes": 149,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/agent/oracle.txt",
+    "bytes": 9956,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/artifacts/manifest.json",
+    "bytes": 488,
+    "modified_utc": "2026-10-27T16:52:38.379524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/artifacts/workspace/submission/plan.json",
+    "bytes": 119,
+    "modified_utc": "2026-10-27T16:52:38.380524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/artifacts/workspace/submission/summary.md",
+    "bytes": 12777,
+    "modified_utc": "2026-10-27T16:52:38.380524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/config.json",
+    "bytes": 1082,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/lock.json",
+    "bytes": 1446,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/result.json",
+    "bytes": 4374,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/probe-task__KzWPykQ/trial.log",
+    "bytes": 285,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-225e8d47/result.json",
+    "bytes": 921,
+    "modified_utc": "2026-10-27T16:52:38.378524+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/ANALYSIS.md",
+    "bytes": 2769,
+    "modified_utc": "2026-10-28T02:19:14.728695+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/SUPPORT_REQUEST.md",
+    "bytes": 2410,
+    "modified_utc": "2026-10-28T02:19:14.805696+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/config.json",
+    "bytes": 1069,
+    "modified_utc": "2026-10-28T02:18:02.358019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/job.log",
+    "bytes": 318,
+    "modified_utc": "2026-10-28T02:18:02.358019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/lock.json",
+    "bytes": 2584,
+    "modified_utc": "2026-10-28T02:18:02.358019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/agent/exit-code.txt",
+    "bytes": 1,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/agent/hicache-timing-probe/baseline-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/agent/hicache-timing-probe/staged-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/agent/hicache-timing-probe/timing-report.json",
+    "bytes": 8556,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/agent/hicache-timing-probe/worker-64-1024.log",
+    "bytes": 235,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/agent/oracle.txt",
+    "bytes": 8449,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/artifacts/manifest.json",
+    "bytes": 488,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/artifacts/workspace/submission/plan.json",
+    "bytes": 119,
+    "modified_utc": "2026-10-28T02:18:02.360019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/artifacts/workspace/submission/summary.md",
+    "bytes": 8893,
+    "modified_utc": "2026-10-28T02:18:02.360019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/config.json",
+    "bytes": 1051,
+    "modified_utc": "2026-10-28T02:18:02.358019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/lock.json",
+    "bytes": 1415,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/result.json",
+    "bytes": 4339,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/probe-task__XyJtfLp/trial.log",
+    "bytes": 285,
+    "modified_utc": "2026-10-28T02:18:02.359020+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-26ca10c0/result.json",
+    "bytes": 921,
+    "modified_utc": "2026-10-28T02:18:02.358019+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-5c2b75a9-analysis/diagnosis.json",
+    "bytes": 1228,
+    "modified_utc": "2026-10-28T09:00:15.968300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-5c2b75a9-analysis/exit-code.txt",
+    "bytes": 1,
+    "modified_utc": "2026-10-28T09:00:15.965300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-5c2b75a9-analysis/memory-0-mapped.log",
+    "bytes": 597,
+    "modified_utc": "2026-10-28T09:00:15.965300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-5c2b75a9-analysis/oracle.txt",
+    "bytes": 1215,
+    "modified_utc": "2026-10-28T09:00:15.965300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-5c2b75a9-analysis/qualification.json",
+    "bytes": 54504,
+    "modified_utc": "2026-10-28T09:00:15.966300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-5c2b75a9-analysis/trial-result.json",
+    "bytes": 4339,
+    "modified_utc": "2026-10-28T09:00:15.965300+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/ANALYSIS.md",
+    "bytes": 2932,
+    "modified_utc": "2026-10-27T17:18:10.799651+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/config.json",
+    "bytes": 1100,
+    "modified_utc": "2026-10-27T17:14:51.072817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/job.log",
+    "bytes": 318,
+    "modified_utc": "2026-10-27T17:14:51.072817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/lock.json",
+    "bytes": 2623,
+    "modified_utc": "2026-10-27T17:14:51.072817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/exit-code.txt",
+    "bytes": 1,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/hicache-timing-probe/baseline-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/hicache-timing-probe/staged-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/hicache-timing-probe/timing-report.json",
+    "bytes": 27090,
+    "modified_utc": "2026-10-27T17:14:51.074817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/hicache-timing-probe/worker-16-256.log",
+    "bytes": 447,
+    "modified_utc": "2026-10-27T17:14:51.074817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/hicache-timing-probe/worker-64-1024.log",
+    "bytes": 447,
+    "modified_utc": "2026-10-27T17:14:51.074817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/agent/oracle.txt",
+    "bytes": 21988,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/artifacts/manifest.json",
+    "bytes": 488,
+    "modified_utc": "2026-10-27T17:14:51.074817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/artifacts/workspace/submission/plan.json",
+    "bytes": 119,
+    "modified_utc": "2026-10-27T17:14:51.074817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/artifacts/workspace/submission/summary.md",
+    "bytes": 27422,
+    "modified_utc": "2026-10-27T17:14:51.074817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/config.json",
+    "bytes": 1082,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/lock.json",
+    "bytes": 1446,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/result.json",
+    "bytes": 4374,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/probe-task__NJv8KE7/trial.log",
+    "bytes": 285,
+    "modified_utc": "2026-10-27T17:14:51.073817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-8158ea1b/result.json",
+    "bytes": 921,
+    "modified_utc": "2026-10-27T17:14:51.072817+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-e8c0e2d8/FINDINGS.txt",
+    "bytes": 4569,
+    "modified_utc": "2026-10-29T05:30:05.680785+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-e8c0e2d8/audit.json",
+    "bytes": 976,
+    "modified_utc": "2026-10-29T05:27:49.398511+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-e8c0e2d8/oracle.txt",
+    "bytes": 278243,
+    "modified_utc": "2026-10-29T05:25:16.866079+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-e8c0e2d8/selected-plans.json",
+    "bytes": 4603,
+    "modified_utc": "2026-10-29T05:25:16.864079+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-e8c0e2d8/transfer-report.json",
+    "bytes": 1955934,
+    "modified_utc": "2026-10-29T05:25:16.861079+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-e8c0e2d8/trial-result.json",
+    "bytes": 4339,
+    "modified_utc": "2026-10-29T05:25:16.866079+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-static-results.json",
+    "bytes": 11092,
+    "modified_utc": "2026-10-27T15:29:16.611754+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/probe-static-results.md",
+    "bytes": 6236,
+    "modified_utc": "2026-10-27T15:29:16.612754+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/HANDOFF.ko.md",
+    "bytes": 5824,
+    "modified_utc": "2026-10-28T08:11:21.758546+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/PREPARATION_STATUS.json",
+    "bytes": 485,
+    "modified_utc": "2026-10-28T08:12:06.343943+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/PR_DESCRIPTION.md",
+    "bytes": 2651,
+    "modified_utc": "2026-10-28T08:11:21.837546+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/SUPERSEDED.txt",
+    "bytes": 176,
+    "modified_utc": "2026-10-28T08:31:35.842893+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/cpu-tests.log",
+    "bytes": 265,
+    "modified_utc": "2026-10-28T08:04:47.950035+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/cuda-image-manifest.json",
+    "bytes": 1178,
+    "modified_utc": "2026-10-28T07:46:55.636558+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/device-build.json",
+    "bytes": 842,
+    "modified_utc": "2026-10-28T07:36:23.344027+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/hicache-qualification-55min.manifest.json",
+    "bytes": 21946,
+    "modified_utc": "2026-10-28T08:07:43.002595+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/hicache-qualification-55min.zip",
+    "bytes": 167718,
+    "modified_utc": "2026-10-28T08:07:43.001595+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/hicache-task-source.zip",
+    "bytes": 167545,
+    "modified_utc": "2026-10-28T08:09:03.585313+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/source-manifest.json",
+    "bytes": 11639,
+    "modified_utc": "2026-10-28T08:09:03.610313+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/source-validation.json",
+    "bytes": 12853,
+    "modified_utc": "2026-10-28T08:09:03.765315+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T08:07:44.520608+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T08:07:44.528608+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/worker-build.json",
+    "bytes": 722,
+    "modified_utc": "2026-10-28T07:36:25.737049+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/worker-build.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T07:36:25.736049+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/REPAIR_STATUS.json",
+    "bytes": 1157,
+    "modified_utc": "2026-10-31T11:59:58.173271+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/control-precision.json",
+    "bytes": 28729,
+    "modified_utc": "2026-10-31T11:50:52.168125+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/device-check.json",
+    "bytes": 1053,
+    "modified_utc": "2026-10-31T12:26:36.971797+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/final-affected-31.log",
+    "bytes": 131,
+    "modified_utc": "2026-10-31T11:58:55.914657+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/kernel-cpu-140.log",
+    "bytes": 242,
+    "modified_utc": "2026-10-31T11:52:11.762802+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/nvcc.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T12:26:36.697795+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/ptxas.log",
+    "bytes": 607,
+    "modified_utc": "2026-10-31T12:26:36.969797+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/reviewable-repair.patch",
+    "bytes": 48497,
+    "modified_utc": "2026-10-31T11:59:58.165271+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/static.json",
+    "bytes": 11786,
+    "modified_utc": "2026-10-31T12:26:38.475810+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/static.log",
+    "bytes": 3314,
+    "modified_utc": "2026-10-31T12:26:38.490810+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/static.md",
+    "bytes": 6533,
+    "modified_utc": "2026-10-31T12:26:38.477810+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/read-completion-repair-20261031/v4-full-cpu.log",
+    "bytes": 1921,
+    "modified_utc": "2026-10-31T11:58:12.233222+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/STATUS.md",
+    "bytes": 2978,
+    "modified_utc": "2026-10-28T04:01:58.253294+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/baseline-device.log",
+    "bytes": 1,
+    "modified_utc": "2026-10-28T03:36:41.607047+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/bootstrap.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T03:35:50.298572+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/combined-device.log",
+    "bytes": 1,
+    "modified_utc": "2026-10-28T03:36:42.977060+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/device-build.json",
+    "bytes": 3257,
+    "modified_utc": "2026-10-28T03:36:42.992060+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/guard-test-build-only.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T03:35:52.466592+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/host-build.json",
+    "bytes": 2679,
+    "modified_utc": "2026-10-28T03:35:52.467592+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/memory-probe-device.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T03:36:42.992060+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/negative-device.log",
+    "bytes": 1,
+    "modified_utc": "2026-10-28T03:36:42.540056+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/staged-device.log",
+    "bytes": 1,
+    "modified_utc": "2026-10-28T03:36:42.028051+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/cpu-build/worker.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-28T03:35:48.524555+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/source-sha256.json",
+    "bytes": 7484,
+    "modified_utc": "2026-10-28T02:47:34.780484+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T03:50:54.735088+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/recovery-preparation/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T03:50:54.736088+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/ENVIRONMENT_RECOVERY_REQUEST.md",
+    "bytes": 1563,
+    "modified_utc": "2026-10-29T12:07:15.548685+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/FINDINGS.md",
+    "bytes": 1711,
+    "modified_utc": "2026-10-29T12:07:15.548685+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-1-environment_unsupported.json",
+    "bytes": 1139,
+    "modified_utc": "2026-10-29T12:05:07.494462+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-1-oracle.txt",
+    "bytes": 79,
+    "modified_utc": "2026-10-29T12:05:07.494462+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-1-validation-details.json",
+    "bytes": 20508,
+    "modified_utc": "2026-10-29T12:05:07.494462+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-2-test-details.json",
+    "bytes": 588682,
+    "modified_utc": "2026-10-29T12:05:07.566463+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-2-validation-details.json",
+    "bytes": 638372,
+    "modified_utc": "2026-10-29T12:05:07.531462+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-3-test-details.json",
+    "bytes": 636489,
+    "modified_utc": "2026-10-29T12:05:07.638463+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/run-3-validation-details.json",
+    "bytes": 638904,
+    "modified_utc": "2026-10-29T12:05:07.602463+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-40869994413/summary.json",
+    "bytes": 3161,
+    "modified_utc": "2026-10-29T12:05:07.639463+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-completed-41103790995/analysis.json",
+    "bytes": 35700,
+    "modified_utc": "2026-10-30T18:08:48.962425+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/audit.json",
+    "bytes": 15681,
+    "modified_utc": "2026-10-29T10:07:21.821941+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/run-1-oracle.txt",
+    "bytes": 1956,
+    "modified_utc": "2026-10-29T10:03:02.088452+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/run-1-verifier.txt",
+    "bytes": 44,
+    "modified_utc": "2026-10-29T10:03:02.112453+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/run-2-oracle.txt",
+    "bytes": 1738,
+    "modified_utc": "2026-10-29T10:03:02.112453+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/run-2-verifier.txt",
+    "bytes": 2054,
+    "modified_utc": "2026-10-29T10:03:02.131453+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/run-3-oracle.txt",
+    "bytes": 1965,
+    "modified_utc": "2026-10-29T10:03:02.132453+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/reference-failure-40851449736/run-3-verifier.txt",
+    "bytes": 44,
+    "modified_utc": "2026-10-29T10:03:02.154453+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/HANDOFF.md",
+    "bytes": 5996,
+    "modified_utc": "2026-10-28T14:33:11.857143+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/cpu-ipc.json",
+    "bytes": 6479,
+    "modified_utc": "2026-10-28T14:10:08.588386+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/device-build.json",
+    "bytes": 3782,
+    "modified_utc": "2026-10-28T14:05:31.857811+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/forecast.json",
+    "bytes": 985,
+    "modified_utc": "2026-10-28T14:28:50.003707+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/source-manifest.json",
+    "bytes": 15030,
+    "modified_utc": "2026-10-28T14:33:12.031145+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T14:19:27.988547+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T14:19:27.989547+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/verification.json",
+    "bytes": 341,
+    "modified_utc": "2026-10-28T14:33:12.031145+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/worker-build.json",
+    "bytes": 744,
+    "modified_utc": "2026-10-28T14:10:06.840370+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-result-83679cd/analysis.json",
+    "bytes": 13507,
+    "modified_utc": "2026-10-28T15:30:56.228301+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-result-83679cd/oracle.txt",
+    "bytes": 15053,
+    "modified_utc": "2026-10-28T15:30:01.201792+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-result-83679cd/research-report.json",
+    "bytes": 288123,
+    "modified_utc": "2026-10-28T15:30:01.200792+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-result-83679cd/starter-reward.json",
+    "bytes": 153,
+    "modified_utc": "2026-10-28T15:30:01.203792+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/research-result-83679cd/starter-validation.json",
+    "bytes": 374182,
+    "modified_utc": "2026-10-28T15:30:01.202792+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/METHODS.txt",
+    "bytes": 10983,
+    "modified_utc": "2026-10-28T17:52:56.873081+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/NEXT_STEPS.txt",
+    "bytes": 11151,
+    "modified_utc": "2026-10-29T02:42:55.538085+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/candidate-plans.json",
+    "bytes": 588,
+    "modified_utc": "2026-10-28T17:49:54.858378+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/evidence-update.json",
+    "bytes": 2608,
+    "modified_utc": "2026-10-28T17:51:04.139026+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/pr-reviews.json",
+    "bytes": 38050,
+    "modified_utc": "2026-10-28T17:49:54.757377+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/review-cleanup.patch",
+    "bytes": 3874,
+    "modified_utc": "2026-10-28T17:49:54.858378+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/verification.json",
+    "bytes": 3192,
+    "modified_utc": "2026-10-28T17:50:37.605778+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/COMMIT_MESSAGE.txt",
+    "bytes": 56,
+    "modified_utc": "2026-10-29T07:49:18.200942+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/PR_DESCRIPTION.md",
+    "bytes": 3122,
+    "modified_utc": "2026-10-29T07:49:18.200942+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/candidate-cuda.log",
+    "bytes": 938,
+    "modified_utc": "2026-10-29T07:45:01.615509+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compilation.json",
+    "bytes": 493,
+    "modified_utc": "2026-10-29T07:45:03.519527+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/candidate/plan.json",
+    "bytes": 149,
+    "modified_utc": "2026-10-29T07:31:34.422774+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/candidate/summary.md",
+    "bytes": 735,
+    "modified_utc": "2026-10-29T07:31:34.493775+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/identity/submission/plan.json",
+    "bytes": 139,
+    "modified_utc": "2026-10-29T07:44:58.216477+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/identity/submission/summary.md",
+    "bytes": 377,
+    "modified_utc": "2026-10-28T09:35:53.335328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/launch_128/submission/plan.json",
+    "bytes": 140,
+    "modified_utc": "2026-10-29T07:44:58.216477+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/launch_128/submission/summary.md",
+    "bytes": 377,
+    "modified_utc": "2026-10-28T09:35:53.335328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/staged_2/submission/plan.json",
+    "bytes": 183,
+    "modified_utc": "2026-10-29T07:44:58.217477+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/staged_2/submission/summary.md",
+    "bytes": 377,
+    "modified_utc": "2026-10-28T09:35:53.335328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/vector_128/submission/plan.json",
+    "bytes": 144,
+    "modified_utc": "2026-10-29T07:44:58.216477+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/compile/controls/vector_128/submission/summary.md",
+    "bytes": 377,
+    "modified_utc": "2026-10-28T09:35:53.335328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/cpu-tests.log",
+    "bytes": 197,
+    "modified_utc": "2026-10-29T07:40:16.010779+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/identity-cuda.log",
+    "bytes": 303,
+    "modified_utc": "2026-10-29T07:45:02.102514+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/launch_128-cuda.log",
+    "bytes": 303,
+    "modified_utc": "2026-10-29T07:45:02.550518+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/review-repair.patch",
+    "bytes": 67807,
+    "modified_utc": "2026-10-29T07:48:13.570330+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/staged_2-cuda.log",
+    "bytes": 570,
+    "modified_utc": "2026-10-29T07:45:03.498527+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/static-results.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T07:39:37.105405+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/static-results.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T07:39:37.106405+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/task-files.sha256.json",
+    "bytes": 19167,
+    "modified_utc": "2026-10-29T07:48:13.577330+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/vector_128-cuda.log",
+    "bytes": 584,
+    "modified_utc": "2026-10-29T07:45:03.013522+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261029/verification.json",
+    "bytes": 446,
+    "modified_utc": "2026-10-29T07:48:13.579330+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/EXECUTION_STATE.json",
+    "bytes": 9408,
+    "modified_utc": "2026-10-31T08:14:03.558862+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/FINAL_SUBMISSION/plan.json",
+    "bytes": 1669,
+    "modified_utc": "2026-10-31T03:43:48.268442+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/FINAL_SUBMISSION/summary.md",
+    "bytes": 2325,
+    "modified_utc": "2026-10-31T02:52:11.018016+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/HANDOFF.ko.md",
+    "bytes": 1627,
+    "modified_utc": "2026-10-31T02:12:23.981424+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/PROPOSED_PACKAGE_CHECKS.json",
+    "bytes": 930,
+    "modified_utc": "2026-10-31T07:28:44.490112+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/PROPOSED_REPAIR.json",
+    "bytes": 3648,
+    "modified_utc": "2026-10-31T06:19:34.473514+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/PR_BODY.md",
+    "bytes": 8262,
+    "modified_utc": "2026-10-31T03:44:53.000013+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/REVIEW_MAP.json",
+    "bytes": 9213,
+    "modified_utc": "2026-10-31T06:59:43.244297+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/VECTOR_SUBMISSION/plan.json",
+    "bytes": 1661,
+    "modified_utc": "2026-10-31T02:24:25.721830+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/VECTOR_SUBMISSION/summary.md",
+    "bytes": 181,
+    "modified_utc": "2026-10-31T02:24:25.721830+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/baseline-only-estimator-diagnostics.json",
+    "bytes": 41876,
+    "modified_utc": "2026-10-31T08:02:13.475379+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-approved-scope.log",
+    "bytes": 228,
+    "modified_utc": "2026-10-31T02:05:59.723856+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-checks.log",
+    "bytes": 227,
+    "modified_utc": "2026-10-31T01:04:38.446759+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-final-reference.log",
+    "bytes": 227,
+    "modified_utc": "2026-10-31T01:43:32.910178+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-tma-driver58012609.log",
+    "bytes": 228,
+    "modified_utc": "2026-10-31T03:44:42.722922+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-tma-final-index.log",
+    "bytes": 99,
+    "modified_utc": "2026-10-31T02:51:21.540562+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-tma-layer-order.log",
+    "bytes": 99,
+    "modified_utc": "2026-10-31T02:48:54.417213+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/cpu-tma-original-eight-page.log",
+    "bytes": 99,
+    "modified_utc": "2026-10-31T02:08:29.820251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/device-approved-scope.log",
+    "bytes": 4944,
+    "modified_utc": "2026-10-31T02:10:03.720123+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/device-build.json",
+    "bytes": 4945,
+    "modified_utc": "2026-10-31T02:50:47.333249+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/device-final-reference.log",
+    "bytes": 4947,
+    "modified_utc": "2026-10-31T01:41:31.060991+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/device-tma-final-index.log",
+    "bytes": 4945,
+    "modified_utc": "2026-10-31T02:50:47.334249+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/device-tma-layer-order.log",
+    "bytes": 4945,
+    "modified_utc": "2026-10-31T02:48:20.044898+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/driver-58012609/audit.json",
+    "bytes": 70409,
+    "modified_utc": "2026-10-31T03:39:40.611268+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/final-submission-manifest.json",
+    "bytes": 688,
+    "modified_utc": "2026-10-31T03:16:21.644331+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/github-review-snapshot.json",
+    "bytes": 85542,
+    "modified_utc": "2026-10-31T06:59:43.159296+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-before-index-hoist/compile.log",
+    "bytes": 607,
+    "modified_utc": "2026-10-31T06:30:32.913399+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-cpu-compile.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T06:19:21.023394+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-cpu-run.log",
+    "bytes": 176,
+    "modified_utc": "2026-10-31T06:19:32.818499+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-nvcc.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T06:19:33.277503+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-ptxas.log",
+    "bytes": 602,
+    "modified_utc": "2026-10-31T06:19:33.363504+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/identity/compile.log",
+    "bytes": 304,
+    "modified_utc": "2026-10-31T02:50:42.685206+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/identity/plan.json",
+    "bytes": 139,
+    "modified_utc": "2026-10-31T02:50:42.240202+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/identity/summary.md",
+    "bytes": 179,
+    "modified_utc": "2026-10-31T02:50:42.240202+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/index-hoist-cpu.log",
+    "bytes": 240,
+    "modified_utc": "2026-10-31T07:25:59.492612+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/index-hoist-native.log",
+    "bytes": 4913,
+    "modified_utc": "2026-10-31T07:22:34.027743+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/index-hoist-proof.json",
+    "bytes": 500,
+    "modified_utc": "2026-10-31T07:26:49.388066+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/index-hoist-static.log",
+    "bytes": 2924,
+    "modified_utc": "2026-10-31T07:26:50.909080+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-checks.json",
+    "bytes": 2059,
+    "modified_utc": "2026-10-31T08:14:03.558862+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-cpu.log",
+    "bytes": 242,
+    "modified_utc": "2026-10-31T08:11:47.467622+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-fix.patch",
+    "bytes": 28087,
+    "modified_utc": "2026-10-31T08:14:03.533862+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-replay.json",
+    "bytes": 54165,
+    "modified_utc": "2026-10-31T08:11:31.650478+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-static.json",
+    "bytes": 11394,
+    "modified_utc": "2026-10-31T08:10:01.122653+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-static.log",
+    "bytes": 2922,
+    "modified_utc": "2026-10-31T08:10:01.135653+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/measurement-v3-static.md",
+    "bytes": 6491,
+    "modified_utc": "2026-10-31T08:10:01.123653+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/pr-frozen-user-snapshot.json",
+    "bytes": 6188,
+    "modified_utc": "2026-10-31T04:50:17.120004+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-cpu.log",
+    "bytes": 229,
+    "modified_utc": "2026-10-31T06:33:58.926251+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/device-build.json",
+    "bytes": 4913,
+    "modified_utc": "2026-10-31T07:22:34.027743+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/identity/compile.log",
+    "bytes": 304,
+    "modified_utc": "2026-10-31T07:22:29.406701+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/identity/plan.json",
+    "bytes": 139,
+    "modified_utc": "2026-10-31T07:22:28.970697+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/identity/summary.md",
+    "bytes": 179,
+    "modified_utc": "2026-10-31T07:22:28.970697+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/row_owned/compile.log",
+    "bytes": 1748,
+    "modified_utc": "2026-10-31T07:22:33.431737+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/row_owned/plan.json",
+    "bytes": 925,
+    "modified_utc": "2026-10-31T01:39:52.510043+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/row_owned/summary.md",
+    "bytes": 2618,
+    "modified_utc": "2026-10-31T01:39:52.510043+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/tma_rows/compile.log",
+    "bytes": 607,
+    "modified_utc": "2026-10-31T07:22:34.026743+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/tma_rows/plan.json",
+    "bytes": 1667,
+    "modified_utc": "2026-10-31T07:22:33.433737+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/tma_rows/summary.md",
+    "bytes": 967,
+    "modified_utc": "2026-10-31T06:55:27.856964+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/vector_128/compile.log",
+    "bytes": 585,
+    "modified_utc": "2026-10-31T07:22:29.860705+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/vector_128/plan.json",
+    "bytes": 1661,
+    "modified_utc": "2026-10-31T07:22:29.407701+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-device-build/vector_128/summary.md",
+    "bytes": 181,
+    "modified_utc": "2026-10-31T07:22:29.407701+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-final-cpu.log",
+    "bytes": 240,
+    "modified_utc": "2026-10-31T06:58:59.928902+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-final-expected.json",
+    "bytes": 3238,
+    "modified_utc": "2026-10-31T07:28:44.490112+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-final-submission/plan.json",
+    "bytes": 1667,
+    "modified_utc": "2026-10-31T07:28:44.452111+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-final-submission/summary.md",
+    "bytes": 967,
+    "modified_utc": "2026-10-31T06:55:27.856964+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-guard-tests.log",
+    "bytes": 2500,
+    "modified_utc": "2026-10-31T06:51:43.010899+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-host-rows/submission/plan.json",
+    "bytes": 1645,
+    "modified_utc": "2026-10-31T05:35:47.623556+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-host-rows/submission/summary.md",
+    "bytes": 182,
+    "modified_utc": "2026-10-31T05:35:47.623556+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-package-changes.json",
+    "bytes": 1443,
+    "modified_utc": "2026-10-31T07:28:24.362929+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-repair.patch",
+    "bytes": 108470,
+    "modified_utc": "2026-10-31T07:28:24.362929+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-static/static-checks.json",
+    "bytes": 11394,
+    "modified_utc": "2026-10-31T07:26:50.897080+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-static/static-checks.log",
+    "bytes": 2922,
+    "modified_utc": "2026-10-31T07:26:50.909080+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-static/static-checks.md",
+    "bytes": 6491,
+    "modified_utc": "2026-10-31T07:26:50.897080+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/plan_schema.json",
+    "bytes": 3727,
+    "modified_utc": "2026-10-29T02:28:37.103913+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/provenance/SGLANG.md",
+    "bytes": 1364,
+    "modified_utc": "2026-10-27T14:54:58.976029+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md",
+    "bytes": 10750,
+    "modified_utc": "2026-10-31T06:46:25.398977+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/runtime/settings.json",
+    "bytes": 272,
+    "modified_utc": "2026-10-31T00:51:32.720779+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/runtime/suite.json",
+    "bytes": 50,
+    "modified_utc": "2026-10-27T14:59:11.836349+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/runtime/uvm_guard/PROVENANCE.md",
+    "bytes": 847,
+    "modified_utc": "2026-10-28T09:35:53.335328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md",
+    "bytes": 7284,
+    "modified_utc": "2026-10-31T03:41:40.648319+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/starter/plan.json",
+    "bytes": 139,
+    "modified_utc": "2026-10-29T02:28:36.674909+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/environment/workspace/starter/summary.md",
+    "bytes": 377,
+    "modified_utc": "2026-10-28T09:35:53.335328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/instruction.md",
+    "bytes": 5719,
+    "modified_utc": "2026-10-31T06:46:25.402977+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/AUTHOR_NOTES.md",
+    "bytes": 20343,
+    "modified_utc": "2026-10-31T06:55:27.857964+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/REFERENCE_RESULTS.md",
+    "bytes": 17642,
+    "modified_utc": "2026-10-31T06:55:27.857964+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/REVIEW_REPAIR.md",
+    "bytes": 14576,
+    "modified_utc": "2026-10-31T03:41:50.743408+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/DIRECT_METHODS.md",
+    "bytes": 4800,
+    "modified_utc": "2026-10-29T10:24:53.489979+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/OPTIMIZATION_NOTES.md",
+    "bytes": 4595,
+    "modified_utc": "2026-10-29T03:17:13.068111+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/PAGE_FUSED.md",
+    "bytes": 6999,
+    "modified_utc": "2026-10-29T13:24:34.393389+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/RECOVERY.md",
+    "bytes": 5837,
+    "modified_utc": "2026-10-30T08:54:39.119945+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/RESEARCH.md",
+    "bytes": 7510,
+    "modified_utc": "2026-10-29T02:42:55.538085+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/TRANSFER_RESEARCH.md",
+    "bytes": 3004,
+    "modified_utc": "2026-10-29T05:48:20.374939+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/plan.json",
+    "bytes": 147,
+    "modified_utc": "2026-10-27T14:51:34.763156+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/comparator/summary.md",
+    "bytes": 563,
+    "modified_utc": "2026-10-27T14:51:34.836157+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/provenance/AUTHOR_NOTES_aebc122.md",
+    "bytes": 13630,
+    "modified_utc": "2026-10-29T02:38:45.389715+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/provenance/HISTORICAL_AUTHOR_NOTES.md",
+    "bytes": 31158,
+    "modified_utc": "2026-10-28T09:35:53.337328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/provenance/UVM_PROVENANCE.md",
+    "bytes": 4371,
+    "modified_utc": "2026-10-28T09:35:53.337328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/provenance/UVM_UPSTREAM_AUDIT.md",
+    "bytes": 4328,
+    "modified_utc": "2026-10-28T09:35:53.337328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/provenance/staged_warp_83679cd.json",
+    "bytes": 3886,
+    "modified_utc": "2026-10-29T05:39:59.575304+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/qualification/research-existing-plan.json",
+    "bytes": 1927,
+    "modified_utc": "2026-10-28T14:13:43.191371+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/qualification/target.json",
+    "bytes": 98,
+    "modified_utc": "2026-10-31T00:51:32.651778+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/TMA_NOTES.md",
+    "bytes": 4297,
+    "modified_utc": "2026-10-31T07:26:49.385066+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/measured_52e84ae9/MEASUREMENT.json",
+    "bytes": 441,
+    "modified_utc": "2026-10-31T06:30:03.415134+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/measured_52e84ae9/TMA_NOTES.md",
+    "bytes": 5684,
+    "modified_utc": "2026-10-31T02:52:11.022016+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/measured_52e84ae9/plan.json",
+    "bytes": 1669,
+    "modified_utc": "2026-10-31T02:02:26.290871+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/measured_52e84ae9/profile.json",
+    "bytes": 28,
+    "modified_utc": "2026-10-31T03:40:45.184833+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/measured_52e84ae9/summary.md",
+    "bytes": 2325,
+    "modified_utc": "2026-10-31T02:52:11.018016+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/plan.json",
+    "bytes": 1667,
+    "modified_utc": "2026-10-31T06:30:03.417134+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/profile.json",
+    "bytes": 28,
+    "modified_utc": "2026-10-31T03:40:45.184833+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/row_plan.json",
+    "bytes": 925,
+    "modified_utc": "2026-10-31T01:39:52.510043+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/row_summary.md",
+    "bytes": 2618,
+    "modified_utc": "2026-10-31T01:39:52.510043+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/solution/reference/summary.md",
+    "bytes": 967,
+    "modified_utc": "2026-10-31T06:55:27.856964+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/provenance/SGLANG.md",
+    "bytes": 1364,
+    "modified_utc": "2026-10-27T14:54:58.976029+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/runtime/CONTRACT.md",
+    "bytes": 10924,
+    "modified_utc": "2026-10-31T06:46:25.402977+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/runtime/settings.json",
+    "bytes": 272,
+    "modified_utc": "2026-10-31T00:51:32.720779+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/runtime/suite.json",
+    "bytes": 48,
+    "modified_utc": "2026-10-27T15:02:55.097398+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/runtime/uvm_guard/PROVENANCE.md",
+    "bytes": 847,
+    "modified_utc": "2026-10-28T09:35:53.339328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md",
+    "bytes": 7284,
+    "modified_utc": "2026-10-31T03:41:40.565319+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/starter/plan.json",
+    "bytes": 139,
+    "modified_utc": "2026-10-29T02:28:36.674909+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-task/hicache-page-writeback/tests/starter/summary.md",
+    "bytes": 377,
+    "modified_utc": "2026-10-28T09:35:53.339328+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/reference-3aed330-analysis.json",
+    "bytes": 79002,
+    "modified_utc": "2026-10-31T11:39:28.059304+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/reference-3aed330-results.zip",
+    "bytes": 724684,
+    "modified_utc": "2026-10-31T11:35:26.971252+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/reference-83fad76-results.zip",
+    "bytes": 141291,
+    "modified_utc": "2026-10-31T07:57:09.971590+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/requirements-audit.json",
+    "bytes": 6115,
+    "modified_utc": "2026-10-31T04:13:23.381165+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/review-repair.patch",
+    "bytes": 158861,
+    "modified_utc": "2026-10-31T02:11:22.548854+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/row_owned/compile.log",
+    "bytes": 1748,
+    "modified_utc": "2026-10-31T02:50:46.706243+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/row_owned/plan.json",
+    "bytes": 925,
+    "modified_utc": "2026-10-31T01:39:52.510043+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/row_owned/summary.md",
+    "bytes": 2618,
+    "modified_utc": "2026-10-31T01:39:52.510043+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/source-manifest.json",
+    "bytes": 9414,
+    "modified_utc": "2026-10-31T02:11:22.480854+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/stability-historical-replay.json",
+    "bytes": 78574,
+    "modified_utc": "2026-10-31T06:52:19.087231+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/static-checks.json",
+    "bytes": 11394,
+    "modified_utc": "2026-10-31T03:41:53.486432+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/static-checks.log",
+    "bytes": 2922,
+    "modified_utc": "2026-10-31T03:41:53.500432+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/static-checks.md",
+    "bytes": 6491,
+    "modified_utc": "2026-10-31T03:41:53.488432+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/tma-41171540784-analysis.json",
+    "bytes": 31428,
+    "modified_utc": "2026-10-31T05:14:12.313916+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/tma-52e84ae9-results.zip",
+    "bytes": 681580,
+    "modified_utc": "2026-10-31T05:22:26.798368+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/tma-expected.json",
+    "bytes": 615,
+    "modified_utc": "2026-10-31T03:43:48.306442+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/tma_rows/compile.log",
+    "bytes": 638,
+    "modified_utc": "2026-10-31T02:50:47.332248+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/tma_rows/plan.json",
+    "bytes": 1669,
+    "modified_utc": "2026-10-31T02:50:46.709243+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/tma_rows/summary.md",
+    "bytes": 2325,
+    "modified_utc": "2026-10-31T02:48:14.873850+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/vector-41164952768-analysis.json",
+    "bytes": 11588,
+    "modified_utc": "2026-10-31T03:38:53.846860+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/vector-expected.json",
+    "bytes": 1216,
+    "modified_utc": "2026-10-31T02:24:25.744830+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/vector-fafefc0-results.zip",
+    "bytes": 583796,
+    "modified_utc": "2026-10-31T04:02:53.421577+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/vector_128/compile.log",
+    "bytes": 586,
+    "modified_utc": "2026-10-31T02:50:43.158210+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/vector_128/plan.json",
+    "bytes": 1661,
+    "modified_utc": "2026-10-31T02:50:42.686206+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/vector_128/summary.md",
+    "bytes": 181,
+    "modified_utc": "2026-10-31T02:50:42.686206+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/wake-nvcc.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T06:19:34.452513+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/wake-ptxas.log",
+    "bytes": 308,
+    "modified_utc": "2026-10-31T06:19:34.471514+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/worker-syntax.log",
+    "bytes": 0,
+    "modified_utc": "2026-10-31T06:19:34.086510+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/row-reference-20261030/compile.json",
+    "bytes": 2718,
+    "modified_utc": "2026-10-30T08:44:02.263901+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/row-reference-20261030/local-validation.json",
+    "bytes": 449,
+    "modified_utc": "2026-10-30T08:47:08.683687+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/row-reference-20261030/machine-code-comparison.json",
+    "bytes": 706,
+    "modified_utc": "2026-10-30T08:44:02.264901+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/row-reference-20261030/submission/plan.json",
+    "bytes": 925,
+    "modified_utc": "2026-10-30T08:43:57.599856+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/row-reference-20261030/submission/summary.md",
+    "bytes": 2431,
+    "modified_utc": "2026-10-30T08:43:57.599856+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/PREPARATION_STATUS.json",
+    "bytes": 898,
+    "modified_utc": "2026-10-28T04:01:58.116293+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/PR_BODY.md",
+    "bytes": 7112,
+    "modified_utc": "2026-10-28T04:00:49.841656+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/PR_TITLE.txt",
+    "bytes": 56,
+    "modified_utc": "2026-10-28T04:00:49.770656+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/READ_THIS_FIRST.txt",
+    "bytes": 12237,
+    "modified_utc": "2026-10-28T04:00:49.702655+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/command-validation.json",
+    "bytes": 1625,
+    "modified_utc": "2026-10-28T04:01:58.116293+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/commands.txt",
+    "bytes": 1101,
+    "modified_utc": "2026-10-28T04:00:49.911657+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/hicache-page-writeback-task-source.zip",
+    "bytes": 136307,
+    "modified_utc": "2026-10-28T04:01:58.108293+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/reviewer-status.txt",
+    "bytes": 1048,
+    "modified_utc": "2026-10-28T04:00:49.982658+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/source-manifest.json",
+    "bytes": 12656,
+    "modified_utc": "2026-10-28T04:01:58.116293+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T04:01:58.116293+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-handoff/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T04:01:58.116293+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/COMMIT_MESSAGE.txt",
+    "bytes": 588,
+    "modified_utc": "2026-10-29T12:25:50.146485+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/HANDOFF.ko.md",
+    "bytes": 4328,
+    "modified_utc": "2026-10-29T12:28:18.054906+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/PR_DESCRIPTION.md",
+    "bytes": 7282,
+    "modified_utc": "2026-10-29T12:25:50.055484+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/compilation.json",
+    "bytes": 2844,
+    "modified_utc": "2026-10-29T12:19:33.187856+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/driver-source-audit.json",
+    "bytes": 64048,
+    "modified_utc": "2026-10-29T12:16:18.253973+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/machine-code-comparison.json",
+    "bytes": 407,
+    "modified_utc": "2026-10-29T12:19:33.187856+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-29T12:23:06.506912+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-29T12:23:06.506912+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/submission/plan.json",
+    "bytes": 621,
+    "modified_utc": "2026-10-29T12:14:28.969915+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/submission/summary.md",
+    "bytes": 1396,
+    "modified_utc": "2026-10-29T10:24:53.280977+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/verification.json",
+    "bytes": 3070,
+    "modified_utc": "2026-10-29T12:28:58.902299+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/timing-probe/RUN_TIMING_PROBE.md",
+    "bytes": 2608,
+    "modified_utc": "2026-10-27T17:18:10.997653+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/timing-probe/hicache-page-writeback-timing-probe.manifest.json",
+    "bytes": 13011,
+    "modified_utc": "2026-10-27T16:56:26.001637+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/timing-probe/hicache-page-writeback-timing-probe.zip",
+    "bytes": 88218,
+    "modified_utc": "2026-10-27T16:56:26.001637+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/timing-probe/static-results.json",
+    "bytes": 11119,
+    "modified_utc": "2026-10-27T16:56:54.263899+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/timing-probe/static-results.md",
+    "bytes": 6238,
+    "modified_utc": "2026-10-27T16:56:54.264899+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/HANDOFF.md",
+    "bytes": 3762,
+    "modified_utc": "2026-10-28T16:16:02.609482+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/changes.patch",
+    "bytes": 97083,
+    "modified_utc": "2026-10-28T16:17:12.986156+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/descriptor-model.json",
+    "bytes": 5242,
+    "modified_utc": "2026-10-28T16:09:04.940536+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/device-build.json",
+    "bytes": 4383,
+    "modified_utc": "2026-10-28T16:05:10.617367+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/forecast.json",
+    "bytes": 5922,
+    "modified_utc": "2026-10-28T16:09:04.962536+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/hicache-page-writeback.zip",
+    "bytes": 228994,
+    "modified_utc": "2026-10-28T16:17:13.014156+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/source-manifest.json",
+    "bytes": 12442,
+    "modified_utc": "2026-10-28T16:17:12.958155+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/static-checks.json",
+    "bytes": 10282,
+    "modified_utc": "2026-10-28T16:09:05.056537+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/static-checks.md",
+    "bytes": 6176,
+    "modified_utc": "2026-10-28T16:09:05.057537+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/verification.json",
+    "bytes": 881,
+    "modified_utc": "2026-10-28T16:17:13.017156+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-optimization/worker-build.json",
+    "bytes": 802,
+    "modified_utc": "2026-10-28T16:05:15.175409+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/audit.json",
+    "bytes": 3585,
+    "modified_utc": "2026-10-28T17:30:54.048709+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/gpu_environment.json",
+    "bytes": 2432,
+    "modified_utc": "2026-10-28T17:30:06.787267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/oracle.txt",
+    "bytes": 159182,
+    "modified_utc": "2026-10-28T17:30:06.785267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/selected-plans.json",
+    "bytes": 518,
+    "modified_utc": "2026-10-28T17:30:06.784267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/starter-details.json",
+    "bytes": 354310,
+    "modified_utc": "2026-10-28T17:30:06.786267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/starter-reward.json",
+    "bytes": 158,
+    "modified_utc": "2026-10-28T17:30:06.785267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/submitted-plan.json",
+    "bytes": 119,
+    "modified_utc": "2026-10-28T17:30:06.787267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/summary.md",
+    "bytes": 22776,
+    "modified_utc": "2026-10-28T17:30:06.787267+00:00"
+  },
+  {
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/transfer-result-aebc122/transfer-report.json",
+    "bytes": 1428603,
+    "modified_utc": "2026-10-28T17:30:06.783267+00:00"
+  }
+]

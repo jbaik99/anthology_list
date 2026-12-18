@@ -1,0 +1,12 @@
+
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function 'direct_tma_rows' for 'sm_90'
+ptxas info    : Function properties for direct_tma_rows
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 28 registers, used 0 barriers, 24600 bytes smem
+ptxas info    : Compile time = 53.309 ms
+ptxas info    : Compiling entry function 'writeback' for 'sm_90'
+ptxas info    : Function properties for writeback
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 9.928 ms

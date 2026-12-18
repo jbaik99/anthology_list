@@ -1,0 +1,60 @@
+{
+  "head_sha": "1b31487d95d10afbf23b31e45061bd8722704ff0",
+  "commit_url": "https://github.com/anthology-research/inference-optimization-1/commit/1b31487d95d10afbf23b31e45061bd8722704ff0",
+  "pushed": true,
+  "static": "success",
+  "noop": "success",
+  "baseline_requested": true,
+  "review_requested": true,
+  "reference_requested": false,
+  "profile_switches": 0,
+  "pr_body_edited": false,
+  "updated_at_utc": "2026-11-01T08:19:02.595281+00:00",
+  "authorization": "Previously approved commit/push + new-head static/no-op -> one baseline environment=both trials=3 -> review only after six valid results. User denied the later reference/profile-switch expansion.",
+  "baseline_comment_id": 6553641293,
+  "baseline_comment_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6553641293",
+  "baseline_command": "/run baseline environment=both trials=3",
+  "phase": "qa_completed_needs_edits",
+  "baseline_run_id": 41275051915,
+  "baseline_run_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41275051915",
+  "noop_run_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41274623777",
+  "static_run_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41274382663",
+  "monitor_running": false,
+  "monitor_started_at_utc": "2026-11-01T05:09:14.241Z",
+  "monitor_deadline_utc": "2026-11-01T11:09:14.241Z",
+  "monitor_scope": "Read this single baseline's results; request /review once only if all six results and existing identity bounds pass. No extra GPU runs, profile changes, PR edits, or code changes.",
+  "monitor_stop_reason": "User already posted /review; duplicate prevention",
+  "baseline_status": "success",
+  "baseline_result_run_id": 41287158090,
+  "baseline_result_run_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41287158090",
+  "baseline_artifact_id": 13075379486,
+  "baseline_analysis_path": "/home/ubuntu/anthology/artifacts/TASK-192/performance-code-repair-20261101/baseline-analysis.json",
+  "baseline_valid_evaluations": 6,
+  "identity_case_outlier_count": 1,
+  "max_case_identity_deviation": 0.010968367158253,
+  "max_aggregate_identity_deviation": 0.0007071471889674719,
+  "all_identity_bounds_passed": false,
+  "review_requested_by": "user",
+  "review_comment_id": 6555320192,
+  "review_comment_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6555320192",
+  "current_pr_head": "af936cb9673e4a391c056c8afa5b59f241122ad4",
+  "reference_performance_measured": false,
+  "qa_completed": true,
+  "qa_passed": false,
+  "qa_comment_id": 6555428727,
+  "qa_comment_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6555428727",
+  "qa_fixed": [
+    "measurement instability",
+    "Gen4 feedback warning"
+  ],
+  "qa_open_major": [
+    "optimization headroom"
+  ],
+  "qa_open_minor": [
+    "agent-visible evaluation bookkeeping",
+    "full-validation overhead and timeout classification"
+  ],
+  "qa_open_note": [
+    "candidate stability-abort rate"
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "source_commit": "83679cd3d2d736173336b7fc0d7b43855cb3fa38",
+  "request_run": 40708872873,
+  "collection_run": 40713495099,
+  "source_report_sha256": "248dcf552d82d3f55e1e8fc63c6e895baf32a76527f711c29d7e243efe7ad50b",
+  "scope": "Historical three-case screen on a PCIe Gen4 x16 H100; not an independently confirmed 24-case score.",
+  "kernel_file": "solution/comparator/warp_vector.cuh",
+  "kernel_sha256": "4406298b4bdbf1876d0c0b9a032ef2982e34879525484e500d152a32a0561860",
+  "measured_shapes": [
+    [
+      16,
+      256,
+      4,
+      "scattered"
+    ],
+    [
+      32,
+      1024,
+      16,
+      "scattered"
+    ],
+    [
+      64,
+      1024,
+      64,
+      "scattered"
+    ]
+  ],
+  "individual_plans": {
+    "1": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "writeback",
+        "blocks": 32,
+        "threads": 128
+      },
+      "rules": [
+        {
+          "when": {
+            "L": 16,
+            "D": 256,
+            "pages": 4
+          },
+          "execute": {
+            "form": "staged",
+            "entry": "gather_warp",
+            "blocks": 128,
+            "threads": 256,
+            "chunk_pages": 4,
+            "slots": 1,
+            "copy_mode": "individual"
+          }
+        },
+        {
+          "when": {
+            "L": 32,
+            "D": 1024,
+            "pages": 16
+          },
+          "execute": {
+            "form": "staged",
+            "entry": "gather_warp",
+            "blocks": 128,
+            "threads": 256,
+            "chunk_pages": 16,
+            "slots": 1,
+            "copy_mode": "individual"
+          }
+        },
+        {
+          "when": {
+            "L": 64,
+            "D": 1024,
+            "pages": 64
+          },
+          "execute": {
+            "form": "staged",
+            "entry": "gather_warp",
+            "blocks": 128,
+            "threads": 256,
+            "chunk_pages": 16,
+            "slots": 1,
+            "copy_mode": "individual"
+          }
+        }
+      ]
+    },
+    "2": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "writeback",
+        "blocks": 32,
+        "threads": 128
+      },
+      "rules": [
+        {
+          "when": {
+            "L": 16,
+            "D": 256,
+            "pages": 4
+          },
+          "execute": {
+            "form": "staged",
+            "entry": "gather_warp",
+            "blocks": 128,
+            "threads": 256,
+            "chunk_pages": 4,
+            "slots": 2,
+            "copy_mode": "individual"
+          }
+        },
+        {
+          "when": {
+            "L": 32,
+            "D": 1024,
+            "pages": 16
+          },
+          "execute": {
+            "form": "staged",
+            "entry": "gather_warp",
+            "blocks": 128,
+            "threads": 256,
+            "chunk_pages": 16,
+            "slots": 2,
+            "copy_mode": "individual"
+          }
+        },
+        {
+          "when": {
+            "L": 64,
+            "D": 1024,
+            "pages": 64
+          },
+          "execute": {
+            "form": "staged",
+            "entry": "gather_warp",
+            "blocks": 128,
+            "threads": 256,
+            "chunk_pages": 8,
+            "slots": 2,
+            "copy_mode": "individual"
+          }
+        }
+      ]
+    }
+  },
+  "two_slot_individual_speedups": [
+    0.971862486005141,
+    1.0451722998732758,
+    1.0689899600418862
+  ],
+  "two_slot_batch_speedups": [
+    0.9596845161434512,
+    1.063819215179106,
+    1.0776480950077407
+  ],
+  "adaptation": "Current runtime individual D2H is implicit, so omit copy_mode=individual. The warp kernel, launch, slot count and selected chunk size match the historical individual plans at their measured shapes. Extend the same scratch-budget arithmetic to all 24 cases. Batch remains historical evidence and is not restored to the runtime."
+}

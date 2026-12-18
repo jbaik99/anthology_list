@@ -1,0 +1,2134 @@
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -151,3 +151,23 @@
+ an environment error before any submission test. It is not something to fix in
+ submitted kernel code. Report environment errors separately from a failed copy
+ or a slow implementation.
++
++## Independent baseline stability
++
++Before and after each measured L/D geometry, a separate worker loads the trusted
++baseline into both module slots. No submitted module is loaded in that worker.
++It uses the largest measured page count for that geometry, contiguous mappings,
++two checked warm-up pairs and twelve checked timed pairs, balanced by order.
++Every call gets fresh non-answer output and full source/output/mapping checks.
++The baseline controls and all raw call timings remain in the report.
++
++Fixed bounds reject a control with identity deviation above 1%, log-ratio IQR
++above log(1.02), or more than 20% of either module's calls above 1.5 times its
++minimum. The complete control aggregate must also be within 0.3% of unity.
++These conditions depend only on trusted baseline calls, never the submission's
++latency or achieved improvement. Either sign is treated symmetrically. A failed
++control refuses the entire environment before a result is written; it does not
++remove individual samples, choose favorable cases, or turn failure into zero.
++The ordinary candidate timing, correctness oracle and equal case weights remain
++unchanged. This guard detects fixed types of instability; its presence is not
++device-performance evidence or proof of optimization headroom.
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -42,7 +42,7 @@
+ 
+ 
+ class EnvironmentUnsupported(EnvironmentFailure):
+-    """Only the pre-submission admission probes may request a fresh sandbox."""
++    """Trusted admission or independent baseline stability refused this node."""
+ 
+ 
+ def require_gen5_x16(probes):
+@@ -502,6 +502,51 @@
+     return result
+ 
+ 
++def run_identity_stability(l, d, pages, baseline, baseline_plan, directory,
++                           settings, deadline, report, phase):
++    """Execute trusted code in BOTH slots, with no submitted module loaded."""
++    from fixtures import make_fixture
++    from stability import CONTROL_PAIRS, CONTROL_WARMUPS, summarize_identity
++    label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
++    control_directory = directory / label
++    control_directory.mkdir(mode=0o755)
++    record = {"L": l, "D": d, "pages": pages, "mapping": "contiguous",
++              "phase": phase, "trusted_only": True, "warmup_pairs": [], "pairs": []}
++    report.setdefault("stability_controls", []).append(record)
++    worker = None
++    try:
++        worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
++        for repetition in range(CONTROL_WARMUPS + CONTROL_PAIRS):
++            seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
++            seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
++            fixture = make_fixture(l, d, pages, "contiguous", seed,
++                                   report["stability_mapping_bucket"])
++            order = (0, 1) if repetition % 2 == 0 else (1, 0)
++            values = {}
++            for module in order:
++                worker.prepare(fixture)
++                seconds = worker.timed_call(module, baseline_plan, pages)
++                checks = worker.inspect(fixture)
++                values[str(module)] = {"seconds": seconds, **checks}
++            destination = "warmup_pairs" if repetition < CONTROL_WARMUPS else "pairs"
++            record[destination].append({"seed": seed, "order": list(order), "runs": values})
++            del fixture
++            atomic_json(REPORTS / "details.json", report)
++        record["worker"] = worker.diagnostics()
++        record["summary"] = summarize_identity(record["pairs"])
++        atomic_json(REPORTS / "details.json", report)
++        if not record["summary"]["passed"]:
++            raise EnvironmentUnsupported("Trusted baseline stability failed: " +
++                                         "; ".join(record["summary"]["reasons"]))
++    except InvalidSubmission as exc:
++        raise EnvironmentFailure(f"Trusted identity copy failed: {exc}") from exc
++    finally:
++        if worker:
++            worker.close()
++        for log in control_directory.glob("worker-*.log"):
++            (REPORTS / (label + "-" + log.name)).write_bytes(log.read_bytes())
++
++
+ def run_evaluation(submission, quick, report):
+     # Import runtime dependencies after main has cleared stale result files.
+     import numpy as np
+@@ -534,6 +579,12 @@
+                   documentation=summary_diagnostics(submission),
+                   submission_sha256=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
+                   cpu_affinity=sorted(os.sched_getaffinity(0)))
++    report["timing_representative"] = True
++    report["stability_mapping_bucket"] = suite["mapping_bucket"]
++    stability_pages = {}
++    for l, d, pages, kind, measured in selected_cases:
++        if measured:
++            stability_pages[l, d] = max(stability_pages.get((l, d), 0), pages)
+     report["placement"] = [line for line in Path("/proc/self/status").read_text().splitlines()
+                            if line.startswith(("Cpus_allowed_list:", "Mems_allowed_list:"))]
+     # Each fixture seed is recorded for replay.
+@@ -559,6 +610,7 @@
+         except EnvironmentUnsupported as exc:
+             # Keep local validation usable on a different host class.
+             report["pcie_link_warning"] = str(exc)
++            report["timing_representative"] = False
+             print(f"Warning: {exc}; timing may differ on a Gen5 x16 link", flush=True)
+         try:
+             baseline = compile_sources(baseline_files, directory / "baseline", settings, "baseline")
+@@ -576,12 +628,21 @@
+                 (REPORTS / "candidate-compile.log").write_bytes(log.read_bytes())
+         worker = None
+         geometry = None
++        active_stability = None
+         try:
+             for case_index, (l, d, pages, kind, measured) in enumerate(selected_cases):
+                 if geometry != (l, d):
+                     if worker:
+                         worker.close()
+                         worker = None
++                    if active_stability is not None:
++                        run_identity_stability(*active_stability, baseline, baseline_plan,
++                                               directory, settings, deadline, report, "after")
++                        active_stability = None
++                    if measured:
++                        active_stability = (l, d, stability_pages[l, d])
++                        run_identity_stability(*active_stability, baseline, baseline_plan,
++                                               directory, settings, deadline, report, "before")
+                     worker = Worker(l, d, baseline, candidate, directory, settings, deadline)
+                     worker.execution_budget = execution_budget
+                     geometry = (l, d)
+@@ -639,6 +700,16 @@
+                     record["payload_bytes"] = 2 * l * pages * PAGE * d * 2
+                     record["order_medians"] = order_medians
+                 print(f"Checked {case_index + 1}/{len(selected_cases)}: L={l} D={d} pages={pages} {kind}", flush=True)
++            if worker:
++                worker.close()
++                worker = None
++            if active_stability is not None:
++                run_identity_stability(*active_stability, baseline, baseline_plan,
++                                       directory, settings, deadline, report, "after")
++            from stability import summarize_controls
++            report["stability_summary"] = summarize_controls(report["stability_controls"])
++            if not report["stability_summary"]["passed"]:
++                raise EnvironmentUnsupported("Trusted aggregate identity stability exceeds 0.3%")
+         finally:
+             if worker:
+                 worker.close()
+@@ -717,7 +788,9 @@
+                 print(report["error"], file=sys.stderr)
+                 return 1
+         atomic_json(REPORTS / ("quick.json" if args.quick else "reward.json"), feedback if args.quick else result)
+-        print(json.dumps({"mode": "quick" if args.quick else "full", **feedback}))
++        print(json.dumps({"mode": "quick" if args.quick else "full", **feedback,
++                          "timing_representative": report.get("timing_representative", True),
++                          "hardware_warning": report.get("pcie_link_warning")}))
+         return 0
+ 
+ 
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
+@@ -0,0 +1,49 @@
++"""Fixed checks on trusted baseline-only controls, independent of submissions."""
++import math
++import statistics
++
++CONTROL_PAIRS = 12
++CONTROL_WARMUPS = 2
++MAX_CASE_DEVIATION = .01
++MAX_AGGREGATE_DEVIATION = .003
++MAX_LOG_IQR = math.log(1.02)
++SLOW_FACTOR = 1.5
++MAX_SLOW_FRACTION = .20
++
++
++def summarize_identity(pairs):
++    from timing_stats import summarize_pairs
++    if len(pairs) != CONTROL_PAIRS:
++        raise ValueError("Incomplete trusted identity control")
++    summary = summarize_pairs(pairs)
++    ratios = [math.log(p["runs"]["0"]["seconds"] / p["runs"]["1"]["seconds"])
++              for p in pairs]
++    quartiles = statistics.quantiles(ratios, n=4, method="inclusive")
++    slow = {}
++    for module in ("0", "1"):
++        values = [p["runs"][module]["seconds"] for p in pairs]
++        minimum = min(values)
++        slow[module] = sum(value > SLOW_FACTOR * minimum for value in values) / len(values)
++    reasons = []
++    if abs(summary["speedup"] - 1) > MAX_CASE_DEVIATION:
++        reasons.append("trusted identity differs from unity by more than 1%")
++    if quartiles[2] - quartiles[0] > MAX_LOG_IQR:
++        reasons.append("trusted identity log-ratio dispersion exceeds the fixed bound")
++    if any(fraction > MAX_SLOW_FRACTION for fraction in slow.values()):
++        reasons.append("trusted baseline latency has a sustained second mode")
++    return {"passed": not reasons, "reasons": reasons,
++            "speedup": summary["speedup"], "order_medians": summary["order_medians"],
++            "log_iqr": quartiles[2] - quartiles[0], "slow_fraction": slow,
++            "thresholds": {"case_deviation": MAX_CASE_DEVIATION,
++                "aggregate_deviation": MAX_AGGREGATE_DEVIATION,
++                "log_iqr": MAX_LOG_IQR, "slow_factor": SLOW_FACTOR,
++                "slow_fraction": MAX_SLOW_FRACTION}}
++
++
++def summarize_controls(controls):
++    if not controls or any(not c["summary"]["passed"] for c in controls):
++        return {"passed": False, "reason": "missing or failed trusted identity control"}
++    speedup = math.exp(statistics.mean(math.log(c["summary"]["speedup"]) for c in controls))
++    return {"passed": abs(speedup - 1) <= MAX_AGGREGATE_DEVIATION,
++            "speedup": speedup, "signed_deviation": speedup - 1,
++            "threshold": MAX_AGGREGATE_DEVIATION}
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -58,14 +58,34 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "dedicated-wake-trimmed-log-v1",
++        "version": "trusted-identity-guard-v2",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+             ast.dump(timed_worker, include_attributes=False).encode()).hexdigest(),
+     }
++    class NormalizeLinkAdmission(ast.NodeTransformer):
++        # The development image warns on a different PCIe link; the protected
++        # image refuses it. Bind all other supervisor logic to the receipt.
++        def visit_Expr(self, node):
++            if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
++                    and node.value.func.id == "require_gen5_x16"):
++                return None
++            return self.generic_visit(node)
++
++        def visit_Try(self, node):
++            if (len(node.body) == 1 and isinstance(node.body[0], ast.Expr)
++                    and isinstance(node.body[0].value, ast.Call)
++                    and isinstance(node.body[0].value.func, ast.Name)
++                    and node.body[0].value.func.id == "require_gen5_x16"):
++                return None
++            return self.generic_visit(node)
++
++    normalized = NormalizeLinkAdmission().visit(supervisor)
++    receipt["supervisor_sha256"] = hashlib.sha256(
++        ast.dump(normalized, include_attributes=False).encode()).hexdigest()
+     receipt["sha256"] = hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest()
+     return receipt
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -44,6 +44,10 @@
+ copies. See `/workspace/runtime/CONTRACT.md`
+ for the execution interface and supported plan options. Upstream attribution
+ and the licence are in `/workspace/provenance/`.
++
++Compare performance on a full-width PCIe Gen5 x16 link. A validation warning
++marks timings from a different link class as non-representative; correctness
++feedback remains useful.
+ 
+ Validate using:
+ 
+@@ -108,9 +112,6 @@
+ 
+ The current performance target is **1.10x aggregate speedup over the supplied baseline**.
+ Submit the fastest correct implementation supported by full validation results.
+-Each performance case uses two checked warm-up pairs. The 4 MiB cases use
+-24 timed pairs and all other cases use 12, with equal counts for both execution
+-orders. Per-order log latency ratios use a symmetric 25% trim at each tail
+-before the orders are combined. All outputs are checked and all raw timings
+-are retained. Validation reports complete-call latency, payload bandwidth and
+-speedup to support performance improvement.
++Validation reports complete-call latency, payload bandwidth and speedup to
++support performance improvement. Inspect the individual workloads as well as
++the aggregate, and run full validation on the final submission.
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,6 +1,34 @@
++# Current author status and review requirements
++
++The package is an unmeasured local proposal, separate from the published
++52e84ae9 source. The completed vector and TMA results are recorded without
++rescoring in `REFERENCE_RESULTS.md`. They do not close either human Major.
++The previous measured source is preserved in `reference/measured_52e84ae9/`.
++
++The proposal changes device memory layout handling across all 24 original cases
++and adds independent baseline-only stability controls before and after each measured geometry. The accepted neutral wake is unchanged. It does not
++change the baseline, workload weights, target, oracle or device-code restrictions.
++New GPU measurements would require separate authorization and must use matching
++source and timing receipts. CPU/static/SM90 checks are not GPU performance.
++
++Current procedural requirements remain full official baseline results, corrected
++QA findings and human Check-in through the platform. After human approval use
++`/calibration`, then `/run agents=grok-latest,astra,opus trials=4,1,1` as specified
++by the current guide. The valid Grok rewards must have mean <0.7 and population
++variance >0.02. Missing or invalid infrastructure runs are not valid zeros.
++No current agent calibration, human approval or merge outcome is claimed.
++
++PR text, commits, GPU dispatch and the existing PR Ready state were not changed
++by preparing this local proposal. No diagnostic probe ZIP is required or produced.
++
++## Historical author notes
++
++The text below records earlier revisions and their then-current dispositions.
++It does not supersede the current status above or the latest repository guide.
++
+ # TASK-192 implementation and evidence
+ 
+-## Current state (2026-10-31)
++## Historical state before the completed 52e84ae9 collection
+ 
+ The latest complete official measurements, including all six row-owned reference
+ results at source 2fa4641 / 874380b, are in [REFERENCE_RESULTS.md](REFERENCE_RESULTS.md).
+@@ -54,7 +82,7 @@
+ See [RECOVERY.md](comparator/RECOVERY.md). Optional author comparisons are not
+ prerequisites for pushing this revision or running official baseline calibration.
+ 
+-## Alignment with the approved proposal
++## Historical proposal alignment
+ 
+ The reference is hicache_page_writeback_proposal_qa_revision.md, sections 02–05.
+ Later reviewer corrections strengthen destination reset and HMM isolation;
+@@ -132,7 +160,7 @@
+ simple controls and observed identity noise. The required reward-file mapping
+ remains visible in validation source as a QA Note.
+ 
+-## Review dispositions
++## Historical review dispositions
+ 
+ 1. Strong starter: the measured 32×128 global launch is installed in both
+    starters. The small-request scope and hosted results closed the previous
+@@ -270,7 +298,7 @@
+ After Check-in approval, run `/calibration`, inspect valid Grok Latest/Opus results,
+ and update instruction.md and both settings targets consistently. Then run
+ `/run agents=grok-latest,astra,opus trials=4,1,1`. Four valid Grok results must meet
+-mean <=0.7 and population variance >0.02; infrastructure failures do not count as
++mean <0.7 and population variance >0.02; infrastructure failures do not count as
+ valid zero rewards. Reference validation and Final Sign-off remain subsequent work.
+ The current command spelling is `/calibration`, not the older Slack `/calibrate`.
+ 
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,6 +1,69 @@
++# Reference evidence and proposed revision
++
++## Current local proposal
++
++This package is outside the source branch and has not been committed, pushed or
++run on a GPU. It preserves the original 24 equally weighted performance cases,
++all fifteen large transfers, the original baseline and target. Its host-row TMA
++path handles every case; public request size selects 64x32 for pages 1..8 and
++128x32 otherwise. The earlier TMA source and plan are retained under
++`reference/measured_52e84ae9/`, rather than overwritten as measurement evidence.
++
++Independent baseline-only controls bracket each measured geometry and change
++the receipt to `trusted-identity-guard-v2`. The accepted neutral wake remains
++unchanged. The withdrawn 160-batch preparation and GPU diagnostic timestamps
++are not part of this proposal. The guard's hosted behavior remains unmeasured. No old v1 result qualifies
++this revision. The isolated CPU supervisor still owns the accepted timing and
++pristine answers; all outputs and all raw timings remain checked and recorded.
++
++## Actual completed measurements of the previous source
++
++The vector collection
++[41164952768](https://github.com/anthology-research/inference-optimization-1/actions/runs/41164952768)
++contains five valid full evaluations on five GPUs and one unsupported-driver
++admission failure before any case. Its valid-result geometric mean is
++**1.019128417607812x**, range **1.0110187835708073–1.022705442401656x**.
++The missing result remains missing; the collection result is failure.
++
++The TMA collection on source `52e84ae9`,
++[41171540784](https://github.com/anthology-research/inference-optimization-1/actions/runs/41171540784),
++contains six valid full evaluations on five GPUs. Its speedups are:
++
++| Trial | Validation | Test |
++|---|---:|---:|
++| 1 | 1.019361553261386 | 1.0326143878602014 |
++| 2 | 1.019913728356061 | 1.0202390186621229 |
++| 3 | 1.0189662082155155 | 1.0212126210084274 |
++
++The geometric mean is **1.0220401504462084x**, with sample standard deviation
++**0.005232366818125312**. Its minimum is below the vector maximum. The measured
++advantage over the vector aggregate is about **0.29 percentage points**, with
++cross-host ranges overlapping. This does not establish the headroom Major.
++
++Both source modules use the same upstream kernel on the fifteen large cases.
++Nevertheless the per-case ratios include approximately **0.7823–1.6353x**.
++For example test 2's 32/1024/16 permuted case has order medians **2.1018253**
++and **1.0129564**, inconsistent with a dependable identical-kernel comparison.
++These samples are retained; they are not discarded or attributed to a proven
++clock, provider or CPU cause. This does not establish the timing Major.
++
++Both collections use timing receipt
++`781204b9f62557e0a64a8fcf696e330263371b2dc1d3e3bee466b63ca998a517`.
++The TMA submission receipt is
++`e22e37a45210d24206d55970e953b84dd87d73a7a9eb70af0ce0ae8ff7bd37b3`.
++Neither collection measures the new host-row source or proposed v2 preparation.
++Current baseline metadata remains provisional. No final baseline or new QA
++request is claimed by this local package.
++
++## Archived notes from earlier revisions
++
++Everything below is preserved historical text. Words such as "current", "next"
++and "unmeasured" in that archive refer to their original revision, not this
++proposal. Completed v1 TMA results and the present status are stated above.
++
+ # Reference measurements and current protocol
+ 
+-## Current scope: approved proposal restored
++## Historical scope restoration at 52e84ae9
+ 
+ All original 24 proposal cases contribute equally to the primary metric,
+ including the fifteen 128 MiB–1 GiB transfers. The missing `(32,256,8)`
+@@ -97,7 +160,7 @@
+ TMA reference must pass full correctness before any performance claim. The numeric anchor is provisional until those
+ measurements show a repeatable, attainable tier gap above host variation. Old
+ results are not rescored, and a higher anchor alone is not evidence of headroom.
+-## Current-protocol fixed vector collection (2026-10-31)
++## Historical v1 fixed vector collection (2026-10-31)
+ 
+ Source `fafefc0ce9f5af769fa7ecca464f838e983b09df`, dispatch 41160165393,
+ collection [41164952768](https://github.com/anthology-research/inference-optimization-1/actions/runs/41164952768),
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -19,6 +19,7 @@
+ #include "subwarp.cuh"
+ #include "rows_experiment.cuh"
+ #include "row_copy.cuh"
++#include "measured_52e84ae9/tma_rows.cuh"
+ #include "tma_rows.cuh"
+ 
+ static void require(bool x, const char* message) {
+@@ -70,6 +71,45 @@
+ }
+ // Execute the experiment's actual tile/address/transpose helpers. memcpy models
+ // bulk engines only: this validates bytes and guards, not Hopper ordering.
++// Delay global stores until the modeled bulk wait, so premature reuse of an
++// input/output buffer is caught by both the ownership assertion and full bytes.
++static void host_rows_model(WritebackArgs a) {
++  using namespace hicache_host_rows;
++  struct Pending { unsigned slot; Tile tile; };
++  for (unsigned block = 0; block < gridDim.x; ++block) {
++    if (block >= tile_count(a)) continue;
++    std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> buffer{};
++    std::vector<Pending> pending;
++    auto prefetch_model = [&](unsigned index, unsigned slot) {
++      for (const auto& p : pending) require(p.slot != slot, "live output buffer overwritten");
++      const Tile t = decode(a, index);
++      require(t.layers * t.vectors <= TILE_VECTORS, "host-row tile overflow");
++      const size_t token_offset = source_token_offset(a, t);
++      for (unsigned layer = 0; layer < t.layers; ++layer)
++        std::copy_n(source_at_offset(a, t, layer, token_offset), t.vectors,
++                    buffer[slot].data() + layer * t.vectors);
++    };
++    auto complete_oldest = [&] {
++      const auto p = pending.front();
++      std::copy_n(buffer[p.slot].data(), p.tile.layers * p.tile.vectors, destination(a, p.tile));
++      pending.erase(pending.begin());
++    };
++    for (unsigned slot = 0; slot < 2; ++slot) {
++      const unsigned index = block + slot * gridDim.x;
++      if (index < tile_count(a)) prefetch_model(index, slot);
++    }
++    unsigned slot = 0;
++    for (unsigned index = block; index < tile_count(a); index += gridDim.x) {
++      pending.push_back({slot, decode(a, index)});
++      while (pending.size() > 1) complete_oldest();
++      const unsigned next = index + 2 * gridDim.x;
++      if (next < tile_count(a)) prefetch_model(next, prefetch_slot(slot));
++      slot = next_slot(slot);
++    }
++    while (!pending.empty()) complete_oldest();
++  }
++}
++
+ static void tma_model(WritebackArgs a) {
+   using namespace hicache_tma;
+   for (blockIdx.x = 0; blockIdx.x < gridDim.x; ++blockIdx.x) {
+@@ -90,7 +130,7 @@
+ }
+ static void check(unsigned layers, unsigned width, unsigned pages,
+                   unsigned mode, unsigned blocks, unsigned threads,
+-                  unsigned first_method = 0, unsigned last_method = 12) {
++                  unsigned first_method = 0, unsigned last_method = 13) {
+   constexpr unsigned GUARD = 16;
+   const unsigned pool_pages = std::max(5U, pages);
+   const unsigned tokens = pool_pages * 64;
+@@ -134,7 +174,8 @@
+   blockDim.x=threads; gridDim.x=blocks;
+   for (unsigned method = first_method; method < last_method; ++method) {
+     for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+-    if (method==11) tma_model(a);
++    if (method==12) host_rows_model(a);
++    else if (method==11) tma_model(a);
+     else if (method==3) shared_model<0, 0>(a);
+     else if (method==2) shared_dispatch_model(a);
+     else for(blockIdx.x=0;blockIdx.x<gridDim.x;++blockIdx.x)
+@@ -160,9 +201,9 @@
+     for (auto shape:std::vector<std::array<unsigned,3>>{
+         {32,1024,16},{64,512,16},{16,2048,64},{64,1024,32},{64,1024,64}})
+       for (unsigned mode=0;mode<3;++mode) {
+-        check(shape[0],shape[1],shape[2],mode,128,256,4,5); ++cases;
++        check(shape[0],shape[1],shape[2],mode,128,argc > 2 ? 32 : 256,argc > 2 ? 12 : 4,argc > 2 ? 13 : 5); ++cases;
+       }
+-    std::cout<<"Passed "<<cases<<" full-sized large CPU scenarios, page-fused kernel. GPU behavior untested.\n";
++    std::cout<<"Passed "<<cases<<" full-sized large CPU scenarios. GPU behavior untested.\n";
+     return 0;
+   }
+   for(auto shape:std::vector<std::array<unsigned,2>>{
+@@ -192,5 +233,7 @@
+     for (unsigned pages : {1U,4U}) for (unsigned mode=0;mode<3;++mode) {
+       check(layers,width,pages,mode,128,256); ++cases;
+     }
+-  std::cout<<"Passed "<<cases<<" CPU scenarios, twelve execution paths each. CUDA async/synchronization and performance untested.\n";
+-}
++  for (auto shape : std::vector<std::array<unsigned, 3>>{{16,256,4},{16,1024,4},{32,256,8}})
++    for (unsigned mode=0; mode<3; ++mode) check(shape[0],shape[1],shape[2],mode,64,32,12,13);
++  std::cout<<"Passed "<<cases<<" CPU scenarios, thirteen execution paths each. CUDA async/synchronization and performance untested.\n";
++}
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+@@ -77,6 +77,7 @@
+                                b"        except EnvironmentUnsupported as exc:\n"
+                                b"            # Keep local validation usable on a different host class.\n"
+                                b"            report[\"pcie_link_warning\"] = str(exc)\n"
++                               b"            report[\"timing_representative\"] = False\n"
+                                b"            print(f\"Warning: {exc}; timing may differ on a Gen5 x16 link\", flush=True)\n")
+                     self.assertEqual(visible.count(warning), 1)
+                     visible = visible.replace(warning, b"", 1)
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py
+@@ -21,5 +21,5 @@
+             self.assertEqual(build.returncode, 0, build.stderr)
+             run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=120)
+             self.assertEqual(run.returncode, 0, run.stderr)
+-            self.assertIn("Passed 152 CPU scenarios, twelve execution paths each", run.stdout)
++            self.assertIn("Passed 152 CPU scenarios, thirteen execution paths each", run.stdout)
+             self.assertIn("Passed 3 original eight-page TMA scenarios", run.stdout)
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+@@ -13,6 +13,7 @@
+ import official_evidence
+ from plan import read_submission, select
+ from timing_stats import pair_count, protocol_receipt
++from stability import CONTROL_PAIRS, summarize_identity, summarize_controls
+ 
+ 
+ class FixedPackaging(unittest.TestCase):
+@@ -32,7 +33,7 @@
+                     for width in (8, 24, 256, 768, 1024, 2048):
+                         for pages in range(129):
+                             e = select(plan, layers, width, pages)
+-                            self.assertEqual(e["entry"], entry if 1 <= pages <= 8 else "writeback")
++                            self.assertEqual(e["entry"], entry if name == "tma_rows" or 1 <= pages <= 8 else "writeback")
+             self.assertEqual(read_submission(workspace / "starter"), baseline)
+             with self.assertRaises(ValueError):
+                 fixed_profiles.package(workspace, directory, TASK / "solution", "auto-best")
+@@ -53,6 +54,18 @@
+             "measured": measured, "scored": measured and not large,
+             "role": "regression" if large else "performance" if measured else "correctness",
+             "warmup_pairs": pairs[:2] if measured else [], "pairs": pairs, "speedup": 1.})
++    output["stability_controls"] = []
++    geometries = {(l, d) for l, d, p, k, measured in official_evidence.cases() if measured}
++    for l, d in sorted(geometries):
++        pages = max(p for ll, dd, p, k, measured in official_evidence.cases()
++                    if measured and (ll, dd) == (l, d))
++        for phase in ("before", "after"):
++            raw = [{"order": [i % 2, 1-i % 2], "runs": {
++                "0": {"seconds": .01}, "1": {"seconds": .01}}} for i in range(CONTROL_PAIRS)]
++            output["stability_controls"].append({"L": l, "D": d, "pages": pages,
++                "mapping": "contiguous", "phase": phase, "trusted_only": True,
++                "warmup_pairs": raw[:2], "pairs": raw, "summary": summarize_identity(raw)})
++    output["stability_summary"] = summarize_controls(output["stability_controls"])
+     return output
+ 
+ 
+@@ -80,7 +93,9 @@
+     def test_missing_pairs_or_reused_gpu_cannot_qualify(self):
+         for mutate in (lambda i, r: r["cases"][4]["pairs"].pop(),
+                        lambda i, r: r["hardware"]["gpu"].update(stdout="GPU UUID : GPU-same"),
+-                       lambda i, r: r.pop("timing_protocol")):
++                       lambda i, r: r.pop("timing_protocol"),
++                       lambda i, r: r.pop("stability_controls"),
++                       lambda i, r: r["stability_controls"][0].update(trusted_only=False)):
+             with tempfile.TemporaryDirectory() as tmp:
+                 with self.assertRaises((ValueError, KeyError)):
+                     official_evidence.read_collection(self.collection(Path(tmp), mutate))
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_host_rows_large.py
+@@ -0,0 +1,25 @@
++"""Exercise every large regression geometry with actual bytes on CPU."""
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++
++
++class HostRowsLarge(unittest.TestCase):
++    def test_full_sized_large_outputs_sources_mappings_and_guards(self):
++        with tempfile.TemporaryDirectory(prefix="hicache-host-rows-large-") as directory:
++            binary = Path(directory) / "fused-large"
++            build = subprocess.run([
++                "g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-unknown-pragmas",
++                "-I", str(TASK / "environment/workspace"),
++                "-I", str(TASK / "solution/comparator"),
++                "-I", str(TASK / "solution/reference"),
++                str(TASK / "solution/author_checks/direct_methods_test.cpp"), "-o", str(binary),
++            ], capture_output=True, text=True, timeout=120)
++            self.assertEqual(build.returncode, 0, build.stderr)
++            run = subprocess.run([str(binary), "--large", "--host-rows"], capture_output=True,
++                                 text=True, timeout=300)
++            self.assertEqual(run.returncode, 0, run.stderr)
++            self.assertIn("Passed 15 full-sized large CPU scenarios", run.stdout)
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
+@@ -101,6 +101,7 @@
+             with redirect_stdout(output), self.assertRaises(BuildReached):
+                 evaluate.run_evaluation(evaluate.ROOT / "starter", True, report)
+             self.assertIn("Gen5 x16 required", report["pcie_link_warning"])
++            self.assertFalse(report["timing_representative"])
+             self.assertIn("Warning: GPU PCIe Gen5 x16 required", output.getvalue())
+             compile_sources.assert_called_once()
+ 
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+@@ -36,7 +36,7 @@
+                  contextlib.redirect_stdout(io.StringIO()):
+                 self.assertEqual(reference.main(root), 0)
+             files, candidate = read_submission(root / "submission")
+-            self.assertEqual(candidate["default"]["entry"], "writeback")
++            self.assertEqual(candidate["default"]["entry"], "direct_tma_rows" if json.loads((TASK / "solution/reference/profile.json").read_text())["profile"] == "tma_rows" else "writeback")
+             profile = json.loads((TASK / "solution/reference/profile.json").read_text())["profile"]
+             entry = {"tma_rows": "direct_tma_rows", "vector_128": "direct_vector",
+                      "row_owned": "direct_layer_rows16", "identity": "writeback"}[profile]
+@@ -52,7 +52,7 @@
+             cutoff = 4 if profile == "row_owned" else 0 if profile == "identity" else 8
+             for l, d, p, _, _ in fixtures.cases() + fixtures.regression_cases():
+                 choice = select(candidate, l, d, p)
+-                self.assertEqual(choice["entry"], entry if 1 <= p <= cutoff else "writeback")
++                self.assertEqual(choice["entry"], entry if profile == "tma_rows" or 1 <= p <= cutoff else "writeback")
+             self.assertEqual({p.name for p in root.iterdir()}, {"starter", "submission"})
+ 
+     def test_reference_packaging_does_not_touch_evaluator_reports_or_lock(self):
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -0,0 +1,129 @@
++"""Exercise independent controls and known host episodes; no GPU performance claims."""
++import contextlib
++import io
++import json
++from pathlib import Path
++import sys
++import tempfile
++import unittest
++from unittest import mock
++import zipfile
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK/'environment/workspace/runtime'))
++import evaluate
++import fixtures
++from stability import CONTROL_PAIRS, summarize_controls, summarize_identity
++from timing_stats import protocol_receipt
++
++
++def raw_pairs(first=1., second=1., *, slow=False):
++    pairs = []
++    for i in range(CONTROL_PAIRS):
++        a = first * (2 if slow and i < 4 else 1)
++        pairs.append({'order': [i % 2, 1-i % 2],
++                      'runs': {'0': {'seconds': a}, '1': {'seconds': second}}})
++    return pairs
++
++
++class FixedStabilityRules(unittest.TestCase):
++    def test_stable_fast_and_slow_hosts_are_both_accepted(self):
++        for seconds in (.00005, .02, .2):
++            self.assertTrue(summarize_identity(raw_pairs(seconds, seconds))['passed'])
++
++    def test_positive_and_negative_identity_bias_are_both_refused(self):
++        for a, b in ((1.03, 1.), (1., 1.03)):
++            self.assertFalse(summarize_identity(raw_pairs(a, b))['passed'])
++
++    def test_multisample_second_mode_is_detected_without_candidate_timings(self):
++        self.assertFalse(summarize_identity(raw_pairs(slow=True))['passed'])
++
++    def test_one_isolated_spike_is_retained_and_tolerated(self):
++        pairs = raw_pairs()
++        pairs[0]['runs']['0']['seconds'] = 2
++        self.assertTrue(summarize_identity(pairs)['passed'])
++        self.assertEqual(len(pairs), CONTROL_PAIRS)
++        self.assertEqual(pairs[0]['runs']['0']['seconds'], 2)
++
++    def test_aggregate_is_checked_even_when_each_control_is_within_one_percent(self):
++        controls = [{'summary': summarize_identity(raw_pairs(1.005, 1.))} for _ in range(4)]
++        self.assertTrue(all(c['summary']['passed'] for c in controls))
++        self.assertFalse(summarize_controls(controls)['passed'])
++
++    def test_imbalanced_or_missing_controls_cannot_pass(self):
++        with self.assertRaises(ValueError):
++            summarize_identity(raw_pairs()[:-1])
++        self.assertFalse(summarize_controls([])['passed'])
++
++
++class TrustedWorkerControl(unittest.TestCase):
++    def run_control(self, slow=False, invalid=False):
++        worker = mock.Mock(device='SYNTHETIC-NOT-GPU')
++        worker.timed_call.return_value = .001
++        worker.inspect.return_value = {'copies': 0, 'chunks': 1}
++        worker.diagnostics.return_value = {}
++        if slow:
++            counter = 0
++            def timing(module, plan, pages):
++                nonlocal counter
++                counter += 1
++                return .002 if counter > 4 and module == 0 else .001
++            worker.timed_call.side_effect = timing
++        if invalid:
++            worker.inspect.side_effect = evaluate.InvalidSubmission('trusted bytes differ')
++        report = {'stability_mapping_bucket': 'SYNTHETIC'}
++        with tempfile.TemporaryDirectory() as directory:
++            root = Path(directory)
++            with mock.patch.object(evaluate, 'REPORTS', root), \
++                 mock.patch.object(evaluate, 'Worker', return_value=worker) as factory, \
++                 mock.patch.object(fixtures, 'make_fixture', return_value=object()):
++                try:
++                    evaluate.run_identity_stability(16, 256, 4, 'TRUSTED', {}, root,
++                                                    {}, 123., report, 'before')
++                except (evaluate.EnvironmentFailure, evaluate.EnvironmentUnsupported):
++                    worker.close.assert_called_once()
++                    self.assertEqual(factory.call_args.args[2:4], ('TRUSTED', 'TRUSTED'))
++                    raise
++        return worker, factory, report
++
++    def test_both_slots_use_trusted_baseline_and_every_output_is_checked(self):
++        worker, factory, report = self.run_control()
++        self.assertEqual(factory.call_args.args[2:4], ('TRUSTED', 'TRUSTED'))
++        self.assertEqual(worker.prepare.call_count, 28)
++        self.assertEqual(worker.inspect.call_count, 28)
++        self.assertEqual(len(report['stability_controls'][0]['warmup_pairs']), 2)
++        self.assertEqual(len(report['stability_controls'][0]['pairs']), 12)
++        self.assertTrue(report['stability_controls'][0]['summary']['passed'])
++        worker.close.assert_called_once()
++
++    def test_bad_identity_is_an_environment_refusal(self):
++        with self.assertRaises(evaluate.EnvironmentUnsupported):
++            self.run_control(slow=True)
++
++    def test_bad_trusted_bytes_are_infrastructure_failure_not_candidate_zero(self):
++        with self.assertRaises(evaluate.EnvironmentFailure) as error:
++            self.run_control(invalid=True)
++        self.assertNotIsInstance(error.exception, evaluate.InvalidSubmission)
++
++    def test_full_entrypoint_leaves_no_score_on_stability_refusal(self):
++        with tempfile.TemporaryDirectory() as directory:
++            root = Path(directory)
++            (root/'reward.json').write_text('stale success')
++            with mock.patch.object(evaluate, 'REPORTS', root), \
++                 mock.patch.object(evaluate, 'run_evaluation',
++                    side_effect=evaluate.EnvironmentUnsupported('trusted identity unstable')), \
++                 contextlib.redirect_stderr(io.StringIO()):
++                self.assertEqual(evaluate.main([]), 1)
++            self.assertFalse((root/'reward.json').exists())
++            self.assertTrue((root/'environment_unsupported.json').exists())
++
++    def test_receipt_binds_guard_and_both_supervisors(self):
++        runtimes = [TASK/'environment/workspace/runtime', TASK/'tests/runtime']
++        receipts = [protocol_receipt(p, json.loads((p/'settings.json').read_text())) for p in runtimes]
++        self.assertEqual(receipts[0], receipts[1])
++        self.assertIn('stability.py', receipts[0]['source_sha256'])
++        self.assertIn('supervisor_sha256', receipts[0])
++
++
++if __name__ == '__main__':
++    unittest.main()
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
+@@ -40,6 +40,12 @@
+             stack.enter_context(mock.patch.object(evaluate, "toolchain_info", return_value={"nvcc": "test-only"}))
+             stack.enter_context(mock.patch.object(evaluate, "hardware_info", return_value={}))
+             stack.enter_context(mock.patch.object(evaluate, "compile_sources", return_value=Path(temporary) / "mock.cubin"))
++            # These tests isolate candidate warm-up acceptance. The independent
++            # baseline-only worker and refusal path have separate integration tests.
++            def stable(*args):
++                args[-2].setdefault("stability_controls", []).append(
++                    {"summary": {"passed": True, "speedup": 1.}})
++            stack.enter_context(mock.patch.object(evaluate, "run_identity_stability", side_effect=stable))
+             stack.enter_context(mock.patch.object(evaluate, "Worker", return_value=worker))
+             stack.enter_context(mock.patch.object(fixtures, "cases", return_value=(
+                 [(16, 256, 4, "scattered", True)] +
+--- a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
++++ b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+@@ -27,7 +27,7 @@
+     if profile != "identity":
+         header, entry, blocks, threads = (
+             ("direct_vector.cuh", "direct_vector", 128, 256) if profile == "vector_128" else
+-            ("tma_rows.cuh", "direct_tma_rows", 16, 128))
++            ("tma_rows.cuh", "direct_tma_rows", 64, 32))
+         source_directory = "comparator" if profile == "vector_128" else "reference"
+         shutil.copy2(solution / source_directory / header, submission / header)
+         source += f'\n#include "{header}"\n'
+@@ -36,6 +36,7 @@
+         # including eight-page requests. Every intermediate size is supported.
+         plan["rules"] = [{"when": {"pages": p}, "execute": execution} for p in range(1, 9)]
+         if profile == "tma_rows":
++            plan["default"] = dict(execution, blocks=128)
+             fixed = json.loads((solution / "reference/plan.json").read_text())
+             if plan != fixed:
+                 raise ValueError("The TMA comparison recipe differs from the final reference plan")
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -17,6 +17,7 @@
+ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "environment/workspace/runtime"))
+ from fixtures import cases, regression_cases
+ from timing_stats import pair_count, summarize_pairs
++from stability import CONTROL_PAIRS, CONTROL_WARMUPS, summarize_identity, summarize_controls
+ 
+ 
+ def read_collection(path):
+@@ -36,8 +37,28 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "dedicated-wake-trimmed-log-v1":
++            if protocol["version"] != "trusted-identity-guard-v2":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
++            controls = report["stability_controls"]
++            expected_controls = {(l, d, phase) for l, d, p, k in expected
++                                 for phase in ("before", "after")}
++            seen_controls = set()
++            for control in controls:
++                key = (control["L"], control["D"], control["phase"])
++                pages = max(p for l, d, p, k in expected if (l, d) == key[:2])
++                if (not control["trusted_only"] or control["pages"] != pages
++                        or control["mapping"] != "contiguous" or key in seen_controls):
++                    raise ValueError("Malformed trusted identity control")
++                seen_controls.add(key)
++                if len(control["warmup_pairs"]) != CONTROL_WARMUPS:
++                    raise ValueError("Missing identity warm-up pairs")
++                calculated = summarize_identity(control["pairs"])
++                if not calculated["passed"] or calculated != control["summary"]:
++                    raise ValueError("Unstable or inconsistent identity control")
++            aggregate_control = summarize_controls(controls)
++            if (seen_controls != expected_controls or not aggregate_control["passed"]
++                    or aggregate_control != report["stability_summary"]):
++                raise ValueError("Missing or inconsistent full-suite stability controls")
+             protocols.add(identifier)
+             submissions.add(report["submission_sha256"])
+             baselines.add(report["baseline_sha256"])
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -1,91 +1,69 @@
+-# Fixed SM90 bulk-transfer reference
++# Proposed host-row bulk-transfer implementation
+ 
+-`tma_rows.cuh` is the single implementation selected for final GPU validation.
+-The measured row-owned implementation is retained as a historical control.
+-The new source has no hosted latency measurement yet; compilation and CPU
+-checks are not reported as GPU measurements.
++This source is a local proposal with no GPU measurement. It is not the measured
++52e84ae9 implementation; that source and its receipts are retained in
++`measured_52e84ae9/`. That collection measured 1.02204015x across six valid
++evaluations; the fixed vector control measured 1.01912842x across five valid
++evaluations and had one admission failure. These overlapping results did not
++establish optimization headroom beyond ordinary vectorization.
+ 
+-## Engineering basis
++## Algorithm and intended improvement
++
++A tile owns one token and adjacent layer segments, separately for K/V. Its
++largest power-of-two layer group is at most sixteen and fits an 8 KiB tile.
++Source segments are bulk-loaded directly into their final destination order.
++One contiguous bulk store writes the tile to the actual mapped host row. For
++width 256 this combines sixteen layer segments into one 8 KiB store, replacing
++the old implementation's eight separate 1 KiB stores for the same host row.
++This removes the cooperative shared transpose but issues more small source
++bulk loads. Whether the tradeoff improves complete-call latency is unmeasured.
++
++The source token index and vector offset are computed once per tile and reused
++across the layer gathers. This prevents the inline DMA instructions' memory
++clobber from causing the same index load and offset multiplication per layer.
++The compiler-generated PTX contains 29 static 64-bit global-load instructions
++instead of 47, while the static bulk-copy instruction counts and 28-register,
++24,600-byte shared-memory resource usage stay unchanged. These are instruction
++and resource counts, not a measured latency improvement.
++
++Three shared buffers overlap input prefetch with pending output. A bulk-group
++wait after the current store has been committed completes the older output
++before its buffer is refilled. Per-buffer transaction barriers retain phase,
++and all output groups complete before exit. Only the issuing thread operates
++the pipeline; a CTA-wide transpose barrier is unnecessary.
++
++The plan uses 64 blocks of 32 threads for one through eight pages and 128 blocks
++of 32 threads otherwise. The proposed algorithm handles every original geometry
++and mapping mode, including all fifteen large cases. This public request-size
++policy is fixed before GPU measurement. No measured winner selection occurs.
++Empty requests return without reading the mappings. Generic dimensions and
++partial layer groups retain exact byte ranges. The unchanged upstream kernel
++is still compiled into the module, and remains the benchmark baseline.
++
++## Correctness and measurements
++
++The CPU model executes the actual tile/address helpers and checks full bytes,
++guards, source/mapping preservation and unselected output. Delayed output
++completion also checks that no live shared output buffer is reused. CPU models
++and native SM90 compilation do not establish GPU ordering, correctness or speed.
++The complete submitted source must pass the ordinary full GPU validation.
++
++The accepted neutral wake remains unchanged. Independent trusted-baseline
++controls bracket each measured geometry; the new timing-protocol receipt is
++`trusted-identity-guard-v2`. Either sign of excessive identity bias, dispersion
++or a second latency mode refuses the entire environment. Controls never load
++submitted code and never examine the candidate's achieved performance. All
++accepted complete-call timing remains in the isolated CPU supervisor.
++All raw calls, all cases and both latency tails remain in the reports; no host,
++case or trial is removed because its timing or achieved speedup is unfavorable.
++The metric, correctness oracle, target and original baseline are unchanged.
++Earlier protocol results cannot qualify this proposed protocol.
++
++## Engineering references
+ 
+ The [NVIDIA PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk)
+-defines descriptor-free 1D global-to-shared bulk copies completed through an
+-`mbarrier`, and shared-to-global bulk copies completed through a bulk group.
+-The [CUDA synchronization documentation](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
+-and [cuBLASDx Hopper guidance](https://docs.nvidia.com/cuda/cublasdx/performance_guide_api_hopper.html)
+-require async-proxy fences and explicit completion before shared data is reused.
+-
+-The implementation transfers opaque bytes; there is no floating-point conversion,
+-compression, skipped output, new host launcher, or extra GPU scratch allocation.
+-It attempts to reduce the address-generation and per-vector SM store overhead
+-in direct write-back, rather than changing the baseline or eliminating work.
+-The idea is an optimization hypothesis, not evidence that the PCIe ceiling rises.
+-
+-## Algorithm
+-
+-- A tile owns two adjacent layers and a power-of-two token slice of one page,
+-  separately for K/V. An odd final layer is supported. All mapping modes use
+-  the actual request indices. Token order inside a page is the public contract.
+-  Layer pairs are the innermost grid dimension, so adjacent CTAs cover adjacent
+-  host segments of the same token slice rather than all starting on one layer
+-  pair. This exposes the layer dimension concurrently across all geometries.
+-- Thread zero issues two contiguous GPU-to-shared bulk reads. CTA threads
+-  transpose the tile from layer-major to token-major storage. Thread zero issues
+-  one contiguous mapped-host bulk write per token for the two-layer segment.
+-- Two input and two output buffers overlap loading, transposition and writing.
+-  Each tile is at most 8 KiB, for 32,784 bytes of static shared memory including
+-  barriers. It fits the default per-block shared-memory allowance; no host-side
+-  function attributes or tensor-map descriptors are required.
+-- All bulk addresses and byte counts are multiples of 16. The tile width is
+-  derived from public geometry, and the byte range never rounds into a guard or
+-  an unselected destination. Empty requests return before reading mappings.
+-- Every generic shared-memory producer executes `fence.proxy.async`, followed
+-  by a CTA barrier, before bulk stores consume the tile. The issuing thread
+-  waits until only the other output buffer's group can remain before reuse,
+-  and waits for ALL bulk writes before CTA exit. The existing trusted runtime
+-  still synchronizes the CUDA context before CPU-visible completion.
+-
+-Layer/slice dimensions use masks and shifts when their sizes are powers of
+-two. Non-power-of-two layer counts keep the generic division path. K/V are
+-interleaved per page, removing division by the runtime page count. This changes
+-work assignment only; every tile remains fully copied.
+-
+-The fixed plan uses a global launch of 16 blocks x 128 threads. It
+-uses the same one-through-eight-page public interval,
+-including every intermediate page count and generic dimensions. Requests of nine or more pages retain the same starter fallback. Every proposal
+-case, including all fifteen large cases, contributes equally to the metric. This is a predeclared strategy,
+-not a geometry-by-geometry selection from measured winners.
+-
+-## Local checks and required device checks
+-
+-CUDA 12.8 compiles `direct_tma_rows` to SM90 with 28 registers, 32,784 bytes of
+-shared memory, eight stack bytes and no spills. The CPU test executes the actual
+-tile decode, source/destination address and shared transpose helpers across
+-common and generic dimensions, empty/boundary/partial requests, duplicate source
+-pages and all mapping modes, comparing complete bytes, guards and sources.
+-
+-CPU copies substitute for the async engines in that test. It cannot verify
+-device ordering, bulk-engine support for this host mapping on the hosted driver,
+-or performance. Before accepting the reference, run the actual official
+-correctness checks (fresh poison, full bytes, source/mapping/guards) and retain
+-every case's timing. A failure remains a failed candidate; it must not cause a
+-change to the oracle, guards, fixture domain or accepted device-code contract.
+-
+-## Official comparison packaging
+-
+-`solution/reference/profile.json` freezes exactly one of `row_owned`,
+-`identity`, `vector_128` or `tma_rows`. The committed final selection is `tma_rows`.
+-The fixed profile is committed before an authorized `/reference`; each command
+-uses the ordinary pipeline's three paired attempts. The wrapper only packages
+-the requested submission. It never launches nested validations, rewrites the
+-target, picks a winner, or chooses a profile based on the evaluator or host.
+-
+-Review requires comparable identity, fixed-vector and TMA-reference measurements
+-on the repaired protocol. Historical row-owned results remain historical data,
+-not a fourth required benchmark tier or a substitute for the new reference's
+-measurements.
+-
+-Changing the committed profile also changes the official baseline hash, because
+-that hash includes every file under `solution/`. Complete comparisons before
+-freezing the final profile and running the final baseline. A metadata-only
+-baseline write-back does not require repeating successful comparisons with the
+-same source and timing-protocol receipt.
++defines global-to-shared bulk copies with transaction barriers and
++shared-to-global bulk copies with bulk-group completion. Its memory-model
++requirements, including shared-memory reuse and async proxy ordering, apply.
++This is an independent byte-copy implementation, with no arithmetic conversion,
++compression, skipped output, additional host ABI or change to the oracle.
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/measured_52e84ae9/MEASUREMENT.json
+@@ -0,0 +1,10 @@
++{
++  "head": "52e84ae9bdb5a850209939ab685ddfa30db0b965",
++  "workflow": 41171540784,
++  "valid_evaluations": 6,
++  "speedup_geomean": 1.0220401504462084,
++  "vector_valid_evaluations": 5,
++  "vector_speedup_geomean": 1.019128417607812,
++  "qualifies_headroom_major": false,
++  "note": "Archived measured source; old notes are preserved verbatim and describe pre-measurement status. These results cannot qualify the new source or timing protocol."
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/measured_52e84ae9/TMA_NOTES.md
+@@ -0,0 +1,91 @@
++# Fixed SM90 bulk-transfer reference
++
++`tma_rows.cuh` is the single implementation selected for final GPU validation.
++The measured row-owned implementation is retained as a historical control.
++The new source has no hosted latency measurement yet; compilation and CPU
++checks are not reported as GPU measurements.
++
++## Engineering basis
++
++The [NVIDIA PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk)
++defines descriptor-free 1D global-to-shared bulk copies completed through an
++`mbarrier`, and shared-to-global bulk copies completed through a bulk group.
++The [CUDA synchronization documentation](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
++and [cuBLASDx Hopper guidance](https://docs.nvidia.com/cuda/cublasdx/performance_guide_api_hopper.html)
++require async-proxy fences and explicit completion before shared data is reused.
++
++The implementation transfers opaque bytes; there is no floating-point conversion,
++compression, skipped output, new host launcher, or extra GPU scratch allocation.
++It attempts to reduce the address-generation and per-vector SM store overhead
++in direct write-back, rather than changing the baseline or eliminating work.
++The idea is an optimization hypothesis, not evidence that the PCIe ceiling rises.
++
++## Algorithm
++
++- A tile owns two adjacent layers and a power-of-two token slice of one page,
++  separately for K/V. An odd final layer is supported. All mapping modes use
++  the actual request indices. Token order inside a page is the public contract.
++  Layer pairs are the innermost grid dimension, so adjacent CTAs cover adjacent
++  host segments of the same token slice rather than all starting on one layer
++  pair. This exposes the layer dimension concurrently across all geometries.
++- Thread zero issues two contiguous GPU-to-shared bulk reads. CTA threads
++  transpose the tile from layer-major to token-major storage. Thread zero issues
++  one contiguous mapped-host bulk write per token for the two-layer segment.
++- Two input and two output buffers overlap loading, transposition and writing.
++  Each tile is at most 8 KiB, for 32,784 bytes of static shared memory including
++  barriers. It fits the default per-block shared-memory allowance; no host-side
++  function attributes or tensor-map descriptors are required.
++- All bulk addresses and byte counts are multiples of 16. The tile width is
++  derived from public geometry, and the byte range never rounds into a guard or
++  an unselected destination. Empty requests return before reading mappings.
++- Every generic shared-memory producer executes `fence.proxy.async`, followed
++  by a CTA barrier, before bulk stores consume the tile. The issuing thread
++  waits until only the other output buffer's group can remain before reuse,
++  and waits for ALL bulk writes before CTA exit. The existing trusted runtime
++  still synchronizes the CUDA context before CPU-visible completion.
++
++Layer/slice dimensions use masks and shifts when their sizes are powers of
++two. Non-power-of-two layer counts keep the generic division path. K/V are
++interleaved per page, removing division by the runtime page count. This changes
++work assignment only; every tile remains fully copied.
++
++The fixed plan uses a global launch of 16 blocks x 128 threads. It
++uses the same one-through-eight-page public interval,
++including every intermediate page count and generic dimensions. Requests of nine or more pages retain the same starter fallback. Every proposal
++case, including all fifteen large cases, contributes equally to the metric. This is a predeclared strategy,
++not a geometry-by-geometry selection from measured winners.
++
++## Local checks and required device checks
++
++CUDA 12.8 compiles `direct_tma_rows` to SM90 with 28 registers, 32,784 bytes of
++shared memory, eight stack bytes and no spills. The CPU test executes the actual
++tile decode, source/destination address and shared transpose helpers across
++common and generic dimensions, empty/boundary/partial requests, duplicate source
++pages and all mapping modes, comparing complete bytes, guards and sources.
++
++CPU copies substitute for the async engines in that test. It cannot verify
++device ordering, bulk-engine support for this host mapping on the hosted driver,
++or performance. Before accepting the reference, run the actual official
++correctness checks (fresh poison, full bytes, source/mapping/guards) and retain
++every case's timing. A failure remains a failed candidate; it must not cause a
++change to the oracle, guards, fixture domain or accepted device-code contract.
++
++## Official comparison packaging
++
++`solution/reference/profile.json` freezes exactly one of `row_owned`,
++`identity`, `vector_128` or `tma_rows`. The committed final selection is `tma_rows`.
++The fixed profile is committed before an authorized `/reference`; each command
++uses the ordinary pipeline's three paired attempts. The wrapper only packages
++the requested submission. It never launches nested validations, rewrites the
++target, picks a winner, or chooses a profile based on the evaluator or host.
++
++Review requires comparable identity, fixed-vector and TMA-reference measurements
++on the repaired protocol. Historical row-owned results remain historical data,
++not a fourth required benchmark tier or a substitute for the new reference's
++measurements.
++
++Changing the committed profile also changes the official baseline hash, because
++that hash includes every file under `solution/`. Complete comparisons before
++freezing the final profile and running the final baseline. A metadata-only
++baseline write-back does not require repeating successful comparisons with the
++same source and timing-protocol receipt.
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/measured_52e84ae9/plan.json
+@@ -0,0 +1,99 @@
++{
++  "version": 1,
++  "default": {
++    "form": "direct",
++    "entry": "writeback",
++    "blocks": 32,
++    "threads": 128
++  },
++  "rules": [
++    {
++      "when": {
++        "pages": 1
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 2
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 3
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 4
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 5
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 6
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 7
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    },
++    {
++      "when": {
++        "pages": 8
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 16,
++        "threads": 128
++      }
++    }
++  ]
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/measured_52e84ae9/profile.json
+@@ -0,0 +1,3 @@
++{
++  "profile": "tma_rows"
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/measured_52e84ae9/summary.md
+@@ -0,0 +1,39 @@
++## Submitted solution
++
++The committed reference uses `direct_tma_rows` with one fixed 16-block,
++128-thread launch for requests of one through eight pages, across all supported
++layers, widths and mapping modes. Empty requests and requests of nine or more
++pages retain the unchanged upstream b64 copy and 32x128 launch. This is a
++predeclared public request-size policy, not selection from case timings.
++
++Each tile owns two adjacent layers and a power-of-two token slice of one page,
++separately for K/V. Descriptor-free SM90 bulk loads copy source rows into shared
++memory; CTA threads transpose them into token-major order; bulk stores write
++contiguous layer segments to the mapped host pool. Two input/output buffer pairs
++overlap these stages. Adjacent CTAs cover adjacent layer pairs of one token
++slice, exposing layers concurrently and grouping writes within host rows.
++All bytes remain opaque BF16 storage. Odd layers, generic
++widths, boundary pages and repeated source pages use actual request indices.
++
++The implementation uses 32,784 bytes of static shared memory, explicit async
++proxy fences, per-buffer transaction barriers and complete bulk-group waits
++before reuse and exit. The unchanged trusted runtime still owns all pointers,
++allocations, timing and final context synchronization. No host ABI is added.
++
++## Experiments
++
++This source is the single implementation selected for final GPU validation.
++It has no hosted latency result yet. Earlier 1.0583–1.0883x measurements belong
++to the preserved row-owned control, not this implementation.
++
++Local CUDA 12.8 compilation produces SM90 code with 28 registers, eight stack
++bytes and no spills. The actual tile/address/transpose helpers pass CPU checks
++across 152 scenarios, including complete bytes, source/mapping preservation,
++guards, unselected data, generic dimensions and request tails. CPU copies stand
++in for async engines: they do not establish device ordering or GPU performance.
++
++Reproduction: package this source and the fixed plan, then run the supplied full
++validation. Retain every primary and large-transfer result and compare the
++fixed simple-vector control on the same timing protocol. All original 24
++proposal cases contribute equally, including the fifteen large transfers. No target change,
++validation subprocess or experiment runs during packaging.
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/measured_52e84ae9/tma_rows.cuh
+@@ -0,0 +1,181 @@
++// Fixed SM90 reference: descriptor-free bulk load, shared transpose,
++// then bulk stores to the supplied mapped-host destination. No host ABI change.
++// PTX cp.async.bulk, mbarrier and async-proxy fence semantics: see TMA_NOTES.md.
++#pragma once
++#include "writeback_abi.cuh"
++
++namespace hicache_tma {
++constexpr unsigned TILE_VECTORS = 512;  // 8 KiB, two layers, one K or V.
++constexpr unsigned LAYERS_PER_TILE = 2;
++
++struct Tile {
++  unsigned kv, layer, layers, token, tokens, vectors;
++};
++
++__device__ __forceinline__ unsigned log2_power(unsigned value) {
++#if defined(__CUDA_ARCH__)
++  return __ffs(value) - 1;
++#else
++  return __builtin_ctz(value);
++#endif
++}
++
++__device__ __forceinline__ unsigned tokens_per_tile(unsigned width) {
++  unsigned n = 1;
++  while (n < 64 && (n * 2 * LAYERS_PER_TILE * (width / 8)) <= TILE_VECTORS) n *= 2;
++  return n;
++}
++
++__device__ __forceinline__ unsigned tile_count(WritebackArgs a) {
++  return 2 * ((a.layers + 1) / 2) * (64 >> log2_power(tokens_per_tile(a.width))) * a.pages;
++}
++
++__device__ __forceinline__ Tile decode(WritebackArgs a, unsigned index) {
++  const unsigned tokens = tokens_per_tile(a.width);
++  const unsigned slice_bits = 6 - log2_power(tokens);
++  const unsigned slices = 1U << slice_bits;
++  const unsigned layer_groups = (a.layers + 1) / 2;
++  Tile t{};
++  t.vectors = a.width / 8;
++  t.tokens = tokens;
++  // Adjacent CTAs cover adjacent layer pairs of the same token slice. Keeping
++  // slices innermost would initially assign all CTAs to one layer pair at
++  // wide rows, serializing layers and scattering writes across host rows.
++  if ((layer_groups & (layer_groups - 1)) == 0) {
++    t.layer = (index & (layer_groups - 1)) * 2;
++    index >>= log2_power(layer_groups);
++  } else {
++    t.layer = (index % layer_groups) * 2;
++    index /= layer_groups;
++  }
++  t.layers = a.layers - t.layer < 2 ? 1 : 2;
++  const unsigned slice = index & (slices - 1);
++  index >>= slice_bits;
++  // Interleave K/V per page; no division by the runtime page count is needed.
++  t.kv = index & 1;
++  t.token = (index >> 1) * 64 + slice * tokens;
++  return t;
++}
++
++// These helpers are also executed by the CPU index/guard test. Only CUDA
++// instructions and CTA scheduling are replaced there, not the address mapping.
++__device__ __forceinline__ const uint4* source(WritebackArgs a, Tile t, unsigned layer) {
++  const auto* table = t.kv ? a.src_v_layers : a.src_k_layers;
++  return reinterpret_cast<const uint4*>(table[t.layer + layer]) +
++         size_t(a.src_indices[t.token]) * t.vectors;
++}
++
++__device__ __forceinline__ uint4* destination(WritebackArgs a, Tile t, unsigned token) {
++  auto* base = reinterpret_cast<uint4*>(t.kv ? a.dst_v : a.dst_k);
++  return base + (size_t(a.dst_indices[t.token + token]) * a.layers + t.layer) * t.vectors;
++}
++
++__device__ __forceinline__ void transpose(Tile t, const uint4* input, uint4* output) {
++  const unsigned count = t.layers * t.tokens * t.vectors;
++  for (unsigned i = threadIdx.x; i < count; i += blockDim.x) {
++    const unsigned vec = i % t.vectors;
++    const unsigned row = i / t.vectors;
++    const unsigned layer = row % t.layers, token = row / t.layers;
++    output[i] = input[(layer * t.tokens + token) * t.vectors + vec];
++  }
++}
++
++#if defined(__CUDA_ARCH__)
++__device__ __forceinline__ unsigned shared_address(const void* p) {
++  return static_cast<unsigned>(__cvta_generic_to_shared(p));
++}
++
++__device__ __forceinline__ void prefetch(WritebackArgs a, Tile t, uint4* input,
++                                           unsigned long long* barrier) {
++  const unsigned bar = shared_address(barrier);
++  const unsigned bytes = t.layers * t.tokens * t.vectors * 16;
++  asm volatile("mbarrier.arrive.expect_tx.shared::cta.b64 _, [%0], %1;" ::
++               "r"(bar), "r"(bytes) : "memory");
++  for (unsigned l = 0; l < t.layers; ++l) {
++    const unsigned dst = shared_address(input + l * t.tokens * t.vectors);
++    const unsigned count = t.tokens * t.vectors * 16;
++    asm volatile("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes "
++                 "[%0], [%1], %2, [%3];" ::
++                 "r"(dst), "l"(source(a, t, l)), "r"(count), "r"(bar) : "memory");
++  }
++}
++
++__device__ __forceinline__ void wait(unsigned long long* barrier, unsigned phase) {
++  asm volatile("{ .reg .pred done;\n"
++               "again: mbarrier.try_wait.parity.shared::cta.b64 done, [%0], %1;\n"
++               "@!done bra again; }" :: "r"(shared_address(barrier)), "r"(phase) : "memory");
++}
++
++__device__ __forceinline__ void flush(WritebackArgs a, Tile t, uint4* output) {
++  for (unsigned token = 0; token < t.tokens; ++token) {
++    const unsigned src = shared_address(output + token * t.layers * t.vectors);
++    const unsigned bytes = t.layers * t.vectors * 16;
++    asm volatile("cp.async.bulk.global.shared::cta.bulk_group [%0], [%1], %2;" ::
++                 "l"(destination(a, t, token)), "r"(src), "r"(bytes) : "memory");
++  }
++  asm volatile("cp.async.bulk.commit_group;" ::: "memory");
++}
++#endif
++}  // namespace hicache_tma
++
++#if defined(__CUDA_ARCH__)
++extern "C" __global__ void direct_tma_rows(WritebackArgs a) {
++  using namespace hicache_tma;
++  // Contract widths are multiples of 256 and at most 2048. The fallback keeps
++  // this implementation correct for a generic wider row without an oversized tile.
++  if (a.width > 2048) {
++    const size_t count = size_t(a.pages) * 64 * a.layers * (a.width / 8);
++    for (size_t i = size_t(blockIdx.x) * blockDim.x + threadIdx.x; i < count;
++         i += size_t(gridDim.x) * blockDim.x) {
++      const unsigned vec = i % (a.width / 8), layer = (i / (a.width / 8)) % a.layers;
++      const unsigned token = i / (a.width / 8) / a.layers;
++      const size_t s = size_t(a.src_indices[token]) * (a.width / 8) + vec;
++      const size_t d = (size_t(a.dst_indices[token]) * a.layers + layer) * (a.width / 8) + vec;
++      reinterpret_cast<uint4*>(a.dst_k)[d] = reinterpret_cast<const uint4*>(a.src_k_layers[layer])[s];
++      reinterpret_cast<uint4*>(a.dst_v)[d] = reinterpret_cast<const uint4*>(a.src_v_layers[layer])[s];
++    }
++    return;
++  }
++  const unsigned count = tile_count(a);
++  if (blockIdx.x >= count) return;
++  __shared__ __align__(16) uint4 input[2][TILE_VECTORS];
++  __shared__ __align__(16) uint4 output[2][TILE_VECTORS];
++  __shared__ __align__(8) unsigned long long barrier[2];
++  unsigned phase[2] = {0, 0};
++  if (threadIdx.x == 0) {
++    for (unsigned slot = 0; slot < 2; ++slot)
++      asm volatile("mbarrier.init.shared::cta.b64 [%0], 1;" ::
++                   "r"(shared_address(barrier + slot)) : "memory");
++    asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
++    for (unsigned slot = 0; slot < 2; ++slot) {
++      const unsigned index = blockIdx.x + slot * gridDim.x;
++      if (index < count) prefetch(a, decode(a, index), input[slot], barrier + slot);
++    }
++  }
++  unsigned iteration = 0;
++  for (unsigned index = blockIdx.x; index < count; index += gridDim.x, ++iteration) {
++    const unsigned slot = iteration & 1;
++    const Tile tile = decode(a, index);
++    if (threadIdx.x == 0) {
++      // Before output[slot] is reused, at most the OTHER slot's write may remain.
++      // Wait for full completion, not only shared-source consumption (.read).
++      // The runtime then synchronizes the context for CPU-visible completion.
++      asm volatile("cp.async.bulk.wait_group 1;" ::: "memory");
++      wait(barrier + slot, phase[slot]);
++      phase[slot] ^= 1;
++    }
++    __syncthreads();
++    transpose(tile, input[slot], output[slot]);
++    // Each producer publishes its generic shared stores to the async proxy.
++    asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
++    __syncthreads();
++    if (threadIdx.x == 0) {
++      flush(a, tile, output[slot]);
++      const unsigned next = index + 2 * gridDim.x;
++      if (next < count) prefetch(a, decode(a, next), input[slot], barrier + slot);
++    }
++  }
++  if (threadIdx.x == 0) asm volatile("cp.async.bulk.wait_group 0;" ::: "memory");
++  __syncthreads();
++}
++#endif
+--- a/tasks/hicache-page-writeback/solution/reference/plan.json
++++ b/tasks/hicache-page-writeback/solution/reference/plan.json
+@@ -2,9 +2,9 @@
+   "version": 1,
+   "default": {
+     "form": "direct",
+-    "entry": "writeback",
+-    "blocks": 32,
+-    "threads": 128
++    "entry": "direct_tma_rows",
++    "blocks": 128,
++    "threads": 32
+   },
+   "rules": [
+     {
+@@ -14,8 +14,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -25,8 +25,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -36,8 +36,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -47,8 +47,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -58,8 +58,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -69,8 +69,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -80,8 +80,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     },
+     {
+@@ -91,8 +91,8 @@
+       "execute": {
+         "form": "direct",
+         "entry": "direct_tma_rows",
+-        "blocks": 16,
+-        "threads": 128
++        "blocks": 64,
++        "threads": 32
+       }
+     }
+   ]
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -1,39 +1,17 @@
+ ## Submitted solution
+ 
+-The committed reference uses `direct_tma_rows` with one fixed 16-block,
+-128-thread launch for requests of one through eight pages, across all supported
+-layers, widths and mapping modes. Empty requests and requests of nine or more
+-pages retain the unchanged upstream b64 copy and 32x128 launch. This is a
+-predeclared public request-size policy, not selection from case timings.
+-
+-Each tile owns two adjacent layers and a power-of-two token slice of one page,
+-separately for K/V. Descriptor-free SM90 bulk loads copy source rows into shared
+-memory; CTA threads transpose them into token-major order; bulk stores write
+-contiguous layer segments to the mapped host pool. Two input/output buffer pairs
+-overlap these stages. Adjacent CTAs cover adjacent layer pairs of one token
+-slice, exposing layers concurrently and grouping writes within host rows.
+-All bytes remain opaque BF16 storage. Odd layers, generic
+-widths, boundary pages and repeated source pages use actual request indices.
+-
+-The implementation uses 32,784 bytes of static shared memory, explicit async
+-proxy fences, per-buffer transaction barriers and complete bulk-group waits
+-before reuse and exit. The unchanged trusted runtime still owns all pointers,
+-allocations, timing and final context synchronization. No host ABI is added.
++Proposed one-token host-row gather using three 8 KiB shared buffers. Bulk source
++segments arrive directly in final layer order and one bulk write emits a tile.
++No shared-memory transpose is needed. The fixed plan uses 64 x 32 for one through
++eight pages and 128 x 32 for every other request size, across all 24 original
++workloads. The baseline source, task scope and target are unchanged.
+ 
+ ## Experiments
+ 
+-This source is the single implementation selected for final GPU validation.
+-It has no hosted latency result yet. Earlier 1.0583–1.0883x measurements belong
+-to the preserved row-owned control, not this implementation.
+-
+-Local CUDA 12.8 compilation produces SM90 code with 28 registers, eight stack
+-bytes and no spills. The actual tile/address/transpose helpers pass CPU checks
+-across 152 scenarios, including complete bytes, source/mapping preservation,
+-guards, unselected data, generic dimensions and request tails. CPU copies stand
+-in for async engines: they do not establish device ordering or GPU performance.
+-
+-Reproduction: package this source and the fixed plan, then run the supplied full
+-validation. Retain every primary and large-transfer result and compare the
+-fixed simple-vector control on the same timing protocol. All original 24
+-proposal cases contribute equally, including the fifteen large transfers. No target change,
+-validation subprocess or experiment runs during packaging.
++This source has no GPU correctness or performance result. The previously
++measured 52e84ae9 source and its actual results are preserved separately under
++`measured_52e84ae9/`; its 1.02204015x aggregate does not describe this source.
++CPU byte/lifetime models and SM90 compilation are only local checks. Reproduce
++device results by packaging this exact source and plan and running full
++validation. Keep all 24 workload results, including all large transfers.
++See `TMA_NOTES.md` for the pipeline, tradeoffs, references and measurement limits.
+--- a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
++++ b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+@@ -1,16 +1,13 @@
+-// Fixed SM90 reference: descriptor-free bulk load, shared transpose,
+-// then bulk stores to the supplied mapped-host destination. No host ABI change.
+-// PTX cp.async.bulk, mbarrier and async-proxy fence semantics: see TMA_NOTES.md.
++// Local, unmeasured alternative to the measured 2-layer transpose kernel.
++// Gather layer segments directly into their final one-token host-row order.
++// PTX bulk-copy/mbarrier semantics follow NVIDIA's SM90 ISA documentation.
+ #pragma once
+ #include "writeback_abi.cuh"
+ 
+-namespace hicache_tma {
+-constexpr unsigned TILE_VECTORS = 512;  // 8 KiB, two layers, one K or V.
+-constexpr unsigned LAYERS_PER_TILE = 2;
+-
+-struct Tile {
+-  unsigned kv, layer, layers, token, tokens, vectors;
+-};
++namespace hicache_host_rows {
++constexpr unsigned TILE_VECTORS = 512;
++constexpr unsigned BUFFER_COUNT = 3;
++struct Tile { unsigned kv, layer, layers, token, vectors; };
+ 
+ __device__ __forceinline__ unsigned log2_power(unsigned value) {
+ #if defined(__CUDA_ARCH__)
+@@ -20,64 +17,62 @@
+ #endif
+ }
+ 
+-__device__ __forceinline__ unsigned tokens_per_tile(unsigned width) {
+-  unsigned n = 1;
+-  while (n < 64 && (n * 2 * LAYERS_PER_TILE * (width / 8)) <= TILE_VECTORS) n *= 2;
+-  return n;
++__device__ __forceinline__ unsigned layers_per_tile(unsigned width) {
++  const unsigned vectors = width / 8;
++  unsigned group = 1;
++  while (group < 16 && 2 * group * vectors <= TILE_VECTORS) group *= 2;
++  return group;
+ }
+ 
+ __device__ __forceinline__ unsigned tile_count(WritebackArgs a) {
+-  return 2 * ((a.layers + 1) / 2) * (64 >> log2_power(tokens_per_tile(a.width))) * a.pages;
++  const unsigned group = layers_per_tile(a.width);
++  return 2 * a.pages * 64 * ((a.layers + group - 1) >> log2_power(group));
+ }
+ 
+ __device__ __forceinline__ Tile decode(WritebackArgs a, unsigned index) {
+-  const unsigned tokens = tokens_per_tile(a.width);
+-  const unsigned slice_bits = 6 - log2_power(tokens);
+-  const unsigned slices = 1U << slice_bits;
+-  const unsigned layer_groups = (a.layers + 1) / 2;
++  const unsigned group = layers_per_tile(a.width);
++  const unsigned groups = (a.layers + group - 1) >> log2_power(group);
++  unsigned layer_group;
++  if ((groups & (groups - 1)) == 0) {
++    layer_group = index & (groups - 1);
++    index >>= log2_power(groups);
++  } else {
++    layer_group = index % groups;
++    index /= groups;
++  }
+   Tile t{};
++  t.layer = layer_group * group;
++  t.layers = a.layers - t.layer < group ? a.layers - t.layer : group;
++  t.kv = index & 1;
++  t.token = index >> 1;
+   t.vectors = a.width / 8;
+-  t.tokens = tokens;
+-  // Adjacent CTAs cover adjacent layer pairs of the same token slice. Keeping
+-  // slices innermost would initially assign all CTAs to one layer pair at
+-  // wide rows, serializing layers and scattering writes across host rows.
+-  if ((layer_groups & (layer_groups - 1)) == 0) {
+-    t.layer = (index & (layer_groups - 1)) * 2;
+-    index >>= log2_power(layer_groups);
+-  } else {
+-    t.layer = (index % layer_groups) * 2;
+-    index /= layer_groups;
+-  }
+-  t.layers = a.layers - t.layer < 2 ? 1 : 2;
+-  const unsigned slice = index & (slices - 1);
+-  index >>= slice_bits;
+-  // Interleave K/V per page; no division by the runtime page count is needed.
+-  t.kv = index & 1;
+-  t.token = (index >> 1) * 64 + slice * tokens;
+   return t;
+ }
+ 
+-// These helpers are also executed by the CPU index/guard test. Only CUDA
+-// instructions and CTA scheduling are replaced there, not the address mapping.
+-__device__ __forceinline__ const uint4* source(WritebackArgs a, Tile t, unsigned layer) {
+-  const auto* table = t.kv ? a.src_v_layers : a.src_k_layers;
+-  return reinterpret_cast<const uint4*>(table[t.layer + layer]) +
+-         size_t(a.src_indices[t.token]) * t.vectors;
++__device__ __forceinline__ size_t source_token_offset(WritebackArgs a, Tile t) {
++  return size_t(a.src_indices[t.token]) * t.vectors;
+ }
+ 
+-__device__ __forceinline__ uint4* destination(WritebackArgs a, Tile t, unsigned token) {
+-  auto* base = reinterpret_cast<uint4*>(t.kv ? a.dst_v : a.dst_k);
+-  return base + (size_t(a.dst_indices[t.token + token]) * a.layers + t.layer) * t.vectors;
++__device__ __forceinline__ const uint4* source_at_offset(WritebackArgs a, Tile t,
++                                                       unsigned layer, size_t offset) {
++  const auto* table = t.kv ? a.src_v_layers : a.src_k_layers;
++  return reinterpret_cast<const uint4*>(table[t.layer + layer]) + offset;
+ }
+ 
+-__device__ __forceinline__ void transpose(Tile t, const uint4* input, uint4* output) {
+-  const unsigned count = t.layers * t.tokens * t.vectors;
+-  for (unsigned i = threadIdx.x; i < count; i += blockDim.x) {
+-    const unsigned vec = i % t.vectors;
+-    const unsigned row = i / t.vectors;
+-    const unsigned layer = row % t.layers, token = row / t.layers;
+-    output[i] = input[(layer * t.tokens + token) * t.vectors + vec];
+-  }
++__device__ __forceinline__ const uint4* source(WritebackArgs a, Tile t, unsigned layer) {
++  return source_at_offset(a, t, layer, source_token_offset(a, t));
++}
++
++__device__ __forceinline__ uint4* destination(WritebackArgs a, Tile t) {
++  auto* base = reinterpret_cast<uint4*>(t.kv ? a.dst_v : a.dst_k);
++  return base + (size_t(a.dst_indices[t.token]) * a.layers + t.layer) * t.vectors;
++}
++
++__device__ __forceinline__ unsigned next_slot(unsigned slot) {
++  return slot == 2 ? 0 : slot + 1;
++}
++__device__ __forceinline__ unsigned prefetch_slot(unsigned slot) {
++  return slot == 0 ? 2 : slot - 1;
+ }
+ 
+ #if defined(__CUDA_ARCH__)
+@@ -85,18 +80,23 @@
+   return static_cast<unsigned>(__cvta_generic_to_shared(p));
+ }
+ 
+-__device__ __forceinline__ void prefetch(WritebackArgs a, Tile t, uint4* input,
+-                                           unsigned long long* barrier) {
++__device__ __forceinline__ void prefetch(WritebackArgs a, Tile t, uint4* buffer,
++                                         unsigned long long* barrier) {
+   const unsigned bar = shared_address(barrier);
+-  const unsigned bytes = t.layers * t.tokens * t.vectors * 16;
++  const unsigned bytes = t.layers * t.vectors * 16;
++  // Every layer segment belongs to the same immutable source token. Keep its
++  // offset outside the DMA loop so the asm memory clobber cannot force a fresh
++  // index-table load and offset multiplication for each segment.
++  const size_t token_offset = source_token_offset(a, t);
+   asm volatile("mbarrier.arrive.expect_tx.shared::cta.b64 _, [%0], %1;" ::
+                "r"(bar), "r"(bytes) : "memory");
+-  for (unsigned l = 0; l < t.layers; ++l) {
+-    const unsigned dst = shared_address(input + l * t.tokens * t.vectors);
+-    const unsigned count = t.tokens * t.vectors * 16;
++  for (unsigned layer = 0; layer < t.layers; ++layer) {
++    const unsigned dst = shared_address(buffer + layer * t.vectors);
++    const unsigned count = t.vectors * 16;
+     asm volatile("cp.async.bulk.shared::cta.global.mbarrier::complete_tx::bytes "
+                  "[%0], [%1], %2, [%3];" ::
+-                 "r"(dst), "l"(source(a, t, l)), "r"(count), "r"(bar) : "memory");
++                 "r"(dst), "l"(source_at_offset(a, t, layer, token_offset)),
++                 "r"(count), "r"(bar) : "memory");
+   }
+ }
+ 
+@@ -106,76 +106,63 @@
+                "@!done bra again; }" :: "r"(shared_address(barrier)), "r"(phase) : "memory");
+ }
+ 
+-__device__ __forceinline__ void flush(WritebackArgs a, Tile t, uint4* output) {
+-  for (unsigned token = 0; token < t.tokens; ++token) {
+-    const unsigned src = shared_address(output + token * t.layers * t.vectors);
+-    const unsigned bytes = t.layers * t.vectors * 16;
+-    asm volatile("cp.async.bulk.global.shared::cta.bulk_group [%0], [%1], %2;" ::
+-                 "l"(destination(a, t, token)), "r"(src), "r"(bytes) : "memory");
+-  }
++__device__ __forceinline__ void flush(WritebackArgs a, Tile t, const uint4* buffer) {
++  const unsigned bytes = t.layers * t.vectors * 16;
++  asm volatile("cp.async.bulk.global.shared::cta.bulk_group [%0], [%1], %2;" ::
++               "l"(destination(a, t)), "r"(shared_address(buffer)), "r"(bytes) : "memory");
+   asm volatile("cp.async.bulk.commit_group;" ::: "memory");
+ }
+ #endif
+-}  // namespace hicache_tma
++} // namespace hicache_host_rows
+ 
+ #if defined(__CUDA_ARCH__)
+ extern "C" __global__ void direct_tma_rows(WritebackArgs a) {
+-  using namespace hicache_tma;
+-  // Contract widths are multiples of 256 and at most 2048. The fallback keeps
+-  // this implementation correct for a generic wider row without an oversized tile.
+-  if (a.width > 2048) {
+-    const size_t count = size_t(a.pages) * 64 * a.layers * (a.width / 8);
++  using namespace hicache_host_rows;
++  // Preserve a generic wide-row path beyond the task's declared width range.
++  if (a.width > 4096) {
++    const size_t vectors = a.width / 8;
++    const size_t count = size_t(a.pages) * 64 * a.layers * vectors;
+     for (size_t i = size_t(blockIdx.x) * blockDim.x + threadIdx.x; i < count;
+          i += size_t(gridDim.x) * blockDim.x) {
+-      const unsigned vec = i % (a.width / 8), layer = (i / (a.width / 8)) % a.layers;
+-      const unsigned token = i / (a.width / 8) / a.layers;
+-      const size_t s = size_t(a.src_indices[token]) * (a.width / 8) + vec;
+-      const size_t d = (size_t(a.dst_indices[token]) * a.layers + layer) * (a.width / 8) + vec;
+-      reinterpret_cast<uint4*>(a.dst_k)[d] = reinterpret_cast<const uint4*>(a.src_k_layers[layer])[s];
+-      reinterpret_cast<uint4*>(a.dst_v)[d] = reinterpret_cast<const uint4*>(a.src_v_layers[layer])[s];
++      const unsigned vec = i % vectors, layer = (i / vectors) % a.layers;
++      const unsigned token = i / vectors / a.layers;
++      const size_t src = size_t(a.src_indices[token]) * vectors + vec;
++      const size_t dst = (size_t(a.dst_indices[token]) * a.layers + layer) * vectors + vec;
++      reinterpret_cast<uint4*>(a.dst_k)[dst] = reinterpret_cast<const uint4*>(a.src_k_layers[layer])[src];
++      reinterpret_cast<uint4*>(a.dst_v)[dst] = reinterpret_cast<const uint4*>(a.src_v_layers[layer])[src];
+     }
+     return;
+   }
++  // Only the DMA leader uses shared memory; no cooperative transpose remains.
++  if (threadIdx.x != 0) return;
+   const unsigned count = tile_count(a);
+   if (blockIdx.x >= count) return;
+-  __shared__ __align__(16) uint4 input[2][TILE_VECTORS];
+-  __shared__ __align__(16) uint4 output[2][TILE_VECTORS];
+-  __shared__ __align__(8) unsigned long long barrier[2];
+-  unsigned phase[2] = {0, 0};
+-  if (threadIdx.x == 0) {
+-    for (unsigned slot = 0; slot < 2; ++slot)
+-      asm volatile("mbarrier.init.shared::cta.b64 [%0], 1;" ::
+-                   "r"(shared_address(barrier + slot)) : "memory");
+-    asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
+-    for (unsigned slot = 0; slot < 2; ++slot) {
+-      const unsigned index = blockIdx.x + slot * gridDim.x;
+-      if (index < count) prefetch(a, decode(a, index), input[slot], barrier + slot);
+-    }
++  __shared__ __align__(16) uint4 buffer[BUFFER_COUNT][TILE_VECTORS];
++  __shared__ __align__(8) unsigned long long barrier[BUFFER_COUNT];
++  for (unsigned slot = 0; slot < BUFFER_COUNT; ++slot)
++    asm volatile("mbarrier.init.shared::cta.b64 [%0], 1;" ::
++                 "r"(shared_address(barrier + slot)) : "memory");
++  asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
++  for (unsigned slot = 0; slot < 2; ++slot) {
++    const unsigned index = blockIdx.x + slot * gridDim.x;
++    if (index < count) prefetch(a, decode(a, index), buffer[slot], barrier + slot);
+   }
+-  unsigned iteration = 0;
+-  for (unsigned index = blockIdx.x; index < count; index += gridDim.x, ++iteration) {
+-    const unsigned slot = iteration & 1;
++  unsigned slot = 0, phases = 0;
++  for (unsigned index = blockIdx.x; index < count; index += gridDim.x) {
+     const Tile tile = decode(a, index);
+-    if (threadIdx.x == 0) {
+-      // Before output[slot] is reused, at most the OTHER slot's write may remain.
+-      // Wait for full completion, not only shared-source consumption (.read).
+-      // The runtime then synchronizes the context for CPU-visible completion.
+-      asm volatile("cp.async.bulk.wait_group 1;" ::: "memory");
+-      wait(barrier + slot, phase[slot]);
+-      phase[slot] ^= 1;
+-    }
+-    __syncthreads();
+-    transpose(tile, input[slot], output[slot]);
+-    // Each producer publishes its generic shared stores to the async proxy.
++    wait(barrier + slot, (phases >> slot) & 1);
++    phases ^= 1U << slot;
+     asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
+-    __syncthreads();
+-    if (threadIdx.x == 0) {
+-      flush(a, tile, output[slot]);
+-      const unsigned next = index + 2 * gridDim.x;
+-      if (next < count) prefetch(a, decode(a, next), input[slot], barrier + slot);
+-    }
++    flush(a, tile, buffer[slot]);
++    // The next prefetch reuses the PREVIOUS output's buffer. With the current
++    // write committed, wait_group 1 completes that older write before reuse.
++    // The third buffer retains two prefetched inputs without a shared transpose.
++    asm volatile("cp.async.bulk.wait_group 1;" ::: "memory");
++    const unsigned next = index + 2 * gridDim.x;
++    const unsigned reuse = prefetch_slot(slot);
++    if (next < count) prefetch(a, decode(a, next), buffer[reuse], barrier + reuse);
++    slot = next_slot(slot);
+   }
+-  if (threadIdx.x == 0) asm volatile("cp.async.bulk.wait_group 0;" ::: "memory");
+-  __syncthreads();
++  asm volatile("cp.async.bulk.wait_group 0;" ::: "memory");
+ }
+ #endif
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -153,3 +153,23 @@
+ an environment error before any submission test. It is not something to fix in
+ submitted kernel code. Report environment errors separately from a failed copy
+ or a slow implementation.
++
++## Independent baseline stability
++
++Before and after each measured L/D geometry, a separate worker loads the trusted
++baseline into both module slots. No submitted module is loaded in that worker.
++It uses the largest measured page count for that geometry, contiguous mappings,
++two checked warm-up pairs and twelve checked timed pairs, balanced by order.
++Every call gets fresh non-answer output and full source/output/mapping checks.
++The baseline controls and all raw call timings remain in the report.
++
++Fixed bounds reject a control with identity deviation above 1%, log-ratio IQR
++above log(1.02), or more than 20% of either module's calls above 1.5 times its
++minimum. The complete control aggregate must also be within 0.3% of unity.
++These conditions depend only on trusted baseline calls, never the submission's
++latency or achieved improvement. Either sign is treated symmetrically. A failed
++control refuses the entire environment before a result is written; it does not
++remove individual samples, choose favorable cases, or turn failure into zero.
++The ordinary candidate timing, correctness oracle and equal case weights remain
++unchanged. This guard detects fixed types of instability; its presence is not
++device-performance evidence or proof of optimization headroom.
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -42,7 +42,7 @@
+ 
+ 
+ class EnvironmentUnsupported(EnvironmentFailure):
+-    """Only the pre-submission admission probes may request a fresh sandbox."""
++    """Trusted admission or independent baseline stability refused this node."""
+ 
+ 
+ def require_gen5_x16(probes):
+@@ -503,6 +503,51 @@
+     return result
+ 
+ 
++def run_identity_stability(l, d, pages, baseline, baseline_plan, directory,
++                           settings, deadline, report, phase):
++    """Execute trusted code in BOTH slots, with no submitted module loaded."""
++    from fixtures import make_fixture
++    from stability import CONTROL_PAIRS, CONTROL_WARMUPS, summarize_identity
++    label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
++    control_directory = directory / label
++    control_directory.mkdir(mode=0o755)
++    record = {"L": l, "D": d, "pages": pages, "mapping": "contiguous",
++              "phase": phase, "trusted_only": True, "warmup_pairs": [], "pairs": []}
++    report.setdefault("stability_controls", []).append(record)
++    worker = None
++    try:
++        worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
++        for repetition in range(CONTROL_WARMUPS + CONTROL_PAIRS):
++            seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
++            seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
++            fixture = make_fixture(l, d, pages, "contiguous", seed,
++                                   report["stability_mapping_bucket"])
++            order = (0, 1) if repetition % 2 == 0 else (1, 0)
++            values = {}
++            for module in order:
++                worker.prepare(fixture)
++                seconds = worker.timed_call(module, baseline_plan, pages)
++                checks = worker.inspect(fixture)
++                values[str(module)] = {"seconds": seconds, **checks}
++            destination = "warmup_pairs" if repetition < CONTROL_WARMUPS else "pairs"
++            record[destination].append({"seed": seed, "order": list(order), "runs": values})
++            del fixture
++            atomic_json(REPORTS / "details.json", report)
++        record["worker"] = worker.diagnostics()
++        record["summary"] = summarize_identity(record["pairs"])
++        atomic_json(REPORTS / "details.json", report)
++        if not record["summary"]["passed"]:
++            raise EnvironmentUnsupported("Trusted baseline stability failed: " +
++                                         "; ".join(record["summary"]["reasons"]))
++    except InvalidSubmission as exc:
++        raise EnvironmentFailure(f"Trusted identity copy failed: {exc}") from exc
++    finally:
++        if worker:
++            worker.close()
++        for log in control_directory.glob("worker-*.log"):
++            (REPORTS / (label + "-" + log.name)).write_bytes(log.read_bytes())
++
++
+ def run_evaluation(submission, quick, report):
+     # Import runtime dependencies after main has cleared stale result files.
+     import numpy as np
+@@ -535,6 +580,12 @@
+                   documentation=summary_diagnostics(submission),
+                   submission_sha256=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
+                   cpu_affinity=sorted(os.sched_getaffinity(0)))
++    report["timing_representative"] = True
++    report["stability_mapping_bucket"] = suite["mapping_bucket"]
++    stability_pages = {}
++    for l, d, pages, kind, measured in selected_cases:
++        if measured:
++            stability_pages[l, d] = max(stability_pages.get((l, d), 0), pages)
+     report["placement"] = [line for line in Path("/proc/self/status").read_text().splitlines()
+                            if line.startswith(("Cpus_allowed_list:", "Mems_allowed_list:"))]
+     # Each fixture seed is recorded for replay.
+@@ -571,12 +622,21 @@
+                 (REPORTS / "candidate-compile.log").write_bytes(log.read_bytes())
+         worker = None
+         geometry = None
++        active_stability = None
+         try:
+             for case_index, (l, d, pages, kind, measured) in enumerate(selected_cases):
+                 if geometry != (l, d):
+                     if worker:
+                         worker.close()
+                         worker = None
++                    if active_stability is not None:
++                        run_identity_stability(*active_stability, baseline, baseline_plan,
++                                               directory, settings, deadline, report, "after")
++                        active_stability = None
++                    if measured:
++                        active_stability = (l, d, stability_pages[l, d])
++                        run_identity_stability(*active_stability, baseline, baseline_plan,
++                                               directory, settings, deadline, report, "before")
+                     worker = Worker(l, d, baseline, candidate, directory, settings, deadline)
+                     worker.execution_budget = execution_budget
+                     geometry = (l, d)
+@@ -634,6 +694,16 @@
+                     record["payload_bytes"] = 2 * l * pages * PAGE * d * 2
+                     record["order_medians"] = order_medians
+                 print(f"Checked {case_index + 1}/{len(selected_cases)}: L={l} D={d} pages={pages} {kind}", flush=True)
++            if worker:
++                worker.close()
++                worker = None
++            if active_stability is not None:
++                run_identity_stability(*active_stability, baseline, baseline_plan,
++                                       directory, settings, deadline, report, "after")
++            from stability import summarize_controls
++            report["stability_summary"] = summarize_controls(report["stability_controls"])
++            if not report["stability_summary"]["passed"]:
++                raise EnvironmentUnsupported("Trusted aggregate identity stability exceeds 0.3%")
+         finally:
+             if worker:
+                 worker.close()
+@@ -712,7 +782,9 @@
+                 print(report["error"], file=sys.stderr)
+                 return 1
+         atomic_json(REPORTS / ("quick.json" if args.quick else "reward.json"), feedback if args.quick else result)
+-        print(json.dumps({"mode": "quick" if args.quick else "full", **feedback}))
++        print(json.dumps({"mode": "quick" if args.quick else "full", **feedback,
++                          "timing_representative": report.get("timing_representative", True),
++                          "hardware_warning": report.get("pcie_link_warning")}))
+         return 0
+ 
+ 
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/stability.py
+@@ -0,0 +1,49 @@
++"""Fixed checks on trusted baseline-only controls, independent of submissions."""
++import math
++import statistics
++
++CONTROL_PAIRS = 12
++CONTROL_WARMUPS = 2
++MAX_CASE_DEVIATION = .01
++MAX_AGGREGATE_DEVIATION = .003
++MAX_LOG_IQR = math.log(1.02)
++SLOW_FACTOR = 1.5
++MAX_SLOW_FRACTION = .20
++
++
++def summarize_identity(pairs):
++    from timing_stats import summarize_pairs
++    if len(pairs) != CONTROL_PAIRS:
++        raise ValueError("Incomplete trusted identity control")
++    summary = summarize_pairs(pairs)
++    ratios = [math.log(p["runs"]["0"]["seconds"] / p["runs"]["1"]["seconds"])
++              for p in pairs]
++    quartiles = statistics.quantiles(ratios, n=4, method="inclusive")
++    slow = {}
++    for module in ("0", "1"):
++        values = [p["runs"][module]["seconds"] for p in pairs]
++        minimum = min(values)
++        slow[module] = sum(value > SLOW_FACTOR * minimum for value in values) / len(values)
++    reasons = []
++    if abs(summary["speedup"] - 1) > MAX_CASE_DEVIATION:
++        reasons.append("trusted identity differs from unity by more than 1%")
++    if quartiles[2] - quartiles[0] > MAX_LOG_IQR:
++        reasons.append("trusted identity log-ratio dispersion exceeds the fixed bound")
++    if any(fraction > MAX_SLOW_FRACTION for fraction in slow.values()):
++        reasons.append("trusted baseline latency has a sustained second mode")
++    return {"passed": not reasons, "reasons": reasons,
++            "speedup": summary["speedup"], "order_medians": summary["order_medians"],
++            "log_iqr": quartiles[2] - quartiles[0], "slow_fraction": slow,
++            "thresholds": {"case_deviation": MAX_CASE_DEVIATION,
++                "aggregate_deviation": MAX_AGGREGATE_DEVIATION,
++                "log_iqr": MAX_LOG_IQR, "slow_factor": SLOW_FACTOR,
++                "slow_fraction": MAX_SLOW_FRACTION}}
++
++
++def summarize_controls(controls):
++    if not controls or any(not c["summary"]["passed"] for c in controls):
++        return {"passed": False, "reason": "missing or failed trusted identity control"}
++    speedup = math.exp(statistics.mean(math.log(c["summary"]["speedup"]) for c in controls))
++    return {"passed": abs(speedup - 1) <= MAX_AGGREGATE_DEVIATION,
++            "speedup": speedup, "signed_deviation": speedup - 1,
++            "threshold": MAX_AGGREGATE_DEVIATION}
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -58,14 +58,34 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "dedicated-wake-trimmed-log-v1",
++        "version": "trusted-identity-guard-v2",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+             ast.dump(timed_worker, include_attributes=False).encode()).hexdigest(),
+     }
++    class NormalizeLinkAdmission(ast.NodeTransformer):
++        # The development image warns on a different PCIe link; the protected
++        # image refuses it. Bind all other supervisor logic to the receipt.
++        def visit_Expr(self, node):
++            if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
++                    and node.value.func.id == "require_gen5_x16"):
++                return None
++            return self.generic_visit(node)
++
++        def visit_Try(self, node):
++            if (len(node.body) == 1 and isinstance(node.body[0], ast.Expr)
++                    and isinstance(node.body[0].value, ast.Call)
++                    and isinstance(node.body[0].value.func, ast.Name)
++                    and node.body[0].value.func.id == "require_gen5_x16"):
++                return None
++            return self.generic_visit(node)
++
++    normalized = NormalizeLinkAdmission().visit(supervisor)
++    receipt["supervisor_sha256"] = hashlib.sha256(
++        ast.dump(normalized, include_attributes=False).encode()).hexdigest()
+     receipt["sha256"] = hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest()
+     return receipt

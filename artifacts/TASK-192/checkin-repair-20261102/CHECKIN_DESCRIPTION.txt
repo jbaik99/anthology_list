@@ -1,0 +1,82 @@
+TASK-192 / PR #297 — implementation update and evidence
+
+Published source: 07b45221b9736d92b4ed04b423fc5e3773042618.
+GitHub static/whitespace checks passed in workflow 41335905523. Automatic no-op
+dispatched by 41336006866 passed in collector workflow 41336291142: the empty
+submission was rejected with reward 0.0 / invalid 1. Final baseline and latest
+QA are not claimed.
+
+Scope and protections
+The approved original matrix remains intact: 24 equally weighted cases,
+including all 15 large cases. The SGLang starter kernel and launch remain
+unchanged. Every timed call starts from fresh non-answer destination contents,
+and its complete output is compared with the CPU-owned byte oracle. Timing,
+reference memory, the no-copy negative control and UVM access protection remain
+in place. The target, estimator, sample counts and control thresholds are not
+changed to make this revision pass.
+
+Implementation change
+The repair based on d91561efd preserves the measured SM-output implementation,
+its cached addresses, input producer loop, fixed 256x128 plan and two 16 KiB
+shared buffers. For non-bulk input, each thread now drains only the vectors it
+filled after waiting for its own copies. This removes two CTA-wide barriers per
+tile in 21 of 24 cases, including 12 large cases. The three wide-row bulk-input
+cases retain the necessary publication/reuse barriers. There is no baseline
+fallback, PCI-address selection or host-class performance filter.
+
+Host compatibility
+The setup healthcheck checks the assigned device for the same physical Gen5
+x16 requirement used by protected timing before the optimization session starts.
+It does not create a CUDA context or allocation. VM-like and ordinary PCI
+addresses are accepted under the same link rule. CPU tests cover device selection
+and supported/unsupported links; hosted replacement after a failed healthcheck
+has not been demonstrated.
+
+Driver 580.126.16 is added only after a source audit of the official proprietary
+package, official open source archive and pinned upstream commit. The guard
+still enforces HMM-disable, rejects unknown flags/version mismatches and requires
+all per-process GPU access probes. Source-audit details are retained in
+solution/provenance/UVM_UPSTREAM_AUDIT.md.
+
+Measured performance and limits
+The latest completed reference evidence is collection 41328001336 on d91561efd:
+https://github.com/anthology-research/inference-optimization-1/actions/runs/41328001336
+Three Gen5 evaluations measured 1.0141186377x, 1.0266462440x and 1.0305452537x.
+A fourth completed evaluation was Gen4 and is labelled non-representative.
+Validation 2 was refused before any case on unaudited driver 580.126.16; Test 2
+did not start. The collection is incomplete. All four completed evaluations
+passed full byte checks and fourteen identity controls.
+
+Those results measure the preceding source, not the new ownership change.
+The earlier af936cb result of 0.911076x on the 00:09.0 host is retained; it is
+not excluded because identity controls passed or because the host was a VM.
+d91561efd has no result on that host class. The existing evidence does not
+establish the 1.05x target or a current-protocol advantage over simple
+vectorization. Passing starter identity controls alone does not establish
+candidate-specific repeatability. REFERENCE_RESULTS.md records these limits
+alongside the measured source hashes and individual results.
+
+Local checks
+All 185 CPU regression tests passed without failures or skips. The actual
+submitted helpers passed 47 CPU byte/ownership scenarios, including
+all 24 full payloads, independent thread progress and four failing negative
+controls. The SM90 module compiles with 56 registers, 32,784 shared bytes, zero
+stack/spills, no external device symbols and no module-level global/constant
+storage. The starter's machine-code section remains byte-identical. These are
+correctness and compilation checks, not new GPU latency measurements.
+
+Reward-output disposition
+TASK_REQUIREMENTS.md requires equivalent clipped numeric reward outputs from
+both evaluators. Those outputs are retained. Agent instructions and printed
+engineering feedback omit the reward formula and held-out construction.
+AUTHOR_NOTES.md links the exact contract and the same human reviewer's
+dispositions in PR #156 and PR #286; those decisions are supporting precedent,
+not approval of PR #297.
+
+Submission status
+This is a prepared status description, not a submitted Check-in. Current-source
+official baseline and latest QA receipts must be attached before claiming their
+completion. The performance findings require a human decision on the retained
+evidence and remaining optimization range; they are not relabelled as resolved
+by CPU checks, a target change or prose. No PR-body edit, profile switch,
+additional reference dispatch or platform-status change accompanies this draft.

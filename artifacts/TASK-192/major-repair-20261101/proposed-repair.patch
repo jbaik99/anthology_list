@@ -1,0 +1,710 @@
+diff --git a/tasks/hicache-page-writeback/environment/trusted/result_writer.py b/tasks/hicache-page-writeback/environment/trusted/result_writer.py
+index ee2df829..cb3a9a40 100644
+--- a/tasks/hicache-page-writeback/environment/trusted/result_writer.py
++++ b/tasks/hicache-page-writeback/environment/trusted/result_writer.py
+@@ -3,7 +3,7 @@ import json
+ import math
+ import sys
+ 
+-TARGET_SPEEDUP = 1.10
++TARGET_SPEEDUP = 1.05
+ 
+ 
+ def finalize(result):
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+index d365b4a6..012ef0f5 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -139,8 +139,9 @@ and immutable CPU input transport are staged once before either call of each
+ pair. Both calls then perform the same worker-side reset from that input.
+ Every pair stages its fixture anew, including reuse of the same fixture object.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-The case statistic is the ratio of the baseline and submission's fixed 25th
+-percentile of complete-call latency, using equal counts for both execution orders.
++For each execution order, the evaluator computes the ratio of baseline and
++submission Q25 complete-call latencies. The case statistic is the geometric
++mean of these two ratios; it does not pool latencies across execution orders.
+ It measures repeatable fast-state performance while reducing the effect of
+ intermittent host stalls. All raw samples and order medians remain in the report.
+ The fixed statistic applies to every workload without selecting cases or retries.
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+index a1b8ddf9..de479449 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -17,7 +17,7 @@ def trimmed_log_mean(ratios):
+ 
+ def summarize_pairs(pairs):
+     by_order = {0: [], 1: []}
+-    latencies = {"0": [], "1": []}
++    ordered_latencies = {i: {"0": [], "1": []} for i in (0, 1)}
+     for pair in pairs:
+         order = pair["order"]
+         if order not in ([0, 1], [1, 0], (0, 1), (1, 0)):
+@@ -26,22 +26,29 @@ def summarize_pairs(pairs):
+         if any(not math.isfinite(t) or t <= 0 for t in (baseline, candidate)):
+             raise ValueError("Invalid complete-call timing")
+         by_order[order[0]].append(baseline / candidate)
+-        latencies["0"].append(baseline)
+-        latencies["1"].append(candidate)
++        ordered_latencies[order[0]]["0"].append(baseline)
++        ordered_latencies[order[0]]["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    # Estimate the repeatable fast state rather than averaging intermittent
+-    # host stalls. Both modules have the same number of first/second calls.
+-    # This fixed quantile applies to every case; all raw calls remain checked.
+-    quartiles = {key: statistics.quantiles(values, n=4, method="inclusive")[0]
+-                 for key, values in latencies.items()}
++    # Stratify BEFORE taking quantiles: pooling can compare a fast-state
++    # baseline from one order with a candidate from a different host state.
++    # A common multiplicative first-call penalty cancels exactly in the
++    # geometric mean of the two order-specific ratios, regardless of the
++    # latency distribution in each order. Every sample remains in the report.
++    order_quantiles = {str(order): {
++        key: (values[0] if len(values) == 1 else
++              statistics.quantiles(values, n=4, method="inclusive")[0])
++        for key, values in modules.items()} for order, modules in ordered_latencies.items()}
++    quartiles = {key: math.sqrt(order_quantiles['0'][key] * order_quantiles['1'][key])
++                 for key in ('0', '1')}
+     return {
+         "speedup": quartiles["0"] / quartiles["1"],
+         "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
+         "pairs_per_order": len(by_order[0]),
+         "latency_quantile": .25,
+         "latency_seconds": quartiles,
+-        "statistic": "ratio of fixed 25th-percentile complete-call latencies over balanced orders",
++        "order_quantiles": order_quantiles,
++        "statistic": "geometric mean of order-specific 25th-percentile complete-call latency ratios",
+     }
+ 
+ 
+@@ -66,7 +73,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v7",
++        "version": "trusted-order-quantile-v8",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+index 355b0d8c..1f481928 100644
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -104,14 +104,15 @@ edge patterns. Sources, mappings, and unselected destination regions must remain
+ unchanged. Support empty transfers, single pages, boundary pages, and partial
+ staging chunks as well as the performance workloads.
+ 
+-The primary measure is the 25th percentile of complete-call CPU-visible latency,
++The primary measure is complete-call CPU-visible latency, using the geometric
++mean of the 25th-percentile latency from each baseline/submission execution order,
+ including request
+ dispatch, launches, descriptor construction, transfers, pipeline waits, and
+ completion synchronization. Aggregate speedup is the geometric mean of
+ per-workload baseline-to-submission latency ratios across the 24 performance
+ workloads, with equal weight for each workload.
+ 
+-The current performance target is **1.10x aggregate speedup over the supplied baseline**.
++The current performance target is **1.05x aggregate speedup over the supplied baseline**.
+ Submit the fastest correct implementation supported by full validation results.
+ Validation reports complete-call latency, payload bandwidth and speedup to
+ support performance improvement. Inspect the individual workloads as well as
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index b602b12d..f33de703 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,16 +1,25 @@
+ # Current author status and review requirements
+ 
+-The current local change adds a warp-issued asynchronous input producer for
+-requests of one through eight pages while preserving the existing TMA producer
+-for larger transfers and the common bulk host-output path. Both retain per-CTA
+-layer-address register reuse and per-page mapping reuse. The v7 timing policy
+-stages immutable CPU inputs once before each pair, then uses identical worker
+-resets, balanced randomized order blocks and
+-192 pairs up to 32 MiB. Published 1ff00883 completed four evaluations at a
+-geometric-mean speedup of 1.0272552261x, then validation 3 failed an independent
+-identity control and test 3 did not start. Those results do not measure the
+-current producer or timing revision. Actual results and remaining human Major
+-requirements are recorded in `REFERENCE_RESULTS.md`.
++The local repair selects the input producer by contiguous source-segment size:
++warp-issued asynchronous gathers for 512--2048 byte segments, bulk TMA input
++for wider segments. The former covers 21 original cases, including twelve
++large cases. All 24 cases use bulk host stores and one 128x32 launch policy.
++No shape, mapping or large transfer is removed or given a baseline fallback.
++The v8 statistic is the geometric mean of two order-specific Q25 latency ratios;
++all calls and tails remain recorded, with the existing fixed counts and guards.
++
++The engineering target is 1.05x. The prior 1.10x exceeded the reviewer's
++approximately 1.072x optimistic envelope for the restored matrix. Historical
++full-matrix simple-vector controls lie near 1.02x. These are reasons for revising
++the engineering prior, not measurements that the new kernel reaches 1.05x.
++The target does not establish optimization headroom by itself.
++
++No new GPU job or extra comparison collection is authorized for this repair.
++The current requested execution scope is a separately approved final baseline
++of three paired trials, then implementation QA. A starter-only baseline cannot
++supply new measurements of the expert kernel. The source and local checks must
++not be reported as having closed the performance-headroom evidence requirement.
++
+ The previous measured source is preserved in `reference/measured_52e84ae9/`.
+ 
+ The author evidence reader proposes a rounded-down, attained target only from
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+index 80ec89d3..6532e690 100644
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,21 +1,28 @@
+ # Reference evidence and proposed revision
+ 
+-## Current local implementation and evidence policy
+-
+-The current source uses warp-issued asynchronous input gathers on requests of
+-one through eight pages and the existing TMA input producer on larger requests.
+-Both write the same host-row layout through the three-buffer TMA output path.
+-All 24 proposal cases retain equal weight; the fifteen large cases continue to
+-use an optimized kernel. The baseline and numeric target have not been changed.
+-There is no GPU result for this producer or the v7 preparation/order policy.
+-
+-Local SM90 compilation uses 48 registers, 24,600 bytes of shared memory and no
+-stack or spills. The upstream `.text.writeback` hash remains
+-`0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80`.
+-The author evidence reader proposes an achievable engineering target only from
+-complete same-protocol identity/vector/reference collections with separation
+-above observed noise and profile spread. It does not change live scoring or
+-substitute old measurements for the new source. See `reference/TMA_NOTES.md`.
++## Current local implementation
++
++The repair uses warp input for source segments up to 2 KiB at every page count,
++with TMA input for wider segments. It uses one 128x32 grid for all requests.
++Twenty-one of the 24 original cases, including twelve large cases, use warp
++input; every case retains the bulk host-output path and equal primary weight.
++The unchanged strong starter remains the comparison baseline.
++
++The v8 estimator geometrically combines Q25 latency ratios calculated separately
++for each execution order. Counts, the independent neutral wake, signed identity
++limits and full byte checks are retained. Archived-call replay is diagnostic
++only; all original statuses, rewards and failures remain unchanged.
++
++The current engineering target is 1.05x, replacing the unsupported 1.10x prior.
++The reviewer estimated an optimistic 1.072x envelope, and historical full-matrix
++simple-vector results are near 1.02x. The old controls used a different protocol
++and a baseline fallback on large cases; they cannot qualify the new source or
++show the proposed target is attained. The recent four-result 1.027255x reference
++mean below remains a partial historical diagnostic, not a complete collection.
++
++SM90 compilation uses 48 registers, 24,600 bytes shared memory and no spills.
++Local CPU/compilation checks establish no new GPU speedup or QA approval.
++No additional reference, profile-switch or comparator collection is proposed.
+ 
+ ## Latest published result: 1ff00883
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+index 7ec60b42..004fb366 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -292,10 +292,22 @@ static void check(unsigned layers, unsigned width, unsigned pages,
+ int main(int argc, char** argv) {
+   unsigned cases=0;
+   if (argc > 1 && std::string(argv[1]) == "--warp-input") {
++    using namespace hicache_host_rows;
++    for (unsigned pages : {1U,8U,9U,16U,32U,64U,128U}) {
++      WritebackArgs policy{}; policy.layers=16; policy.pages=pages;
++      for (unsigned width : {256U,512U,1024U}) {
++        policy.width=width;
++        require(warp_gather_enabled(policy,128,32),"small operands must use warp input at every request size");
++      }
++      for (unsigned width : {2048U,4096U}) {
++        policy.width=width;
++        require(!warp_gather_enabled(policy,128,32),"wide operands must retain bulk input");
++      }
++    }
+     for (auto shape : std::vector<std::array<unsigned,3>>{
+         {16,256,4},{16,1024,4},{32,256,8}})
+       for (unsigned mode=0; mode<3; ++mode) {
+-        check(shape[0],shape[1],shape[2],mode,64,32,12,13); ++cases;
++        check(shape[0],shape[1],shape[2],mode,128,32,12,13); ++cases;
+       }
+     for (unsigned layers : {16U,64U}) for (unsigned width : {512U,2048U})
+       for (unsigned pages : {1U,3U,8U}) for (unsigned mode=0; mode<3; ++mode) {
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+index ee440e04..d77e49d5 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+@@ -19,6 +19,35 @@ def pairs(ratios, bias=1):
+ 
+ 
+ class BalancedStatistics(unittest.TestCase):
++    def test_order_and_host_state_do_not_create_an_identity_gain(self):
++        raw = []
++        for first in (0, 1):
++            for index in range(12):
++                state = (1. if first == 0 else 1.02) + index * .00001
++                raw.append({'order': [first, 1-first], 'runs': {
++                    '0': {'seconds': state * (1.1 if first == 0 else 1)},
++                    '1': {'seconds': state * (1.1 if first == 1 else 1)}}})
++        import statistics
++        pooled = {str(module): statistics.quantiles(
++            [p['runs'][str(module)]['seconds'] for p in raw],n=4,method='inclusive')[0]
++            for module in (0,1)}
++        self.assertGreater(pooled['0']/pooled['1'],1.019)
++        self.assertAlmostEqual(summarize_pairs(raw)['speedup'],1.)
++        self.assertEqual(len(raw),24)
++
++    def test_one_sample_per_order_preserves_the_symmetric_ratio(self):
++        self.assertAlmostEqual(summarize_pairs(pairs([1.2,1.2],bias=1.5))['speedup'],1.2)
++
++    def test_common_order_state_cancels_for_genuine_improvements(self):
++        raw = []
++        for first in (0,1):
++            for index in range(96):
++                state=(1. if first==0 else 1.04) + index*.00001
++                raw.append({'order':[first,1-first], 'runs':{
++                    '0':{'seconds':state*1.08*(1.3 if first==0 else 1)},
++                    '1':{'seconds':state*(1.3 if first==1 else 1)}}})
++        self.assertAlmostEqual(summarize_pairs(raw)['speedup'],1.08)
++
+     def test_order_penalty_and_two_spikes_cannot_set_a_twelve_sample_order(self):
+         raw = pairs([1.] * 24, bias=1.5)
+         # Reproduce the latest QA's two ~92us candidate / ~51us baseline calls.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+index 23be1ca0..d33dc3a9 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -150,7 +150,7 @@ class PredeclaredOrder(unittest.TestCase):
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-identity-quantile-v7")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v8")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+index ee91ffe1..d22c08d0 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -27,7 +27,7 @@ def raw_pairs(first=1., second=1., *, slow=False):
+ 
+ 
+ class FixedStabilityRules(unittest.TestCase):
+-    def test_recorded_small_identity_jitter_does_not_masquerade_as_second_mode(self):
++    def test_recorded_small_jitter_and_signed_bias_are_classified_separately(self):
+         # Baseline-only controls from 41182458192, before any submitted kernel.
+         # The source v2 run remains failed; this is a regression replay only.
+         recorded = [
+@@ -41,14 +41,22 @@ class FixedStabilityRules(unittest.TestCase):
+              (107.403,108.884),(107.083,109.318),(114.542,112.734),(111.288,111.196),
+              (111.679,106.522),(112.888,106.613),(114.768,108.647),(109.913,109.176)],
+         ]
+-        for measurements in recorded:
++        # The first record has 2.20% signed order-stratified bias. Pooling
++        # previously hid it below 1%; the fixed limit must now refuse it.
++        # None of the three records contains a 1.5x second latency mode.
++        for measurements, accepted in zip(recorded, (False, True, True)):
+             pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
+                 '0': {'seconds': a*1e-6}, '1': {'seconds': b*1e-6}}}
+                 for i, (a, b) in enumerate(measurements)]
+             with self.subTest(measurements=measurements):
+                 summary = summarize_identity(pairs)
+-                self.assertTrue(summary['passed'], summary)
+-                self.assertLess(abs(summary['speedup']-1), .01)
++                self.assertEqual(summary['passed'], accepted, summary)
++                if accepted:
++                    self.assertLess(abs(summary['speedup']-1), .01)
++                else:
++                    self.assertAlmostEqual(summary['speedup'], 1.0219741210344366)
++                    self.assertEqual(summary['reasons'],
++                                     ['trusted identity differs from unity by more than 1%'])
+                 self.assertEqual(summary['slow_fraction'], {'0': 0., '1': 0.})
+                 self.assertEqual(len(pairs), 12)
+ 
+diff --git a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+index 50100e18..2897ef25 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
++++ b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+@@ -40,6 +40,7 @@ def package(workspace, submission, solution, profile):
+             # fallback must not make the advanced implementation look better.
+             plan["default"] = dict(execution)
+         if profile == "tma_rows":
++            plan["rules"] = []
+             plan["default"] = dict(execution, blocks=128)
+             fixed = json.loads((solution / "reference/plan.json").read_text())
+             if plan != fixed:
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+index 27d7de43..5eeb4584 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@ def read_collection(path):
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-identity-quantile-v7":
++            if protocol["version"] != "trusted-order-quantile-v8":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/solution/qualification/target.json b/tasks/hicache-page-writeback/solution/qualification/target.json
+index 2019d33b..5a7e5bf5 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/target.json
++++ b/tasks/hicache-page-writeback/solution/qualification/target.json
+@@ -1,4 +1,5 @@
+ {
+-  "target_speedup": 1.10,
+-  "status": "provisional; fresh fixed-profile comparisons required"
++  "target_speedup": 1.05,
++  "status": "engineering target; domain-informed, pending project calibration",
++  "basis": "The prior 1.10 exceeded the reviewer upper-bound estimate (~1.072) for the original equally weighted suite. The 1.05 engineering target leaves a gap above historical full-suite simple-vector results (~1.02). This is not a new measured gain, a calibrated anchor, or evidence that the performance Major has passed."
+ }
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+index caef44a2..a7c722f3 100644
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -1,17 +1,19 @@
+ # Proposed host-row bulk-transfer implementation
+ 
+-## Current warp-input producer
++## Current source-operand producer
+ 
+-For requests of one through eight pages with a complete producer warp and
+-fixed layer ownership, all 32 lanes gather source vectors through `cp.async`.
++For source-layer segments of 512, 1024 or 2048 bytes, with a complete producer
++warp and fixed layer ownership, all 32 lanes gather source vectors through
++`cp.async`. This applies at every supported request size, including large
++transfers. Wider segments retain the bulk-input producer.
+ Layer bases, vector widths and loop bounds are specialized before traversal.
+ Two 4 KiB input groups form one 8 KiB tile; two tiles are prefetched into the
+ existing three-buffer ring. Each lane waits for its own input groups and
+ publishes shared-memory writes before the leader submits one TMA host store.
+ The leader's bulk source-read wait is followed by a warp barrier before any
+ producer refills the released buffer. The final full bulk wait still completes
+-every host write. Larger requests retain the prior TMA input producer; they do
+-not use the baseline as a fallback. Generic dimensions and launch shapes retain
++every host write. Wider operands retain the TMA input producer; no proposal
++case uses the baseline as a fallback. Generic dimensions and launch shapes retain
+ the existing host-row implementation.
+ 
+ This operand-specific choice addresses the setup cost of many small source
+@@ -19,8 +21,9 @@ segments while retaining a contiguous bulk output. The H100 characterization
+ paper linked below studies cases where small-transfer TMA overhead is not
+ amortized. FlashInfer also implements warp-issued asynchronous input copies.
+ Those results motivate this implementation; they are not measured speedups for
+-this write-back operation. The fixed public-size policy covers every mapping
+-mode and intermediate request size, without selecting measured winners.
++this write-back operation. The fixed operand-size policy covers every mapping mode and request size.
++The 2 KiB boundary is an engineering heuristic for this kernel, not a crossover
++measured by the cited paper and not a selection of measured winners.
+ 
+ The compiled reference uses 48 registers, 24,600 bytes of shared memory, zero
+ stack and zero spills. The unchanged upstream kernel's machine-code hash is
+@@ -98,8 +101,9 @@ path, and all output groups complete before exit. Its single input producer
+ needs no cooperative transpose barrier. The warp-input path instead requires
+ the per-lane waits and warp barriers described above.
+ 
+-The plan uses 64 blocks of 32 threads for one through eight pages and 128 blocks
+-of 32 threads otherwise. The proposed algorithm handles every original geometry
++The plan uses one global launch of 128 blocks of 32 threads with no shape
++rules. Relative to the previous 64-block small-request plan this supplies twice
++as many CTAs; no latency improvement is inferred from that count alone. The proposed algorithm handles every original geometry
+ and mapping mode, including all fifteen large cases. This public request-size
+ policy is fixed before GPU measurement. No measured winner selection occurs.
+ Empty requests return without reading the mappings. Generic dimensions and
+@@ -119,7 +123,7 @@ The complete submitted source must pass the ordinary full GPU validation.
+ 
+ The accepted neutral wake remains unchanged. Independent trusted-baseline
+ controls bracket each measured geometry; the new timing-protocol receipt is
+-`trusted-identity-quantile-v7`. Fixed counts are 192 pairs at up to 32 MiB
++`trusted-order-quantile-v8`. Fixed counts are 192 pairs at up to 32 MiB
+ and 12 above 32 MiB for both measurements and trusted controls. Each measured
+ four-pair block contains two occurrences of each first module in a seeded random
+ order. The supervisor materializes private references and stages immutable CPU input
+@@ -149,7 +153,12 @@ Post-test instability writes a non-retryable measurement diagnostic and no rewar
+ the fresh-host retry marker is reserved for admission before any checked work.
+ All raw calls, all cases and both latency tails remain in the reports; no host,
+ case or trial is removed because its timing or achieved speedup is unfavorable.
+-The metric, correctness oracle, target and original baseline are unchanged.
++The correctness oracle and original baseline remain unchanged. The estimator
++now computes Q25 separately for each execution order, then geometrically
++combines the two ratios. This removes pooling across order-dependent host
++states. The engineering target changes from 1.10 to 1.05 for the original
++24-case matrix; it is a domain-informed target pending project calibration,
++not a new measured result or a proof of separation from vectorization.
+ Earlier protocol results cannot qualify this proposed protocol.
+ 
+ ## Attainable-target evidence
+diff --git a/tasks/hicache-page-writeback/solution/reference/plan.json b/tasks/hicache-page-writeback/solution/reference/plan.json
+index 8b23d882..4bcbbc82 100644
+--- a/tasks/hicache-page-writeback/solution/reference/plan.json
++++ b/tasks/hicache-page-writeback/solution/reference/plan.json
+@@ -6,94 +6,5 @@
+     "blocks": 128,
+     "threads": 32
+   },
+-  "rules": [
+-    {
+-      "when": {
+-        "pages": 1
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 2
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 3
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 4
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 5
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 6
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 7
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 8
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    }
+-  ]
++  "rules": []
+ }
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+index c2f1f316..1b4c9a8c 100644
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -1,8 +1,8 @@
+ ## Submitted solution
+ 
+-One-token host-row gather using three 8 KiB shared buffers. For requests of one
+-through eight pages, a complete warp gathers source segments with `cp.async`
+-directly into final layer order. Larger requests keep the TMA input producer.
++One-token host-row gather using three 8 KiB shared buffers. For source-layer
++segments up to 2 KiB, a complete warp gathers data with `cp.async` directly into
++final layer order, at every request size. Wider segments keep the TMA producer.
+ One TMA bulk write emits each tile. Per-lane input waits, cross-proxy publication
+ and warp synchronization make the gathered data available to the output leader.
+ Buffer reuse waits for the preceding bulk source read; a full wait at exit
+@@ -11,16 +11,16 @@ Fixed layer/KV ownership lets each CTA load its immutable layer addresses once
+ and traverse tokens without repeating the layer/KV decomposition. Independent
+ source/destination page-index caches reuse only the current call's full-page
+ mapping. Generic grids and partial layer groups retain the host-row path.
+-No shared-memory transpose is needed. The fixed plan uses 64 x 32 for one through
+-eight pages and 128 x 32 for every other request size, across all 24 original
+-workloads. The baseline source, task scope and target are unchanged.
++No shared-memory transpose is needed. The fixed plan uses 128 x 32 for every
++request size, across all 24 original workloads. The baseline and scope are
++unchanged. The engineering target is now 1.05x; this is not a measured claim.
+ 
+ ## Experiments
+ 
+ The warp-input change has no GPU result. Published 1ff00883 completed four
+ evaluations with geometric-mean speedup 1.0272552261x, then validation 3 stopped
+ in a baseline-only control and test 3 did not start. That collection failed.
+-Those results do not measure this producer or the current v7 measurement
++Those results do not measure this producer or the current v8 measurement
+ protocol, and do not establish an advantage over the fixed vector control.
+ The previously
+ measured 52e84ae9 source and its actual results are preserved separately under
+diff --git a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+index 04209c70..d7b73d03 100644
+--- a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
++++ b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+@@ -94,15 +94,14 @@ __device__ __forceinline__ bool fixed_layer_owner(WritebackArgs a, unsigned bloc
+   return a.layers % group == 0 && blocks % (2 * (a.layers / group)) == 0;
+ }
+ 
+-// Small requests amortize little of the per-layer bulk-load setup. Their
+-// producer is a complete warp; the existing bulk host-store path is shared.
+-// This policy depends only on public dimensions, never on measured timings.
++// Select the input mechanism from each contiguous layer segment's size,
++// rather than the total request size. A warp gathers segments up to 2 KiB;
++// wider segments retain the TMA producer. The output is always a bulk store.
+ __device__ __forceinline__ bool warp_gather_enabled(WritebackArgs a,
+                                                     unsigned blocks, unsigned threads) {
+-  return a.pages > 0 && a.pages <= 8 && threads >= 32 &&
++  return a.pages > 0 && threads >= 32 &&
+       fixed_layer_owner(a, blocks) &&
+-      (a.width == 256 || a.width == 512 || a.width == 1024 ||
+-       a.width == 2048 || a.width == 4096);
++      (a.width == 256 || a.width == 512 || a.width == 1024);
+ }
+ 
+ template<unsigned GROUP>
+diff --git a/tasks/hicache-page-writeback/task.toml b/tasks/hicache-page-writeback/task.toml
+index 60a40300..43f4b164 100644
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -24,17 +24,17 @@ baseline_test = { mean = 0.0, std = 0.0, runs = 3 }
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean over 24 proposal-suite ratios of fixed 25th-percentile complete-call latencies over balanced orders; every proposal case has equal weight."
++description = "Geometric mean over 24 proposal-suite ratios of order-specific 25th-percentile complete-call latencies; every proposal case has equal weight."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+ name = "latency_ms"
+-description = "Arithmetic mean of 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
++description = "Arithmetic mean of order-balanced 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
+ direction = "lower_better"
+ 
+ [[metadata.metrics]]
+ name = "payload_gbps"
+-description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by 25th-percentile candidate complete-call time, in decimal GB/s."
++description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by order-balanced 25th-percentile candidate complete-call time, in decimal GB/s."
+ direction = "higher_better"
+ 
+ [agent]
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+index ced35c8f..8e3f8d24 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -141,8 +141,9 @@ and immutable CPU input transport are staged once before either call of each
+ pair. Both calls then perform the same worker-side reset from that input.
+ Every pair stages its fixture anew, including reuse of the same fixture object.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-The case statistic is the ratio of the baseline and submission's fixed 25th
+-percentile of complete-call latency, using equal counts for both execution orders.
++For each execution order, the evaluator computes the ratio of baseline and
++submission Q25 complete-call latencies. The case statistic is the geometric
++mean of these two ratios; it does not pool latencies across execution orders.
+ It measures repeatable fast-state performance while reducing the effect of
+ intermittent host stalls. All raw samples and order medians remain in the report.
+ The fixed statistic applies to every workload without selecting cases or retries.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+index a1b8ddf9..de479449 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -17,7 +17,7 @@ def trimmed_log_mean(ratios):
+ 
+ def summarize_pairs(pairs):
+     by_order = {0: [], 1: []}
+-    latencies = {"0": [], "1": []}
++    ordered_latencies = {i: {"0": [], "1": []} for i in (0, 1)}
+     for pair in pairs:
+         order = pair["order"]
+         if order not in ([0, 1], [1, 0], (0, 1), (1, 0)):
+@@ -26,22 +26,29 @@ def summarize_pairs(pairs):
+         if any(not math.isfinite(t) or t <= 0 for t in (baseline, candidate)):
+             raise ValueError("Invalid complete-call timing")
+         by_order[order[0]].append(baseline / candidate)
+-        latencies["0"].append(baseline)
+-        latencies["1"].append(candidate)
++        ordered_latencies[order[0]]["0"].append(baseline)
++        ordered_latencies[order[0]]["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    # Estimate the repeatable fast state rather than averaging intermittent
+-    # host stalls. Both modules have the same number of first/second calls.
+-    # This fixed quantile applies to every case; all raw calls remain checked.
+-    quartiles = {key: statistics.quantiles(values, n=4, method="inclusive")[0]
+-                 for key, values in latencies.items()}
++    # Stratify BEFORE taking quantiles: pooling can compare a fast-state
++    # baseline from one order with a candidate from a different host state.
++    # A common multiplicative first-call penalty cancels exactly in the
++    # geometric mean of the two order-specific ratios, regardless of the
++    # latency distribution in each order. Every sample remains in the report.
++    order_quantiles = {str(order): {
++        key: (values[0] if len(values) == 1 else
++              statistics.quantiles(values, n=4, method="inclusive")[0])
++        for key, values in modules.items()} for order, modules in ordered_latencies.items()}
++    quartiles = {key: math.sqrt(order_quantiles['0'][key] * order_quantiles['1'][key])
++                 for key in ('0', '1')}
+     return {
+         "speedup": quartiles["0"] / quartiles["1"],
+         "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
+         "pairs_per_order": len(by_order[0]),
+         "latency_quantile": .25,
+         "latency_seconds": quartiles,
+-        "statistic": "ratio of fixed 25th-percentile complete-call latencies over balanced orders",
++        "order_quantiles": order_quantiles,
++        "statistic": "geometric mean of order-specific 25th-percentile complete-call latency ratios",
+     }
+ 
+ 
+@@ -66,7 +73,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v7",
++        "version": "trusted-order-quantile-v8",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+diff --git a/tasks/hicache-page-writeback/tests/trusted/result_writer.py b/tasks/hicache-page-writeback/tests/trusted/result_writer.py
+index ee2df829..cb3a9a40 100644
+--- a/tasks/hicache-page-writeback/tests/trusted/result_writer.py
++++ b/tasks/hicache-page-writeback/tests/trusted/result_writer.py
+@@ -3,7 +3,7 @@ import json
+ import math
+ import sys
+ 
+-TARGET_SPEEDUP = 1.10
++TARGET_SPEEDUP = 1.05
+ 
+ 
+ def finalize(result):

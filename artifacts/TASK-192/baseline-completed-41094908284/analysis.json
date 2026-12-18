@@ -1,0 +1,2044 @@
+{
+  "source_sha": "2fa4641dd340d866c671189298fc7e426f1d4c8d",
+  "writeback_sha": "874380b68873cd7aaa225fd0b46826e97feda3d7",
+  "artifact_id": 12994814203,
+  "artifact_sha256": "fb1addb25cf6704c9ed7bb81b751fc0a7c59211e5c96685bb625194ec23c3600",
+  "evaluations": [
+    {
+      "file": "run-1/harbor-primary-output/41086999369-baseline-validation-1/calibration-task__CvhHsCX/verifier/details.json",
+      "split": "validation",
+      "trial": "run-1",
+      "valid": "valid",
+      "primary_cases": 24,
+      "large_cases": 15,
+      "total_cases": 43,
+      "checked_measured_calls": 624,
+      "speedup": 0.9957537280422571,
+      "identity_deviation_pct": -0.4246271957742853,
+      "reward": 0.0,
+      "invalid": 0,
+      "order_geomeans": {
+        "0": 1.0069196975968056,
+        "1": 0.9847115805525574
+      },
+      "first_second_median": 1.0077296840444614,
+      "first_slower_fraction": 0.6527777777777778,
+      "min_case_speedup": 0.9346589145272147,
+      "max_case_speedup": 1.024662375718289,
+      "large_aggregate": 1.0000976689815706,
+      "uuid": "GPU-e4104f72-84f0-6aaa-90ad-4a59442ffdb2",
+      "per_case": [
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0026338105372141,
+          "order_medians": {
+            "0": 1.0399429082697798,
+            "1": 0.9666632177961717
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0044340549640371,
+          "order_medians": {
+            "0": 1.0240090166723375,
+            "1": 0.9852332883259393
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9892567852700754,
+          "order_medians": {
+            "0": 1.0066600479854388,
+            "1": 0.972154392300905
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9346589145272147,
+          "order_medians": {
+            "0": 0.9609258773081298,
+            "1": 0.9091099606479506
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9955226486213958,
+          "order_medians": {
+            "0": 1.0240291150320173,
+            "1": 0.9678097325261815
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9780608890321658,
+          "order_medians": {
+            "0": 0.9914439766868822,
+            "1": 0.9648584540813696
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.971924307263878,
+          "order_medians": {
+            "0": 1.0214631341924976,
+            "1": 0.924788009894393
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.024662375718289,
+          "order_medians": {
+            "0": 1.035653809971778,
+            "1": 1.0137875939849625
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0009765858176825,
+          "order_medians": {
+            "0": 0.9972464389500262,
+            "1": 1.004720685099818
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9929367266348674,
+          "order_medians": {
+            "0": 1.0003821606302024,
+            "1": 0.9855467059501256
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0124391437353402,
+          "order_medians": {
+            "0": 1.022786297393899,
+            "1": 1.0021966684334496
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0143500384488737,
+          "order_medians": {
+            "0": 1.0113844795181268,
+            "1": 1.0173242929251325
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9880083637236313,
+          "order_medians": {
+            "0": 0.9815585870667858,
+            "1": 0.994500521568387
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0013481040449619,
+          "order_medians": {
+            "0": 1.010013854679803,
+            "1": 0.992756704107111
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0145418435326798,
+          "order_medians": {
+            "0": 1.012379248103992,
+            "1": 1.0167090585927923
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9959111237353262,
+          "order_medians": {
+            "0": 0.9958887709846814,
+            "1": 0.995933476987679
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.974394039189587,
+          "order_medians": {
+            "0": 0.9871971685205464,
+            "1": 0.9617569558379845
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9862623567065554,
+          "order_medians": {
+            "0": 0.9887758454470542,
+            "1": 0.9837552573066516
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0112866751761576,
+          "order_medians": {
+            "0": 1.0227493613837118,
+            "1": 0.99995245952068
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9949793126281983,
+          "order_medians": {
+            "0": 0.9985547361609575,
+            "1": 0.9914166912513708
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0102871247676355,
+          "order_medians": {
+            "0": 1.0292788427778947,
+            "1": 0.9916458320629306
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9937488452425283,
+          "order_medians": {
+            "0": 0.9902316553921886,
+            "1": 0.9972785277498901
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0008798885349608,
+          "order_medians": {
+            "0": 1.0105230734895438,
+            "1": 0.9913287262352856
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0086325989263951,
+          "order_medians": {
+            "0": 1.0070386031919245,
+            "1": 1.0102291177244238
+          }
+        }
+      ],
+      "reward_at_previous_1_05_target": 0.0
+    },
+    {
+      "file": "run-1/harbor-test-output/41086999369-baseline-test-1/calibration-test-task__g4eSsUf/verifier/details.json",
+      "split": "test",
+      "trial": "run-1",
+      "valid": "valid",
+      "primary_cases": 24,
+      "large_cases": 15,
+      "total_cases": 43,
+      "checked_measured_calls": 624,
+      "speedup": 0.9942930186294331,
+      "identity_deviation_pct": -0.570698137056691,
+      "reward": 0.0,
+      "invalid": 0,
+      "order_geomeans": {
+        "0": 0.9954845257977033,
+        "1": 0.9931029375901436
+      },
+      "first_second_median": 1.0021674071880229,
+      "first_slower_fraction": 0.5416666666666666,
+      "min_case_speedup": 0.9725171385892378,
+      "max_case_speedup": 1.0177030229013944,
+      "large_aggregate": 0.9988941511212125,
+      "uuid": "GPU-34b79755-f4f4-4dde-6385-7705d41f463f",
+      "per_case": [
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9725171385892378,
+          "order_medians": {
+            "0": 0.958306415544402,
+            "1": 0.9869385924047138
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9891271881280836,
+          "order_medians": {
+            "0": 1.002115264581455,
+            "1": 0.9763074457335983
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.008329305153568,
+          "order_medians": {
+            "0": 1.007491427064099,
+            "1": 1.0091678800625572
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9928312381173181,
+          "order_medians": {
+            "0": 1.00336834448899,
+            "1": 0.9824047896224846
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0058117752843325,
+          "order_medians": {
+            "0": 0.9992784871721732,
+            "1": 1.0123877780692327
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9797717567686939,
+          "order_medians": {
+            "0": 1.0264148378490896,
+            "1": 0.935248264116337
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.001926156186167,
+          "order_medians": {
+            "0": 0.9898580630069925,
+            "1": 1.014141380432334
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0121908209141037,
+          "order_medians": {
+            "0": 0.9860891532200724,
+            "1": 1.0389833967822946
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9880844888432552,
+          "order_medians": {
+            "0": 0.9940859264497878,
+            "1": 0.9821192827659966
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9916041570768254,
+          "order_medians": {
+            "0": 0.998466113286117,
+            "1": 0.9847893596467769
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9795572475019564,
+          "order_medians": {
+            "0": 0.986562633029373,
+            "1": 0.9726016058273321
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9787515286558895,
+          "order_medians": {
+            "0": 0.9754640174190997,
+            "1": 0.9820501194711558
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0004643125250843,
+          "order_medians": {
+            "0": 1.0099331151273658,
+            "1": 0.9910842863193563
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.994461448064776,
+          "order_medians": {
+            "0": 0.9913050334752628,
+            "1": 0.9976279129947238
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0032602125801284,
+          "order_medians": {
+            "0": 1.0137094724612423,
+            "1": 0.9929186630785948
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9915458370452174,
+          "order_medians": {
+            "0": 1.0148689218258753,
+            "1": 0.968758748856816
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9962736413069034,
+          "order_medians": {
+            "0": 1.003792992606879,
+            "1": 0.9888106170030205
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9974559194297101,
+          "order_medians": {
+            "0": 1.0018602512942913,
+            "1": 0.9930709496858922
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.984918126655142,
+          "order_medians": {
+            "0": 0.9602775220026124,
+            "1": 1.0101910062320874
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0177030229013944,
+          "order_medians": {
+            "0": 1.0107920897080247,
+            "1": 1.0246612071546897
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9802366032811773,
+          "order_medians": {
+            "0": 0.9665365934326797,
+            "1": 0.9941308016075083
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9917338155483422,
+          "order_medians": {
+            "0": 0.9933018795423278,
+            "1": 0.9901682269596084
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.002976292059679,
+          "order_medians": {
+            "0": 0.9975980631111314,
+            "1": 1.0083835159989873
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0030382822813233,
+          "order_medians": {
+            "0": 1.0035160407623371,
+            "1": 1.00256075125374
+          }
+        }
+      ],
+      "reward_at_previous_1_05_target": 0.0
+    },
+    {
+      "file": "run-2/harbor-primary-output/41086999369-baseline-validation-2/calibration-task__cEd4QqA/verifier/details.json",
+      "split": "validation",
+      "trial": "run-2",
+      "valid": "valid",
+      "primary_cases": 24,
+      "large_cases": 15,
+      "total_cases": 43,
+      "checked_measured_calls": 624,
+      "speedup": 1.0004578718763009,
+      "identity_deviation_pct": 0.04578718763008638,
+      "reward": 0.0045787187630086336,
+      "invalid": 0,
+      "order_geomeans": {
+        "0": 0.985967850042998,
+        "1": 1.0151608425727139
+      },
+      "first_second_median": 0.9986312683678729,
+      "first_slower_fraction": 0.4652777777777778,
+      "min_case_speedup": 0.9807477328891717,
+      "max_case_speedup": 1.022885167786687,
+      "large_aggregate": 1.0016407556066864,
+      "uuid": "GPU-af28f4db-6b8f-7bf5-6dbc-1dfb876e5dec",
+      "per_case": [
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9808944206534124,
+          "order_medians": {
+            "0": 0.8785233912755871,
+            "1": 1.0951943613840238
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9807477328891717,
+          "order_medians": {
+            "0": 0.9011585604746181,
+            "1": 1.067366119299426
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0152630319102152,
+          "order_medians": {
+            "0": 0.9027764562598717,
+            "1": 1.1417655132853952
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9966935774065718,
+          "order_medians": {
+            "0": 0.92808820659598,
+            "1": 1.070370337844365
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0129444516295951,
+          "order_medians": {
+            "0": 0.989200662223543,
+            "1": 1.0372581633546354
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.012573562435417,
+          "order_medians": {
+            "0": 0.9698331689325385,
+            "1": 1.0571975182821076
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0063350177543091,
+          "order_medians": {
+            "0": 1.0330080872011251,
+            "1": 0.9803506676336334
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9813925691394417,
+          "order_medians": {
+            "0": 0.9840844202615571,
+            "1": 0.9787080812702287
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.022885167786687,
+          "order_medians": {
+            "0": 1.0217021614048691,
+            "1": 1.0240695439454832
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9965594537415374,
+          "order_medians": {
+            "0": 0.99283541153191,
+            "1": 1.0002974645205953
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9890735251706572,
+          "order_medians": {
+            "0": 0.9938776436537624,
+            "1": 0.9842926284136337
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0068923666528877,
+          "order_medians": {
+            "0": 1.0068266111924673,
+            "1": 1.0069581264077723
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9855122108133783,
+          "order_medians": {
+            "0": 1.0014866933584552,
+            "1": 0.9697925335435739
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0131517977072821,
+          "order_medians": {
+            "0": 1.0251758718754675,
+            "1": 1.0012687513993581
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9919363223457339,
+          "order_medians": {
+            "0": 0.9858727676135743,
+            "1": 0.9980371706285399
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0174401771718447,
+          "order_medians": {
+            "0": 1.0137415827154452,
+            "1": 1.021152265797948
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.004514893053538,
+          "order_medians": {
+            "0": 1.007443058248997,
+            "1": 1.0015952386630733
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0090845302956775,
+          "order_medians": {
+            "0": 1.021071154271045,
+            "1": 0.9972386204651823
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0012572728527622,
+          "order_medians": {
+            "0": 1.006701310705438,
+            "1": 0.9958426752598997
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.987260144567922,
+          "order_medians": {
+            "0": 1.0121773620488879,
+            "1": 0.9629563252425293
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9988052630955215,
+          "order_medians": {
+            "0": 1.001437189928303,
+            "1": 0.99618025336041
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.004117009438922,
+          "order_medians": {
+            "0": 1.0038183942658845,
+            "1": 1.004415713443786
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0010779776652505,
+          "order_medians": {
+            "0": 1.0038499874401208,
+            "1": 0.9983136224585809
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.996296871075205,
+          "order_medians": {
+            "0": 0.9995447479702735,
+            "1": 0.9930595476889685
+          }
+        }
+      ],
+      "reward_at_previous_1_05_target": 0.009157437526017276
+    },
+    {
+      "file": "run-2/harbor-test-output/41086999369-baseline-test-2/calibration-test-task__bk7kNi6/verifier/details.json",
+      "split": "test",
+      "trial": "run-2",
+      "valid": "valid",
+      "primary_cases": 24,
+      "large_cases": 15,
+      "total_cases": 43,
+      "checked_measured_calls": 624,
+      "speedup": 0.9913365753757172,
+      "identity_deviation_pct": -0.8663424624282823,
+      "reward": 0.0,
+      "invalid": 0,
+      "order_geomeans": {
+        "0": 1.0019479378294147,
+        "1": 0.9808375950217999
+      },
+      "first_second_median": 1.0081845479535945,
+      "first_slower_fraction": 0.6597222222222222,
+      "min_case_speedup": 0.9045377541539491,
+      "max_case_speedup": 1.019886795204899,
+      "large_aggregate": 0.9991504142984592,
+      "uuid": "GPU-1d0c3590-9ea8-2e17-25ae-203024777b90",
+      "per_case": [
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9045377541539491,
+          "order_medians": {
+            "0": 0.934578936997295,
+            "1": 0.8754622175828453
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9943937817641055,
+          "order_medians": {
+            "0": 1.0030937035200793,
+            "1": 0.985769315210666
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9722109494937339,
+          "order_medians": {
+            "0": 0.9684880862512822,
+            "1": 0.9759481234034191
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9851600935570933,
+          "order_medians": {
+            "0": 1.0008956044443262,
+            "1": 0.9696719674138665
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9697131785945029,
+          "order_medians": {
+            "0": 0.9826491555861918,
+            "1": 0.9569474958525758
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9871619275539606,
+          "order_medians": {
+            "0": 0.9930776589268633,
+            "1": 0.9812814360007857
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9892673395456411,
+          "order_medians": {
+            "0": 0.9992779783393503,
+            "1": 0.9793569860491467
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0026590658132535,
+          "order_medians": {
+            "0": 1.0159281834535516,
+            "1": 0.9895632571585903
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9909721617092119,
+          "order_medians": {
+            "0": 1.0318966666032097,
+            "1": 0.9516707021791767
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9983472531060973,
+          "order_medians": {
+            "0": 1.0030160316952363,
+            "1": 0.9937002064662248
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.019886795204899,
+          "order_medians": {
+            "0": 1.019828630131483,
+            "1": 1.0199449635957116
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9937129894747282,
+          "order_medians": {
+            "0": 1.0019615800865802,
+            "1": 0.9855323049068145
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9772405860671608,
+          "order_medians": {
+            "0": 0.97710180877071,
+            "1": 0.9773793830740838
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9941159188925986,
+          "order_medians": {
+            "0": 1.000426649900074,
+            "1": 0.9878449962267469
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9974556955637034,
+          "order_medians": {
+            "0": 1.0211467952716373,
+            "1": 0.9743142408313695
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9877893252912783,
+          "order_medians": {
+            "0": 0.9959444376913131,
+            "1": 0.9797009895664678
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9968674370048124,
+          "order_medians": {
+            "0": 1.0050112078331064,
+            "1": 0.988789656488653
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9943548273228425,
+          "order_medians": {
+            "0": 0.9875894193083922,
+            "1": 1.0011665812627424
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0128999047527572,
+          "order_medians": {
+            "0": 1.0272200739120252,
+            "1": 0.9987793688074011
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.01344624360284,
+          "order_medians": {
+            "0": 1.0398108311522,
+            "1": 0.9877501348342576
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9956719476556907,
+          "order_medians": {
+            "0": 1.0114507168738014,
+            "1": 0.9801393293907454
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.009332777965159,
+          "order_medians": {
+            "0": 1.0156676248503231,
+            "1": 1.0030374423178021
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0001014209547692,
+          "order_medians": {
+            "0": 1.0076304165552774,
+            "1": 0.9926286818683769
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0107943940488948,
+          "order_medians": {
+            "0": 1.0087386793519115,
+            "1": 1.0128542980993764
+          }
+        }
+      ],
+      "reward_at_previous_1_05_target": 0.0
+    },
+    {
+      "file": "run-3/harbor-primary-output/41086999369-baseline-validation-3/calibration-task__zigkxZR/verifier/details.json",
+      "split": "validation",
+      "trial": "run-3",
+      "valid": "valid",
+      "primary_cases": 24,
+      "large_cases": 15,
+      "total_cases": 43,
+      "checked_measured_calls": 624,
+      "speedup": 0.9800037072685944,
+      "identity_deviation_pct": -1.9996292731405574,
+      "reward": 0.0,
+      "invalid": 0,
+      "order_geomeans": {
+        "0": 0.9716820699987934,
+        "1": 0.9883966123419171
+      },
+      "first_second_median": 1.003880860536427,
+      "first_slower_fraction": 0.5833333333333334,
+      "min_case_speedup": 0.7446887785468389,
+      "max_case_speedup": 1.0079562217754672,
+      "large_aggregate": 1.0006100479441324,
+      "uuid": "GPU-6b644d48-d601-cfdf-8144-55f357953814",
+      "per_case": [
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9762475437924687,
+          "order_medians": {
+            "0": 0.9711562822786537,
+            "1": 0.9813654961121561
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9752013049226576,
+          "order_medians": {
+            "0": 0.9868188077906749,
+            "1": 0.9637205712080278
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.7446887785468389,
+          "order_medians": {
+            "0": 0.5582447705344226,
+            "1": 0.9934018304599369
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9916131512247608,
+          "order_medians": {
+            "0": 1.0060758756030885,
+            "1": 0.9773583340247242
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9988859761020388,
+          "order_medians": {
+            "0": 0.9896635087689325,
+            "1": 1.0081943856801168
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.989701539570631,
+          "order_medians": {
+            "0": 1.0033743599261016,
+            "1": 0.9762150365299529
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9857168681626957,
+          "order_medians": {
+            "0": 0.9931503766842783,
+            "1": 0.9783389977904181
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.0079562217754672,
+          "order_medians": {
+            "0": 1.022404712216892,
+            "1": 0.9937119155221056
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9613584360571946,
+          "order_medians": {
+            "0": 0.9677980777556499,
+            "1": 0.9549616431576342
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9865600089638281,
+          "order_medians": {
+            "0": 0.9792513042815287,
+            "1": 0.9939232626305399
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 1.005212465195555,
+          "order_medians": {
+            "0": 1.008670076164973,
+            "1": 1.0017667065392948
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9953028743698888,
+          "order_medians": {
+            "0": 0.9946651147000339,
+            "1": 0.9959410429586759
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.992646814932047,
+          "order_medians": {
+            "0": 1.0096724671219306,
+            "1": 0.9759082586489352
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9984731817155387,
+          "order_medians": {
+            "0": 0.9885172241637543,
+            "1": 1.008529411764706
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9835546445277513,
+          "order_medians": {
+            "0": 0.9814734169366922,
+            "1": 0.9856402853899302
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0060951297449072,
+          "order_medians": {
+            "0": 1.0154422884406482,
+            "1": 0.9968340117593848
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.987938122615696,
+          "order_medians": {
+            "0": 0.9974239747289319,
+            "1": 0.9785424842857599
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9923344006525219,
+          "order_medians": {
+            "0": 1.006921000642906,
+            "1": 0.9779591071093603
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9765546911184187,
+          "order_medians": {
+            "0": 0.9743210974686427,
+            "1": 0.9787934051957471
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 1.002195630104851,
+          "order_medians": {
+            "0": 1.0053200011948957,
+            "1": 0.9990809690521044
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9952258495673318,
+          "order_medians": {
+            "0": 0.9906069675307898,
+            "1": 0.9998662679668986
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0024505350579829,
+          "order_medians": {
+            "0": 1.0050010314035032,
+            "1": 0.9999065113740871
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9995104071902511,
+          "order_medians": {
+            "0": 0.9938362982150826,
+            "1": 1.0052169113523532
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.001568029178298,
+          "order_medians": {
+            "0": 1.0044824044766456,
+            "1": 0.9986621095615452
+          }
+        }
+      ],
+      "reward_at_previous_1_05_target": 0.0
+    },
+    {
+      "file": "run-3/harbor-test-output/41086999369-baseline-test-3/calibration-test-task__KkQKTVZ/verifier/details.json",
+      "split": "test",
+      "trial": "run-3",
+      "valid": "valid",
+      "primary_cases": 24,
+      "large_cases": 15,
+      "total_cases": 43,
+      "checked_measured_calls": 624,
+      "speedup": 0.9916021283785885,
+      "identity_deviation_pct": -0.8397871621411479,
+      "reward": 0.0,
+      "invalid": 0,
+      "order_geomeans": {
+        "0": 0.9986561417712252,
+        "1": 0.9845979410500617
+      },
+      "first_second_median": 1.0038608327398246,
+      "first_slower_fraction": 0.5694444444444444,
+      "min_case_speedup": 0.963323537802588,
+      "max_case_speedup": 1.0125285943039188,
+      "large_aggregate": 1.0006316338991066,
+      "uuid": "GPU-fb756f4a-f648-0cbd-51fb-e09356563dba",
+      "per_case": [
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9637606434751658,
+          "order_medians": {
+            "0": 0.963933705192027,
+            "1": 0.9635876128292772
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9764210891561369,
+          "order_medians": {
+            "0": 0.9909290087433708,
+            "1": 0.9621255760368664
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9758131248805285,
+          "order_medians": {
+            "0": 0.9909734477372766,
+            "1": 0.9608847309313063
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.997491481979314,
+          "order_medians": {
+            "0": 1.0136393848619218,
+            "1": 0.981600825185799
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9687978890885374,
+          "order_medians": {
+            "0": 1.0038781409828776,
+            "1": 0.9349435071705725
+          }
+        },
+        {
+          "geometry": [
+            16,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9910182945258715,
+          "order_medians": {
+            "0": 1.008019916422157,
+            "1": 0.9743034280224063
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.963323537802588,
+          "order_medians": {
+            "0": 1.0069442486773978,
+            "1": 0.9215924711853654
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9774418986080907,
+          "order_medians": {
+            "0": 0.9904863349174269,
+            "1": 0.9645692539859588
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0045430485190492,
+          "order_medians": {
+            "0": 1.0033882206818452,
+            "1": 1.0056992054802214
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0056774592540143,
+          "order_medians": {
+            "0": 1.0110026772605578,
+            "1": 1.0003802905765724
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9838592512682711,
+          "order_medians": {
+            "0": 0.9661480670419411,
+            "1": 1.0018951124850126
+          }
+        },
+        {
+          "geometry": [
+            16,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0046469576331252,
+          "order_medians": {
+            "0": 0.9927093647102168,
+            "1": 1.0167281032713187
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9864985394594756,
+          "order_medians": {
+            "0": 0.9866956464466837,
+            "1": 0.9863014718472912
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9962542703586691,
+          "order_medians": {
+            "0": 0.9993836976618554,
+            "1": 0.9931346424100939
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 1.0080234410086262,
+          "order_medians": {
+            "0": 1.0200167061329901,
+            "1": 0.9961711916220225
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0125285943039188,
+          "order_medians": {
+            "0": 1.013367979808579,
+            "1": 1.0116899040728802
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9989170169717376,
+          "order_medians": {
+            "0": 1.0026556134740898,
+            "1": 0.995192360553717
+          }
+        },
+        {
+          "geometry": [
+            64,
+            256,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 1.010013624328292,
+          "order_medians": {
+            "0": 1.0352323776516676,
+            "1": 0.9854092118359364
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "contiguous",
+          "speedup": 0.9836238280808633,
+          "order_medians": {
+            "0": 0.9819077206929767,
+            "1": 0.9853429347572826
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9962737087024253,
+          "order_medians": {
+            "0": 0.9900287604664012,
+            "1": 1.002558049105655
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            1
+          ],
+          "mapping": "scattered",
+          "speedup": 0.9993492027358118,
+          "order_medians": {
+            "0": 1.0027257152499907,
+            "1": 0.9959840600674295
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "contiguous",
+          "speedup": 1.0016993742606466,
+          "order_medians": {
+            "0": 0.9980965326620614,
+            "1": 1.0053152210818326
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "permuted",
+          "speedup": 0.9961166355185478,
+          "order_medians": {
+            "0": 0.9975193770342959,
+            "1": 0.9947158665797794
+          }
+        },
+        {
+          "geometry": [
+            64,
+            1024,
+            4
+          ],
+          "mapping": "scattered",
+          "speedup": 0.998828973321035,
+          "order_medians": {
+            "0": 1.00088231900583,
+            "1": 0.9967798401479622
+          }
+        }
+      ],
+      "reward_at_previous_1_05_target": 0.0
+    }
+  ],
+  "all_aggregates_recomputed": true,
+  "note": "Starter versus starter only; no optimized reference or vector comparison in these results."
+}

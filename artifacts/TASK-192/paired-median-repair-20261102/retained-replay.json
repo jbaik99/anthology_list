@@ -1,0 +1,487 @@
+{
+  "official_results_unchanged": true,
+  "source_still_unapplied": true,
+  "gpu_runs": 0,
+  "rows": [
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "source": "run-1/harbor-primary-output/41451261265-baseline-validation-1/calibration-task__cNDXxnv/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0011934341500017,
+        "signed_deviation": 0.0011934341500017265,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9990504025866659,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "source": "run-1/harbor-test-output/41451261265-baseline-test-1/calibration-test-task__pV7QPzP/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9998372248084498,
+        "signed_deviation": -0.0001627751915501685,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9994911724422887,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "source": "run-2/harbor-primary-output/41451261265-baseline-validation-2/calibration-task__fEANHvr/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0006973626681686,
+        "signed_deviation": 0.0006973626681685552,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.000831133978981,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "source": "run-2/harbor-test-output/41451261265-baseline-test-2/calibration-test-task__5J5sZVi/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9983779155413643,
+        "signed_deviation": -0.001622084458635653,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9996836672786297,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "source": "run-3/harbor-primary-output/41451261265-baseline-validation-3/calibration-task__7pgwaGd/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0004983272154286,
+        "signed_deviation": 0.00049832721542864,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9999379650294471,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "source": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/details.json",
+      "control_count": 4,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0024057193192488,
+        "signed_deviation": 0.0024057193192488224,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 6,
+      "offline_primary_speedup": 0.999281858201849,
+      "official_status": "measurement_unstable"
+    },
+    {
+      "archive": "TASK192-baseline-33ad763cf.zip",
+      "source": "run-1/harbor-primary-output/41419167585-baseline-validation-1/calibration-task__cs5qyET/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9996359792556518,
+        "signed_deviation": -0.0003640207443481591,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.000067688062916,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-33ad763cf.zip",
+      "source": "run-1/harbor-test-output/41419167585-baseline-test-1/calibration-test-task__WqmCGZ2/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9995197100628362,
+        "signed_deviation": -0.0004802899371637581,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.0019517935018254,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-33ad763cf.zip",
+      "source": "run-2/harbor-primary-output/41419167585-baseline-validation-2/calibration-task__dSREYSk/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0005015643222743,
+        "signed_deviation": 0.0005015643222743282,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9992922802549968,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-33ad763cf.zip",
+      "source": "run-2/harbor-test-output/41419167585-baseline-test-2/calibration-test-task__VsbVPg2/verifier/details.json",
+      "control_count": 0,
+      "all_controls_pass": null,
+      "aggregate": null,
+      "completed_primary_cases": 0,
+      "offline_primary_speedup": null,
+      "official_status": "environment_unsupported"
+    },
+    {
+      "archive": "TASK192-baseline-33ad763cf.zip",
+      "source": "run-3/harbor-primary-output/41419167585-baseline-validation-3/calibration-task__PEZgKdy/verifier/details.json",
+      "control_count": 0,
+      "all_controls_pass": null,
+      "aggregate": null,
+      "completed_primary_cases": 0,
+      "offline_primary_speedup": null,
+      "official_status": "environment_unsupported"
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "source": "run-1/harbor-primary-output/41392792075-baseline-validation-1/calibration-task__DtBARki/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0014845673955348,
+        "signed_deviation": 0.0014845673955348193,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9991147040933827,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "source": "run-1/harbor-test-output/41392792075-baseline-test-1/calibration-test-task__XfyXrJL/verifier/details.json",
+      "control_count": 1,
+      "all_controls_pass": false,
+      "aggregate": {
+        "passed": false,
+        "reason": "missing or failed trusted identity control"
+      },
+      "completed_primary_cases": 0,
+      "offline_primary_speedup": null,
+      "official_status": "measurement_unstable"
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "source": "run-2/harbor-primary-output/41392792075-baseline-validation-2/calibration-task__Eyy4Drq/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": false,
+      "aggregate": {
+        "passed": false,
+        "reason": "missing or failed trusted identity control"
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9999386789012231,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "source": "run-2/harbor-test-output/41392792075-baseline-test-2/calibration-test-task__tP3AcMx/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0000049097964132,
+        "signed_deviation": 4.909796413210543e-06,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9999299522199638,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "source": "run-3/harbor-primary-output/41392792075-baseline-validation-3/calibration-task__FHo2chY/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0006845625716296,
+        "signed_deviation": 0.0006845625716296322,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.000553957596075,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "source": "run-3/harbor-test-output/41392792075-baseline-test-3/calibration-test-task__Mrnr2Br/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9995489490742073,
+        "signed_deviation": -0.00045105092579267314,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9996845221181391,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "source": "run-1/harbor-primary-output/41366487760-baseline-validation-1/calibration-task__rTobH59/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0008403310284981,
+        "signed_deviation": 0.0008403310284981202,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.0002430562656452,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "source": "run-1/harbor-test-output/41366487760-baseline-test-1/calibration-test-task__7ykVo4A/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9993280443003485,
+        "signed_deviation": -0.0006719556996515053,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.0018817153630426,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "source": "run-2/harbor-primary-output/41366487760-baseline-validation-2/calibration-task__pczJqZz/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0000605197438242,
+        "signed_deviation": 6.051974382415004e-05,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 1.000254671613698,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "source": "run-2/harbor-test-output/41366487760-baseline-test-2/calibration-test-task__Tj3okhP/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 1.0006162797564875,
+        "signed_deviation": 0.0006162797564874811,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9997273843816684,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "source": "run-3/harbor-primary-output/41366487760-baseline-validation-3/calibration-task__2tVXDuH/verifier/details.json",
+      "control_count": 14,
+      "all_controls_pass": true,
+      "aggregate": {
+        "passed": true,
+        "speedup": 0.9996418699178271,
+        "signed_deviation": -0.00035813008217289166,
+        "threshold": 0.003
+      },
+      "completed_primary_cases": 24,
+      "offline_primary_speedup": 0.9990748138709248,
+      "official_status": "valid"
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "source": "run-3/harbor-test-output/41366487760-baseline-test-3/calibration-test-task__aqpYPJk/verifier/details.json",
+      "control_count": 3,
+      "all_controls_pass": false,
+      "aggregate": {
+        "passed": false,
+        "reason": "missing or failed trusted identity control"
+      },
+      "completed_primary_cases": 3,
+      "offline_primary_speedup": 1.002847971028547,
+      "official_status": "measurement_unstable"
+    }
+  ],
+  "original_failed_controls": [
+    {
+      "archive": "TASK192-baseline-af5b6ca2f.zip",
+      "path": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/details.json",
+      "D": 1024,
+      "phase": "after",
+      "original": {
+        "passed": false,
+        "reasons": [
+          "trusted identity differs from unity by more than 1%"
+        ],
+        "speedup": 0.9858501257553518,
+        "order_medians": {
+          "0": 1.0009158855251166,
+          "1": 0.9939175954921837
+        },
+        "log_iqr": 0.03812685609153845,
+        "slow_fraction": {
+          "0": 0.005208333333333333,
+          "1": 0.010416666666666666
+        },
+        "thresholds": {
+          "case_deviation": 0.01,
+          "aggregate_deviation": 0.003,
+          "slow_factor": 1.5,
+          "slow_fraction": 0.2
+        }
+      },
+      "proposed": {
+        "passed": true,
+        "reasons": [],
+        "speedup": 0.9974104003020073,
+        "order_medians": {
+          "0": 1.0009157854569355,
+          "1": 0.9939172916295393
+        },
+        "log_iqr": 0.03812685609153845,
+        "slow_fraction": {
+          "0": 0.005208333333333333,
+          "1": 0.010416666666666666
+        },
+        "thresholds": {
+          "case_deviation": 0.01,
+          "aggregate_deviation": 0.003,
+          "slow_factor": 1.5,
+          "slow_fraction": 0.2
+        }
+      }
+    },
+    {
+      "archive": "TASK192-baseline-41001af28.zip",
+      "path": "run-1/harbor-test-output/41392792075-baseline-test-1/calibration-test-task__XfyXrJL/verifier/details.json",
+      "D": 256,
+      "phase": "before",
+      "original": {
+        "passed": false,
+        "reasons": [
+          "trusted baseline latency has a sustained second mode"
+        ],
+        "speedup": 0.9948647354427209,
+        "order_medians": {
+          "0": 1.0059767268016122,
+          "1": 0.9532462178217243
+        },
+        "log_iqr": 0.6617002456227618,
+        "slow_fraction": {
+          "0": 0.3697916666666667,
+          "1": 0.4010416666666667
+        },
+        "thresholds": {
+          "case_deviation": 0.01,
+          "aggregate_deviation": 0.003,
+          "slow_factor": 1.5,
+          "slow_fraction": 0.2
+        }
+      },
+      "proposed": {
+        "passed": false,
+        "reasons": [
+          "trusted identity differs from unity by more than 1%",
+          "trusted baseline latency has a sustained second mode"
+        ],
+        "speedup": 0.9792529809446171,
+        "order_medians": {
+          "0": 1.0059693533466414,
+          "1": 0.953246137666864
+        },
+        "log_iqr": 0.6617002456227618,
+        "slow_fraction": {
+          "0": 0.3697916666666667,
+          "1": 0.4010416666666667
+        },
+        "thresholds": {
+          "case_deviation": 0.01,
+          "aggregate_deviation": 0.003,
+          "slow_factor": 1.5,
+          "slow_fraction": 0.2
+        }
+      }
+    },
+    {
+      "archive": "TASK192-baseline-8817daae2.zip",
+      "path": "run-3/harbor-test-output/41366487760-baseline-test-3/calibration-test-task__aqpYPJk/verifier/details.json",
+      "D": 1024,
+      "phase": "before",
+      "original": {
+        "passed": false,
+        "reasons": [
+          "trusted baseline latency has a sustained second mode"
+        ],
+        "speedup": 0.9997459470936422,
+        "order_medians": {
+          "0": 1.0027153952639831,
+          "1": 1.0014028673503557
+        },
+        "log_iqr": 0.050425249607695774,
+        "slow_fraction": {
+          "0": 0.21875,
+          "1": 0.21875
+        },
+        "thresholds": {
+          "case_deviation": 0.01,
+          "aggregate_deviation": 0.003,
+          "slow_factor": 1.5,
+          "slow_fraction": 0.2
+        }
+      },
+      "proposed": {
+        "passed": false,
+        "reasons": [
+          "trusted baseline latency has a sustained second mode"
+        ],
+        "speedup": 1.002058826444555,
+        "order_medians": {
+          "0": 1.0027152275206201,
+          "1": 1.001402855064141
+        },
+        "log_iqr": 0.050425249607695774,
+        "slow_fraction": {
+          "0": 0.21875,
+          "1": 0.21875
+        },
+        "thresholds": {
+          "case_deviation": 0.01,
+          "aggregate_deviation": 0.003,
+          "slow_factor": 1.5,
+          "slow_fraction": 0.2
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HiCache write-back execution plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "default",
+    "rules"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "default": {
+      "$ref": "#/$defs/execution"
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "when",
+          "execute"
+        ],
+        "properties": {
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "L": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 64
+              },
+              "D": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "pages": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 128
+              }
+            }
+          },
+          "execute": {
+            "$ref": "#/$defs/execution"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "execution": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "form",
+            "entry",
+            "blocks",
+            "threads"
+          ],
+          "properties": {
+            "form": {
+              "const": "direct"
+            },
+            "entry": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "blocks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "threads": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 1024,
+              "multipleOf": 32
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "form",
+            "entry",
+            "blocks",
+            "threads",
+            "slots"
+          ],
+          "properties": {
+            "form": {
+              "const": "staged"
+            },
+            "entry": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+            },
+            "blocks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "threads": {
+              "type": "integer",
+              "minimum": 32,
+              "maximum": 1024,
+              "multipleOf": 32
+            },
+            "chunk_pages": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "slots": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2
+            },
+            "chunk_bytes": {
+              "type": "integer",
+              "minimum": 1048576,
+              "maximum": 268435456
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "chunk_pages"
+              ],
+              "not": {
+                "required": [
+                  "chunk_bytes"
+                ]
+              }
+            },
+            {
+              "required": [
+                "chunk_bytes"
+              ],
+              "not": {
+                "required": [
+                  "chunk_pages"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

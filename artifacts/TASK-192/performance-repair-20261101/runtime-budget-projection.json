@@ -1,0 +1,39 @@
+{
+  "diagnostic_only": true,
+  "no_gpu_run": true,
+  "method": "Original measured preparation+inspection+call costs; approximate control costs from contiguous geometry, extra CPU preparation conservatively bounded by first-minus-second preparation. Full time scaled by modeled cost ratio. This is not a runtime guarantee.",
+  "records": [
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "observed_verifier_seconds": 3603.738884,
+      "modeled_old_checked_pair_seconds": 2294.142224288554,
+      "modeled_new_checked_pair_seconds": 4660.583846204248,
+      "cost_ratio": 2.031514784419942,
+      "ratio_scaled_verifier_seconds": 7321.048822035022
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "observed_verifier_seconds": 3594.457672,
+      "modeled_old_checked_pair_seconds": 2247.6078796036554,
+      "modeled_new_checked_pair_seconds": 4572.851018931385,
+      "cost_ratio": 2.034541282947346,
+      "ratio_scaled_verifier_seconds": 7313.07252349081
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "observed_verifier_seconds": 3714.303536,
+      "modeled_old_checked_pair_seconds": 2216.9859184858983,
+      "modeled_new_checked_pair_seconds": 5040.669149486116,
+      "cost_ratio": 2.273658622481764,
+      "ratio_scaled_verifier_seconds": 8445.058261140905
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "observed_verifier_seconds": 3024.136091,
+      "modeled_old_checked_pair_seconds": 1900.710860078378,
+      "modeled_new_checked_pair_seconds": 3847.3327088785195,
+      "cost_ratio": 2.0241546411324607,
+      "ratio_scaled_verifier_seconds": 6121.319104013827
+    }
+  ]
+}

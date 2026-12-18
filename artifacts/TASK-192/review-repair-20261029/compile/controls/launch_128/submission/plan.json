@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "rules": [],
+  "default": {
+    "form": "direct",
+    "entry": "writeback",
+    "blocks": 128,
+    "threads": 128
+  }
+}

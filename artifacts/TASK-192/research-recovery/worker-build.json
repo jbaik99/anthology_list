@@ -1,0 +1,25 @@
+{
+  "command": [
+    "/tmp/hicache-build-tools/root/usr/bin/x86_64-linux-gnu-g++-11",
+    "-std=c++17",
+    "-O2",
+    "-Wall",
+    "-Wextra",
+    "-B/usr/lib/gcc-cross/x86_64-linux-gnu/11/",
+    "-B/usr/x86_64-linux-gnu/bin/",
+    "-B/usr/x86_64-linux-gnu/lib/",
+    "-isystem",
+    "/usr/x86_64-linux-gnu/include",
+    "-L/usr/x86_64-linux-gnu/lib",
+    "-fPIC",
+    "-shared",
+    "-I/tmp/hicache-build-tools/cuda-x86/include",
+    "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp",
+    "-L/tmp/hicache-build-tools/cuda-x86/lib/stubs",
+    "-lcuda",
+    "-o",
+    "/home/ubuntu/anthology/artifacts/TASK-192/research-recovery/worker.so"
+  ],
+  "exit": 0,
+  "output": ""
+}

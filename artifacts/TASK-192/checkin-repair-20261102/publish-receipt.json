@@ -1,0 +1,30 @@
+{
+  "head": "07b45221b9736d92b4ed04b423fc5e3773042618",
+  "parent": "d91561efd7a60eb201b3230d16bc7b33868324aa",
+  "branch": "task/hicache-page-writeback",
+  "commit_message": "fix(hicache): preserve producer ownership and check hosted compatibility",
+  "approved_files": 19,
+  "commit_matches_approved_manifest": true,
+  "push_completed": true,
+  "worktree_clean": true,
+  "remote_pr_head_verified": true,
+  "pr_body_unchanged": true,
+  "manual_gpu_dispatches": 0,
+  "pr": "https://github.com/anthology-research/inference-optimization-1/pull/297",
+  "checks": {
+    "static": {
+      "state": "success",
+      "run": 41335905523
+    },
+    "noop": {
+      "state": "success",
+      "dispatch_run": 41336006866,
+      "result_run": 41336291142,
+      "reward": 0.0,
+      "invalid": 1,
+      "verifier_minutes": 0.6
+    }
+  },
+  "verified_at_utc": "2026-11-01T18:26:16.681812+00:00",
+  "pr_body_unchanged_after_checks": true
+}

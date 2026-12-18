@@ -1,0 +1,29 @@
+........................................................................................................................................FFF.
+======================================================================
+FAIL: test_large_proposal_case_contributes_to_the_primary_aggregate (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 109, in test_large_proposal_case_contributes_to_the_primary_aggregate
+    self.assertEqual(worker.prepare.call_count, 80)
+AssertionError: 416 != 80
+
+======================================================================
+FAIL: test_large_regression_is_timed_checked_and_reported_outside_primary_metric (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 94, in test_large_regression_is_timed_checked_and_reported_outside_primary_metric
+    self.assertEqual(worker.inspect.call_count, 68)
+AssertionError: 404 != 68
+
+======================================================================
+FAIL: test_warmups_are_checked_but_excluded_from_accepted_pairs (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 64, in test_warmups_are_checked_but_excluded_from_accepted_pairs
+    self.assertEqual(len(case["pairs"]), 24)
+AssertionError: 192 != 24
+
+----------------------------------------------------------------------
+Ran 140 tests in 219.396s
+
+FAILED (failures=3)

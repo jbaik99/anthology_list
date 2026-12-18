@@ -1,0 +1,76 @@
+[
+  {
+    "command": "/run baseline environment=both trials=3",
+    "exit": 0,
+    "parsed": {
+      "command": "run",
+      "stage": "baseline",
+      "sha": "96127bac465936c0f0f1f9153ba4ca0ef0e35cf3",
+      "overrides": "",
+      "trials": null,
+      "error": "",
+      "baseline": {
+        "environment": "both",
+        "runs": 3
+      }
+    }
+  },
+  {
+    "command": "/review",
+    "exit": 0,
+    "parsed": {
+      "command": "review",
+      "stage": "",
+      "sha": "96127bac465936c0f0f1f9153ba4ca0ef0e35cf3",
+      "overrides": "",
+      "trials": null,
+      "error": "",
+      "model": "opus",
+      "effort": "high",
+      "prompt": "inference-optimization-implementation-qa"
+    }
+  },
+  {
+    "command": "/calibration agents=astra,opus trials=1,1",
+    "exit": 0,
+    "parsed": {
+      "command": "calibration",
+      "stage": "calibration",
+      "sha": "96127bac465936c0f0f1f9153ba4ca0ef0e35cf3",
+      "overrides": "agents=astra,opus",
+      "trials": [
+        1,
+        1
+      ],
+      "error": ""
+    }
+  },
+  {
+    "command": "/run agents=grok-latest,astra,opus trials=4,1,1",
+    "exit": 0,
+    "parsed": {
+      "command": "run",
+      "stage": "trials",
+      "sha": "96127bac465936c0f0f1f9153ba4ca0ef0e35cf3",
+      "overrides": "agents=grok-latest,astra,opus",
+      "trials": [
+        4,
+        1,
+        1
+      ],
+      "error": ""
+    }
+  },
+  {
+    "command": "/reference",
+    "exit": 0,
+    "parsed": {
+      "command": "run",
+      "stage": "reference",
+      "sha": "96127bac465936c0f0f1f9153ba4ca0ef0e35cf3",
+      "overrides": "",
+      "trials": null,
+      "error": ""
+    }
+  }
+]

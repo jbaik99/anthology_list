@@ -1,0 +1,32 @@
+{
+  "writeback": {
+    "ptx_div_rem_u64": 0,
+    "ptx_div_rem_u32": 0,
+    "ptx_bytes": 6695
+  },
+  "gather": {
+    "ptx_div_rem_u64": 3,
+    "ptx_div_rem_u32": 3,
+    "ptx_bytes": 3179
+  },
+  "direct_vector": {
+    "ptx_div_rem_u64": 2,
+    "ptx_div_rem_u32": 2,
+    "ptx_bytes": 3183
+  },
+  "direct_warp_cg": {
+    "ptx_div_rem_u64": 0,
+    "ptx_div_rem_u32": 5,
+    "ptx_bytes": 81083
+  },
+  "direct_warp_wt": {
+    "ptx_div_rem_u64": 0,
+    "ptx_div_rem_u32": 5,
+    "ptx_bytes": 81080
+  },
+  "gather_warp": {
+    "ptx_div_rem_u64": 0,
+    "ptx_div_rem_u32": 20,
+    "ptx_bytes": 81460
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "source_head": "90d24e05c7bb9b8d7e521fde2110a40015a35edb",
+  "source_files": 84,
+  "staged_files": 0,
+  "commits_made": 0,
+  "pushes_made": 0,
+  "new_gpu_jobs_requested": 0,
+  "cpu_tests_passed": 49,
+  "cpu_tests_skipped": 0,
+  "static_pass": 25,
+  "static_warning": 1,
+  "static_fail": 0,
+  "all_file_whitespace_errors": 0,
+  "source_zip_sha256": "32075582660bfd2a17c69ad4fb911bb604a3e6b274f5c5c0621c35c2b396fde2",
+  "gpu_qualification": "pending",
+  "ready_for_checkin": false
+}

@@ -1,0 +1,56 @@
+{
+  "state": "approved_run_completed_with_measurement_failure",
+  "authorization": "User y approved this exact 16-file active-link patch: commit/push, automatic checks, one baseline environment=both trials=3, then one /review after six normal results. No PR body edits, reference/profile switches/probe ZIP/additional GPU retries/platform submission.",
+  "base_head": "33ad763cf2958ef9af87d2ad04a576afc8145816",
+  "patch_sha256": "e7d061f042e6c2d35de10b70bccc9e1cb8ed99209105ca4d42ac12dfbab125e1",
+  "commit_message": "fix(hicache): refresh PCIe admission after trusted traffic",
+  "commit": "af5b6ca2f75a4fbe76cc43277b606bda1ce185b6",
+  "push": true,
+  "baseline": {
+    "command_count": 1,
+    "state": "failure",
+    "command": "/run baseline environment=both trials=3",
+    "head": "af5b6ca2f75a4fbe76cc43277b606bda1ce185b6",
+    "intent_utc": "2026-11-02T12:58:30.122198+00:00",
+    "comment_id": 6578037054,
+    "request_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6578037054",
+    "posted_utc": "2026-11-02T13:14:03.276847+00:00",
+    "technical_catalog_rejections_before_post": 2,
+    "dispatch_run": 41451261265,
+    "dispatch_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41451261265",
+    "result_comment_id": 6578072408,
+    "modal_call_id": "fc-01M6E6DHMM09WKB3SA88DAPE8Z",
+    "harbor_job": "41451261265-baseline",
+    "last_observed_state": "failure",
+    "last_checked_utc": "2026-11-02T13:35:46.578250+00:00",
+    "result_run": 41470129021,
+    "result_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41470129021",
+    "normal_outcomes": 5,
+    "missing_outcomes": [
+      [
+        "test",
+        3
+      ]
+    ],
+    "failure_kind": "measurement_unstable",
+    "failed_control_speedup": 0.9858501257553518,
+    "artifact_id": 13155280485,
+    "archive_sha256": "483a389a533f7c216a4656f152a60d7b794ef8c22325f87d92cb65a79ca5a69c",
+    "audit_file": "/home/ubuntu/anthology/artifacts/TASK-192/active-link-repair-20261102/baseline-v11-audit.json",
+    "additional_gpu_commands": 0
+  },
+  "review": {
+    "command_count": 0,
+    "state": "not_posted_six_normal_outcomes_condition_not_met"
+  },
+  "pr_body_changed": false,
+  "created_utc": "2026-11-02T12:03:13.978468+00:00",
+  "updated_utc": "2026-11-02T15:40:36.038418+00:00",
+  "auto_checks": {
+    "static": "success",
+    "static_run": 41448180161,
+    "noop": "success",
+    "noop_run": 41448726258
+  },
+  "source_changed_after_baseline_started": false
+}

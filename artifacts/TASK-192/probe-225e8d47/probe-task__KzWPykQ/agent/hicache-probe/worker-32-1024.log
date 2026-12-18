@@ -1,0 +1,1 @@
+DEVICE name=NVIDIA H100 80GB HBM3 pci=0000:13:00.0 driver=13000 memory_bytes=85017493504 pageable_access=0 host_page_tables=0 mapped_host=1 uid=2000

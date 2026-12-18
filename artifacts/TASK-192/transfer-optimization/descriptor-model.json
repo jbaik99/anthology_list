@@ -1,0 +1,270 @@
+{
+  "scope": "CPU descriptor counts, NOT measured GPU speedup; identical 128 MiB chunk payload budget",
+  "mapping_samples_per_case": 20,
+  "cases": [
+    {
+      "shape": [
+        16,
+        256,
+        4,
+        "contiguous"
+      ],
+      "chunk_pages": 4,
+      "request_order_descriptors_mean": 2,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        16,
+        256,
+        4,
+        "permuted"
+      ],
+      "chunk_pages": 4,
+      "request_order_descriptors_mean": 7,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        16,
+        256,
+        4,
+        "scattered"
+      ],
+      "chunk_pages": 4,
+      "request_order_descriptors_mean": 8,
+      "destination_order_descriptors_mean": 7.8
+    },
+    {
+      "shape": [
+        16,
+        1024,
+        4,
+        "contiguous"
+      ],
+      "chunk_pages": 4,
+      "request_order_descriptors_mean": 2,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        16,
+        1024,
+        4,
+        "permuted"
+      ],
+      "chunk_pages": 4,
+      "request_order_descriptors_mean": 7,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        16,
+        1024,
+        4,
+        "scattered"
+      ],
+      "chunk_pages": 4,
+      "request_order_descriptors_mean": 8,
+      "destination_order_descriptors_mean": 7.8
+    },
+    {
+      "shape": [
+        32,
+        256,
+        8,
+        "contiguous"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 2,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        32,
+        256,
+        8,
+        "permuted"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 14.4,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        32,
+        256,
+        8,
+        "scattered"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 16,
+      "destination_order_descriptors_mean": 15.5
+    },
+    {
+      "shape": [
+        32,
+        1024,
+        16,
+        "contiguous"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 2,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        32,
+        1024,
+        16,
+        "permuted"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 30,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        32,
+        1024,
+        16,
+        "scattered"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 32,
+      "destination_order_descriptors_mean": 27.9
+    },
+    {
+      "shape": [
+        64,
+        512,
+        16,
+        "contiguous"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 2,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        64,
+        512,
+        16,
+        "permuted"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 30,
+      "destination_order_descriptors_mean": 2
+    },
+    {
+      "shape": [
+        64,
+        512,
+        16,
+        "scattered"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 32,
+      "destination_order_descriptors_mean": 27.9
+    },
+    {
+      "shape": [
+        16,
+        2048,
+        64,
+        "contiguous"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 8,
+      "destination_order_descriptors_mean": 8
+    },
+    {
+      "shape": [
+        16,
+        2048,
+        64,
+        "permuted"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 126.1,
+      "destination_order_descriptors_mean": 8
+    },
+    {
+      "shape": [
+        16,
+        2048,
+        64,
+        "scattered"
+      ],
+      "chunk_pages": 16,
+      "request_order_descriptors_mean": 126.6,
+      "destination_order_descriptors_mean": 68.1
+    },
+    {
+      "shape": [
+        64,
+        1024,
+        32,
+        "contiguous"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 8,
+      "destination_order_descriptors_mean": 8
+    },
+    {
+      "shape": [
+        64,
+        1024,
+        32,
+        "permuted"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 62.5,
+      "destination_order_descriptors_mean": 8
+    },
+    {
+      "shape": [
+        64,
+        1024,
+        32,
+        "scattered"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 63.3,
+      "destination_order_descriptors_mean": 49.9
+    },
+    {
+      "shape": [
+        64,
+        1024,
+        64,
+        "contiguous"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 16,
+      "destination_order_descriptors_mean": 16
+    },
+    {
+      "shape": [
+        64,
+        1024,
+        64,
+        "permuted"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 126.1,
+      "destination_order_descriptors_mean": 16
+    },
+    {
+      "shape": [
+        64,
+        1024,
+        64,
+        "scattered"
+      ],
+      "chunk_pages": 8,
+      "request_order_descriptors_mean": 126.7,
+      "destination_order_descriptors_mean": 71.6
+    }
+  ]
+}

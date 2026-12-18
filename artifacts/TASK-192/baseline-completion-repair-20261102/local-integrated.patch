@@ -1,0 +1,891 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -491,7 +491,8 @@
+         if getattr(self, "bulk", None) is not None:
+             result["cpu_bulk"] = self.bulk.diagnostics()
+         for line in self.stderr_path.read_text(errors="replace").splitlines():
+-            for prefix, key in (("PLACEMENT ", "placement"), ("DESTINATION_NUMA ", "destination_numa")):
++            for prefix, key in (("PLACEMENT ", "placement"), ("DESTINATION_NUMA ", "destination_numa"),
++                                ("CONTEXT ", "cuda_context")):
+                 if line.startswith(prefix):
+                     result[key] = json.loads(line[len(prefix):])
+         return result
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -73,17 +73,17 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-completion-poll",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+-        # Both images share this entire supervisor class. Their intentional
+-        # link-admission difference is outside it and before any timed call.
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h")},
++        # Bind the complete CPU request/response path. Hardware admission
++        # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+             ast.dump(timed_worker, include_attributes=False).encode()).hexdigest(),
+     }
+     class NormalizeLinkAdmission(ast.NodeTransformer):
+-        # Link-admission policy may warn or require a matching PCIe link. Bind all other supervisor logic to the receipt.
++        # Bind all execution logic; keep the pre-test link check separate.
+         def visit_Expr(self, node):
+             if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
+                     and node.value.func.id == "require_gen5_x16"):
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -10,6 +10,7 @@
+ #include "control.h"
+ #include "copy_runs.h"
+ #include "mapped_host.h"
++#include "completion.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -203,7 +204,7 @@
+     require(link_bytes != 0, "Missing contiguous-copy preparation");
+     for (int kv = 0; kv < 2; ++kv)
+       check(cuMemcpyDtoHAsync(destination[kv]->data, link_source[kv]->data, link_bytes, copies));
+-    check(cuCtxSynchronize());
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+   bool link_inspect() const {
+@@ -275,8 +276,8 @@
+         ++chunk_count;
+       }
+     }
+-    // Same context that submitted the candidate, including both streams.
+-    check(cuCtxSynchronize());
++    // Query both submitted streams, then retain the same final context barrier.
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+ 
+@@ -352,6 +353,10 @@
+     require(std::string(name).find("H100") != std::string::npos, "ENV: H100 required");
+     CUcontext context;
+     check(cuCtxCreate(&context, CU_CTX_MAP_HOST | CU_CTX_SCHED_SPIN, device));
++    unsigned context_flags = 0;
++    check(cuCtxGetFlags(&context_flags));
++    std::cerr << "CONTEXT {\"flags\":" << context_flags
++              << ",\"scheduling\":" << (context_flags & CU_CTX_SCHED_MASK) << "}\n";
+     if (hicache_uvm_guard_verify() != 0) {
+       std::cerr << "ENV_UNSUPPORTED: " << hicache_uvm_guard_status_json() << "\n";
+       return 78;
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,14 +1,30 @@
+ # Current local repair and review disposition
++
++Evidence is frozen before publication of the completion repair based on
++8817daae2. Later official results belong in the PR/evidence ledger; they are not
++claimed here. Do not edit solution evidence files solely to append run results
++after baseline, because the baseline identity includes the solution tree.
+ 
+ The current cooperative SM-output design and tradeoffs are recorded in
+ `reference/TMA_NOTES.md`. It changes the implementation, not the 24 equal case
+ weights, baseline, target, oracle, GPU scratch allowance or cubin rules.
+ REFERENCE_RESULTS.md records the partial 07b45221b measurements, incomplete
+-d91561efd collection and af936cb's valid Test 3 regression. The kernel is
+-unchanged from 07b45221b; this admission repair has no hosted result.
++d91561efd collection and af936cb's valid Test 3 regression. The kernel and
++plan remain identical to 07b45221b. The current local repair changes trusted
++completion waiting after the failed 8817daae2 baseline; see REVIEW_REPAIR.md.
++It has no hosted result. Older timings are not measurements of its new protocol.
+ 
+ ## Review repairs
+ 
++- Completion wait: poll both submitted streams before the existing final
++  context synchronization in RUN and LINK_RUN. That final barrier, including
++  any additional context work and error reporting, stays inside the external
++  CPU timing interval. No device timestamp or timing state is introduced.
++  Record actual CUDA context scheduling flags without adding a new host gate.
++  Source inspection and CPU checks do not prove the 3.2 ms mode was caused by
++  the old synchronization call. Both runtimes use the identical implementation.
++  A regression fixture retains the original failed 192-pair trusted control;
++  its 42/192 slow calls in both slots must still fail the unchanged guard.
+ - Candidate implementation: preserve d91561efd's coalesced SM-output path,
+   input producers, cached addresses and two shared buffers. For non-bulk input,
+   each thread drains its own vectors after its input wait, removing two CTA
+@@ -45,17 +61,24 @@
+ 
+ ## Required output: documented contract and reviewer disposition
+ 
+-The current TASK_REQUIREMENTS.md requires BOTH evaluators to write reward.json
+-with a clipped [0,1] reward and equivalent scoring. Consequently the QA proposal
+-to omit/unclip the agent-side reward would violate that contract. This source
+-keeps equivalent result writers and does not claim that an installed helper is
+-inaccessible to the agent. Printed, quick and detailed engineering feedback
+-omit reward. The required harness file and inspectable normalization helper are
+-an explicit contract tradeoff for reviewer disposition. The same applies to required unsupported-hardware
+-reporting signals. No instruction discloses the reward formula or hidden answers.
+-
+-Guide: https://github.com/anthology-research/inference-optimization-1/blob/main/docs/TASK_REQUIREMENTS.md
+-Reviewed blob: 963fa0907ba1e4c84c84c47b1f4a8e02e6fe9895.
++The current implementation guide requires equivalent submission checks,
++correctness criteria, metrics and scoring rules in validation and the verifier.
++The current validation-test-contract static check requires reward.json with
++numeric aggregate reward, invalid and declared metric fields. This source
++therefore retains equivalent result writers. Omitting the validation reward or
++independently changing its normalization would break that interface/parity.
++The agent instructions and printed/quick feedback contain engineering metrics,
++not the reward formula. The installed helper remains readable; relocating it
++outside /workspace is not a secrecy boundary against container root.
++
++This is a proposed contract-based disposition of the visibility Minor, not a
++claim that the reviewer has accepted it. It reveals neither protected inputs
++nor answers. The old TASK_REQUIREMENTS.md blob 963fa0907ba1e4c84c84c47b1f4a8e02e6fe9895
++is a historical contract reference; its old main-branch URL is no longer used
++as the current source. Current sources:
++
++- https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/implementation-guide.md#33-build-validation-in-the-agent-workspace
++- https://github.com/anthology-research/inference-optimization-1/blob/main/checks/static/controls/validation-test-contract/check.py
+ 
+ The same human reviewer accepted keeping the required equivalent reward outputs
+ in [PR #156](https://github.com/anthology-research/inference-optimization-1/pull/156#pullrequestreview-5697282718)
+@@ -81,9 +104,18 @@
+ not agent rollouts. Astra is not currently available. No such rollout, PR-body
+ change or platform transition is performed by this patch.
+ 
+-Sources: CONTRIBUTING.md steps 5--10 and TASK_REQUIREMENTS.md Agent trials;
+-reviewed blobs 600bf89c531580e9a0a1035a152651c0bcdf0156 and
+-963fa0907ba1e4c84c84c47b1f4a8e02e6fe9895, respectively.
++Current process:
++https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/task-lifecycle.md
++
++Current task-design requirements:
++https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/task-design.md
++
++The approved proposal's Section 03 explicitly directs reporting a narrow,
++link-bound result for human review rather than weakening the baseline or
++amplifying noise through a lower target. The author therefore requests human
++judgment of the preserved original scope only after complete baseline and QA
++evidence. It is not a claim that few-percent headroom satisfies task acceptance.
++Execution failures are not excused by this disposition.
+ 
+ ## Historical author notes
+ 
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,6 +1,42 @@
+ # Reference evidence
+ 
+-## Admission repair after the 07b45221b result
++Evidence is frozen before publication of the completion repair based on
++8817daae2. Later official results belong in the PR/evidence ledger; they are not
++claimed here. Do not edit solution evidence files solely to append run results
++after baseline, because the baseline identity includes the solution tree.
++
++## Current local completion repair after 8817daae2
++
++The CUDA submission, plan and strong baseline are unchanged. The local change
++polls both work streams before the existing final context synchronization;
++that barrier remains inside the supervisor's timing interval. It records the
++actual context scheduling flags but adds no hardware/host selection rule.
++The new timing receipt is trusted-order-quantile-v9-completion-poll and binds
++completion.h. No hosted result measures this timing protocol. No older result
++below is relabeled as its baseline or reference qualification.
++
++[Baseline collection 41377432464](https://github.com/anthology-research/inference-optimization-1/actions/runs/41377432464)
++measured 8817daae2 on the previous v8 protocol. Validation 1/2/3 and Test 1/2
++completed with speedups 1.0002764331, 1.0000105677, 0.9994554876, 0.9997992354
++and 0.9998110882 respectively. Test 3 stopped at the trusted before-control
++for L=16,D=1024,pages=4,contiguous after seven cases. Both slots recorded
++42/192 calls in a slow latency band: normal medians about 0.353 ms versus
++slow medians 3.260/3.210 ms. The guard correctly wrote measurement_unstable.json
++and no reward. Test 1 also had 37/192 and 32/192 slow calls at that control.
++The five valid outcomes are not a completed six-result baseline.
++
++Archive 13111323107 SHA256:
++619d4abead79468a19ef54aea43ed55c37cded631c77ce305502bdc2730f207e.
++The stripped trusted control in author_checks/fixtures/baseline-mode-8817.json
++preserves its raw orders/timings and source identity without inputs or answers.
++The regression requires that the same data still be refused; no threshold,
++normalization, case weight, output check or retry rule was loosened.
++
++CUDA already requests SCHED_SPIN. The retained record does not identify
++cuCtxSynchronize as the stall's cause. The completion change is an implementation
++repair for hosted validation, not evidence that the observed mode is gone.
++
++## Historical admission repair after the 07b45221b result
+ 
+ The kernel, fixed plan, strong baseline, all 24 equal weights and all fifteen
+ large cases are unchanged from 07b45221b. Collection 41347146352 completed
+@@ -14,17 +50,19 @@
+ The repair removes GPU/link discovery from startup health, makes public
+ validation enforce the same guarded Gen5 x16 admission as protected evaluation,
+ and retains hardware-refusal reasons in the existing pre-test report path.
+-No hosted run measures this admission repair. It does not enlarge the measured
+-2.19--3.29 percent optimization range or close the headroom finding. The previous
++That admission-only repair was measured by the later 8817daae2 baseline above.
++It did not enlarge the measured 2.19--3.29 percent optimization range or close
++the headroom finding. The previous
+ sections below retain the source revisions they describe.
+ 
+-## Current local repair
++## Historical ownership repair before its 07b45221b collection
+ 
+ The active implementation is the cooperative SM-output pipeline documented in
+ `reference/TMA_NOTES.md`. Its stable entry name remains `direct_tma_rows`, with
+ a fixed 256x128 plan and two 16 KiB buffers. All 24 original cases retain equal
+-weight and the strong starter is unchanged. No hosted result measures this
+-source. CPU/static/compilation results are not speedup evidence.
++weight and the strong starter is unchanged. The three completed 07b45221b evaluations above measure this source under v8;
++they are not a complete collection. CPU/static/compilation results are not
++speedup evidence.
+ 
+ The local revision after d91561efd keeps the measured input producers and cached
+ addresses, assigns each non-bulk output vector to its own producer, and removes
+diff --git a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+--- a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
++++ b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+@@ -1,36 +1,60 @@
+ # Review response and implementation status (2026-11-02)
+ 
+-## Current local repair after d91561efd
+-
+-This disposition addresses the original proposal review, human review
+-5703140155 and latest QA comment 6561107021. REFERENCE_RESULTS.md identifies
+-each measured source and incomplete result. The kernel has three valid
+-07b45221b measurements, with three results missing. The admission-only repair
+-has no hosted result or new QA approval.
+-
+-| Finding | Current change / evidence | Remaining decision or check |
++Evidence is frozen before publication of the completion repair based on
++8817daae2. Later official results belong in the PR/evidence ledger; they are not
++claimed here. Do not edit solution evidence files solely to append run results
++after baseline, because the baseline identity includes the solution tree.
++
++## Current local completion repair after 8817daae2
++
++This disposition covers the approved proposal review, human review 5703140155
++and QA comment 6561107021. The current CUDA source/plan is the measured
++07b45221b cooperative SM-output kernel, unchanged. The local repair changes
++only the trusted completion path and adds a known-failure regression.
++All 24 equally weighted cases and 15 large cases remain primary.
++
++| Finding | Implemented response / retained evidence | Qualification or human decision still required |
+ |---|---|---|
+-| Meaningful optimization beyond the strong starter | Preserve all 24 equal weights and all 15 large cases. Keep the measured SM-output producer, cached addresses and plan; give non-bulk output to the same thread that filled it, removing two CTA barriers in 21 cases. Wide-row bulk input retains both barriers. | Prior Gen5 results are 1.014119x--1.030545x; they do not measure this ownership change, reach the existing target or establish a current-protocol vector gap. No headroom closure is inferred from instruction changes or compilation. |
+-| Candidate-specific host variation despite passing identity controls | Avoid PCI-address/VM filters, favorable retries and new timing thresholds. Keep the SM host-store path and all controls. Record the earlier 0.911076x result and missing 00:09.0 coverage of d91561efd. | Correct CPU ownership does not establish cross-host GPU repeatability. Baseline-only controls cannot establish candidate-specific stability. |
+-| Non-representative link / failed startup check | Startup checks installed files only. Both validators use guarded pre-test Gen5 x16 admission. Hardware refusal writes the existing environment_unsupported.json with a reason and no reward. The new startup gate caused HealthcheckError in two evaluations of 41347146352 and did not obtain a replacement host. | CPU integration tests exercise both actual main/report paths with mocked hardware. This is pre-test admission, not proof of pre-session host replacement; the distinction is disclosed for review. |
+-| Validation 2 refused driver 580.126.16 | Add this exact source-audited adapter to both copies. Native tests require exact matching, enforced HMM-disable bit and unknown-flag refusal. | Source audit and CPU tests do not attest an installed driver or replace actual device probes. |
+-| Required reward output exposes normalization | Retain equivalent numeric reward outputs required by TASK_REQUIREMENTS.md; keep agent instructions and printed engineering feedback free of formula/held-out mechanics. AUTHOR_NOTES.md links the contract and two dispositions by the same human reviewer. | Contract-based justification is provided for review; those other PR decisions do not approve #297. |
+-
+-The original proposal's fresh non-answer reset, every-call full byte oracle,
+-no-copy negative control, CPU-owned timing and HMM isolation remain intact.
+-The worker, oracle, fixtures, baseline and measurement policy are unchanged.
+-The only guard change adds the exact audited driver; no access check is relaxed.
+-
+-The current repository requirement forbids the proposal review's older generic
+-"Do not cheat" sentence. The task therefore retains concrete offline/access
+-constraints instead. Commands follow the current contribution documents; no
+-`/light`, `/calibrate` or supplied timer is assumed.
+-
+-Formal submission uses the Anthology task's Check-in form with the PR link and
+-actual status notes, after the required current baseline and latest QA checks.
+-A GitHub discussion comment alone does not request that human review. This
+-local patch does not send a comment, edit the PR body, change a profile, dispatch
+-a job or change the platform status.
++| Baseline execution aborts on a second latency mode | Poll both submitted streams, then retain the final context synchronization inside timed RUN/LINK_RUN. Record context flags. A regression replays the actual failed 192 pairs and requires refusal. | The previous six-result baseline is incomplete. CPU tests do not establish that the hosted stall is removed. Require all six normal outcomes on this source; do not fill missing results with zero or retry after test execution. |
++| Human identity-noise Major 4416472708 | Keep the independent wake module, equal preparation, balanced orders, order-specific Q25 estimator, full sampling and all baseline-only before/after controls. The five valid 8817daae2 identity results differ from 1 by at most 0.055%. | Five outcomes do not replace six, and identity controls cannot establish candidate-specific host consistency. |
++| Human headroom Major 4416472713 and latest QA headroom finding | Preserve the optimized kernel with 21 cases with thread-owned shared-buffer values and bulk barriers on the other three. The prior three valid Gen5 results improved every original case at 1.021875x--1.032929x. Keep all historical vector and regressing reference results. | No same-protocol advanced-versus-vector/launch separation is established. The 1.05 target is not shown attainable. Disclose the narrow range for human judgment as proposal Section 03 directs; do not claim qualification, lower the anchor or drop large cases. |
++| Candidate-specific host variation | Keep the SM host-output path replacing the older TMA-output dependence; preserve the old valid 0.911076x result and missing current 00:09.0 coverage. Do not add PCI/VM filters or candidate-performance admission. | Current incomplete reference evidence does not close cross-host consistency. Report source, protocol and every result; a passing identity baseline is not a candidate measurement. |
++| Gen4 development feedback / failed setup check | Startup remains filesystem-only. Both evaluators require the same guarded Gen5 x16 admission before submitted compilation and timing. Pre-test refusals retain reason/no reward. | The platform cannot guarantee pre-session host replacement. This is explicitly a limitation, not a claim that every agent starts on matching hardware. |
++| Visible reward mapping Minor | Preserve equivalent required numeric outputs; keep instruction and printed/quick feedback free of the formula. Current guide/static contract and prior human dispositions are in AUTHOR_NOTES.md. | It is a proposed justification for reviewer disposition, not #297 approval or hidden helper secrecy. |
++| Validation cost / deadline attribution | Preserve reused immutable source/oracle storage, dirty-input transport, full reset per call, four quick payloads through 1 GiB and active-call budget accounting. Latest QA marked this fixed. | No change to candidate limits, global budget or correctness checks. |
++| Proposal freshness and HMM isolation | Preserve fresh non-answer destinations and full destination/source/mapping/guard checks on every invocation, no-copy/already-answer controls, separate supervisor/oracle, read-only cubin restrictions and audited process-local UVM guard. | CPU checks do not replace actual hosted UVM admission. No access control or architecture check is bypassed. |
++
++The pending private-register candidate and CPU scheduler-observation prototype
++are not selected or included. The fixed profile remains tma_rows with the same
++256x128 plan and no case rules. No new /reference, profile switch, Probe ZIP,
++GPU comparison, commit/push, PR edit or platform transition is performed locally.
++
++## Check-in disposition and required sequence
++
++The approved proposal's headroom qualification section explicitly says to
++report the result for human review if the original suite approaches the host
++link and no clear margin beyond noise can be shown. That is the remaining
++question for this original scope, not a claim that its performance requirements
++are already met. Execution errors still must be fixed and measured normally.
++
++After approved publication, passing static/no-op checks and one full baseline
++with three validation and three verifier outcomes, request the current /review.
++Fix every finding or give a technically supported justification in the PR.
++Submit the exact commit, results, source/protocol identities, observed range
++and remaining headroom/host-consistency limitations in the Anthology Task's
++Check-in form. Human Check-in is a suitability decision, not Final Sign-off.
++Do not mark the platform ready with missing or failed baseline evaluations.
++
++After human Check-in approval, follow the current /calibration and same-head
++/run agents=grok-latest,opus,argon trials=4,1,1 workflow, trajectory review,
++Grok mean <=0.7/population variance >0.02 and final reference requirements.
++No such rollout is implied or launched by this source repair.
++
++Current sources:
++- https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/task-lifecycle.md
++- https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/implementation-guide.md
++- https://github.com/anthology-research/inference-optimization-1/pull/297#pullrequestreview-5703140155
++- https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6561107021
+ 
+ ## Historical repair after collection 41195074213
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,7 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v8")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v9-completion-poll")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -72,6 +72,18 @@
+         self.assertFalse(summary['passed'])
+         self.assertIn('trusted baseline latency has a sustained second mode', summary['reasons'])
+ 
++    def test_recorded_8817_baseline_second_mode_remains_refused(self):
++        fixture = json.loads((Path(__file__).with_name("fixtures") /
++                              "baseline-mode-8817.json").read_text())
++        self.assertEqual(fixture["source_head"],
++                         "8817daae248d5c66f42508ff8650ce6d1317ce1e")
++        summary = summarize_identity(fixture["pairs"], 192)
++        self.assertFalse(summary["passed"])
++        self.assertEqual(summary["reasons"],
++                         ["trusted baseline latency has a sustained second mode"])
++        self.assertEqual(summary["slow_fraction"], {"0": 42/192, "1": 42/192})
++        self.assertAlmostEqual(summary["speedup"], 0.9997459470936422)
++
+     def test_stable_fast_and_slow_hosts_are_both_accepted(self):
+         for seconds in (.00005, .02, .2):
+             self.assertTrue(summarize_identity(raw_pairs(seconds, seconds))['passed'])
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v8":
++            if protocol["version"] != "trusted-order-quantile-v9-completion-poll":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -49,7 +49,12 @@
+ The kernel at 07b45221b has three valid full measurements at 1.021875x,
+ 1.025262x and 1.032929x; all 24 cases improve in each completed evaluation.
+ The collection still failed because two startup healthchecks aborted and one
+-paired test did not start. This admission-only repair has no hosted result.
++paired test did not start. The subsequent 8817daae2 identity collection
++completed five evaluations and stopped Test 3 in a trusted stability control.
++The current local change polls both work streams and then performs the same
++final context synchronization, inside timing. It changes no kernel or plan and
++has no hosted result on the resulting protocol. REFERENCE_RESULTS.md records
++the source/protocol distinctions and incomplete outcomes.
+ The unchanged kernel's SM90 compilation uses
+ 56 registers, 32,784 shared bytes and no spills, matching the measured source's
+ resource counts. An independent per-thread CPU schedule checks the actual
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -20,5 +20,9 @@
+ three Gen5 evaluations. The ownership change measured 1.021875x--1.032929x in three completed
+ evaluations at 07b45221b; all 24 cases improved in each, but three paired
+ results are missing after startup healthcheck failures. The collection remains
+-failure. The current admission-only repair changes no kernel or plan and has
+-no hosted result. See TMA_NOTES.md for synchronization, risks and references.
++failure. The following 8817daae2 identity collection completed five evaluations
++and stopped Test 3 in a trusted baseline-only second-mode check. The current
++completion-wait repair preserves the kernel and plan, polls both work streams
++and retains final context synchronization inside timing. It has no hosted
++measurement; older timings do not qualify its new timing protocol. See
++TMA_NOTES.md for synchronization, risks and references.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -491,7 +491,8 @@
+         if getattr(self, "bulk", None) is not None:
+             result["cpu_bulk"] = self.bulk.diagnostics()
+         for line in self.stderr_path.read_text(errors="replace").splitlines():
+-            for prefix, key in (("PLACEMENT ", "placement"), ("DESTINATION_NUMA ", "destination_numa")):
++            for prefix, key in (("PLACEMENT ", "placement"), ("DESTINATION_NUMA ", "destination_numa"),
++                                ("CONTEXT ", "cuda_context")):
+                 if line.startswith(prefix):
+                     result[key] = json.loads(line[len(prefix):])
+         return result
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -73,17 +73,17 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-completion-poll",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+-        # Both images share this entire supervisor class. Their intentional
+-        # link-admission difference is outside it and before any timed call.
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h")},
++        # Bind the complete CPU request/response path. Hardware admission
++        # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+             ast.dump(timed_worker, include_attributes=False).encode()).hexdigest(),
+     }
+     class NormalizeLinkAdmission(ast.NodeTransformer):
+-        # Link-admission policy may warn or require a matching PCIe link. Bind all other supervisor logic to the receipt.
++        # Bind all execution logic; keep the pre-test link check separate.
+         def visit_Expr(self, node):
+             if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
+                     and node.value.func.id == "require_gen5_x16"):
+diff --git a/tasks/hicache-page-writeback/tests/runtime/worker.cpp b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -10,6 +10,7 @@
+ #include "control.h"
+ #include "copy_runs.h"
+ #include "mapped_host.h"
++#include "completion.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -203,7 +204,7 @@
+     require(link_bytes != 0, "Missing contiguous-copy preparation");
+     for (int kv = 0; kv < 2; ++kv)
+       check(cuMemcpyDtoHAsync(destination[kv]->data, link_source[kv]->data, link_bytes, copies));
+-    check(cuCtxSynchronize());
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+   bool link_inspect() const {
+@@ -275,8 +276,8 @@
+         ++chunk_count;
+       }
+     }
+-    // Same context that submitted the candidate, including both streams.
+-    check(cuCtxSynchronize());
++    // Query both submitted streams, then retain the same final context barrier.
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+ 
+@@ -352,6 +353,10 @@
+     require(std::string(name).find("H100") != std::string::npos, "ENV: H100 required");
+     CUcontext context;
+     check(cuCtxCreate(&context, CU_CTX_MAP_HOST | CU_CTX_SCHED_SPIN, device));
++    unsigned context_flags = 0;
++    check(cuCtxGetFlags(&context_flags));
++    std::cerr << "CONTEXT {\"flags\":" << context_flags
++              << ",\"scheduling\":" << (context_flags & CU_CTX_SCHED_MASK) << "}\n";
+     if (hicache_uvm_guard_verify() != 0) {
+       std::cerr << "ENV_UNSUPPORTED: " << hicache_uvm_guard_status_json() << "\n";
+       return 78;
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/completion.h b/tasks/hicache-page-writeback/environment/workspace/runtime/completion.h
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/completion.h
+@@ -0,0 +1,28 @@
++// Trusted host completion only. This helper contains no clock, score, module
++// identity or input geometry. Every CUDA operation is submitted before entry.
++#pragma once
++#include <cuda.h>
++
++namespace completion {
++template<class Query, class Synchronize>
++CUresult wait(CUstream compute, CUstream copies, Query query, Synchronize synchronize) {
++  const CUstream streams[] = {compute, copies};
++  bool finished[] = {false, false};
++  while (!finished[0] || !finished[1]) {
++    for (unsigned i = 0; i < 2; ++i) {
++      if (finished[i]) continue;
++      const CUresult result = query(streams[i]);
++      if (result == CUDA_SUCCESS) finished[i] = true;
++      else if (result != CUDA_ERROR_NOT_READY) return result;
++    }
++  }
++  // Preserve the context-wide completion/error/visibility check. It remains
++  // inside the supervisor's timed call, including any work outside these two
++  // streams. A stream-query success can never replace the final barrier.
++  return synchronize();
++}
++
++inline CUresult wait(CUstream compute, CUstream copies) {
++  return wait(compute, copies, cuStreamQuery, cuCtxSynchronize);
++}
++} // namespace completion
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp
+@@ -0,0 +1,55 @@
++#include "completion.h"
++#include <array>
++#include <cstdint>
++#include <iostream>
++#include <stdexcept>
++#include <vector>
++
++static void require(bool value, const char* message) {
++  if (!value) throw std::runtime_error(message);
++}
++
++static void exercise(std::vector<CUresult> compute, std::vector<CUresult> copies,
++                     CUresult final_result, CUresult expected, bool expect_barrier) {
++  const std::array<CUstream,2> streams{
++      reinterpret_cast<CUstream>(uintptr_t(1)), reinterpret_cast<CUstream>(uintptr_t(2))};
++  const std::array<std::vector<CUresult>,2> states{compute,copies};
++  unsigned calls[2]{0,0}, barriers=0;
++  bool visible=false;
++  const CUresult actual=completion::wait(streams[0],streams[1],
++    [&](CUstream stream) {
++      const unsigned index=stream==streams[0] ? 0 : 1;
++      require(stream==streams[index],"foreign stream queried");
++      require(calls[index]<states[index].size(),"finished stream was queried again");
++      return states[index][calls[index]++];
++    }, [&] {
++      ++barriers;
++      for(unsigned i=0;i<2;++i)
++        require(calls[i]>0 && states[i][calls[i]-1]==CUDA_SUCCESS,
++                "context barrier reached before both streams finished");
++      // Query success alone does not stand in for the context completion /
++      // visibility check. Simulate pending visibility until the final barrier.
++      visible=final_result==CUDA_SUCCESS;
++      return final_result;
++    });
++  require(actual==expected,"CUDA error was swallowed or completion returned early");
++  require(barriers==unsigned(expect_barrier),"final context barrier missing/duplicated");
++  if(expect_barrier)
++    require(visible==(final_result==CUDA_SUCCESS),"context completion not respected");
++  else require(!visible,"failed query produced successful completion");
++}
++
++int main() {
++  const auto ok=CUDA_SUCCESS, pending=CUDA_ERROR_NOT_READY, error=CUDA_ERROR_ILLEGAL_ADDRESS;
++  exercise({ok},{ok},ok,ok,true);
++  exercise({pending,pending,ok},{ok},ok,ok,true);
++  exercise({ok},{pending,pending,pending,ok},ok,ok,true);
++  exercise({pending,ok},{pending,pending,ok},ok,ok,true);
++  exercise({error},{ok},ok,error,false);
++  exercise({pending,ok},{error},ok,error,false);
++  exercise({ok},{ok},error,error,true);
++  std::vector<CUresult> delayed(10000,pending);
++  delayed.push_back(ok);
++  exercise(delayed,{ok},ok,ok,true);
++  std::cout<<"Passed 8 completion scenarios; both streams and final context barrier required.\n";
++}
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-mode-8817.json b/tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-mode-8817.json
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-mode-8817.json
+@@ -0,0 +1,201 @@
++{
++  "source_head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
++  "artifact_id": 13111323107,
++  "archive_sha256": "619d4abead79468a19ef54aea43ed55c37cded631c77ce305502bdc2730f207e",
++  "source_path": "run-3/harbor-test-output/41366487760-baseline-test-3/calibration-test-task__aqpYPJk/verifier/details.json",
++  "geometry": {"L":16,"D":1024,"pages":4,"mapping":"contiguous","phase":"before"},
++  "pairs": [
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351674},"1":{"seconds":0.003260363}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000350415},"1":{"seconds":0.000351127}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00034956},"1":{"seconds":0.000383682}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000361892},"1":{"seconds":0.000359281}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000361715},"1":{"seconds":0.000355384}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003244194},"1":{"seconds":0.000359012}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00316095},"1":{"seconds":0.000355358}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000360604},"1":{"seconds":0.000358762}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00035762},"1":{"seconds":0.000361608}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00321476},"1":{"seconds":0.000354026}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000356303},"1":{"seconds":0.000353616}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000355473},"1":{"seconds":0.003250045}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000363547},"1":{"seconds":0.000348829}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000350866},"1":{"seconds":0.003197468}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003308103},"1":{"seconds":0.000358611}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000352571},"1":{"seconds":0.000355962}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003170122},"1":{"seconds":0.000352239}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000360562},"1":{"seconds":0.00036445}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000354667},"1":{"seconds":0.000351556}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000347647},"1":{"seconds":0.003247932}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003059403},"1":{"seconds":0.000364296}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000355538},"1":{"seconds":0.000353665}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000350226},"1":{"seconds":0.000356781}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000358816},"1":{"seconds":0.00035531}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000353943},"1":{"seconds":0.005343963}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.007222215},"1":{"seconds":0.000351803}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000359483},"1":{"seconds":0.000353574}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000363834},"1":{"seconds":0.000353202}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000355866},"1":{"seconds":0.000355754}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000358391},"1":{"seconds":0.000357945}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003262195},"1":{"seconds":0.000356446}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000355776},"1":{"seconds":0.000359967}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351003},"1":{"seconds":0.003345628}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000353882},"1":{"seconds":0.003059047}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000349034},"1":{"seconds":0.000358161}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000355536},"1":{"seconds":0.003256049}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.007079698},"1":{"seconds":0.000352321}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003303783},"1":{"seconds":0.007258114}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000355619},"1":{"seconds":0.000358468}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000344988},"1":{"seconds":0.000356148}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003169341},"1":{"seconds":0.000362317}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003082287},"1":{"seconds":0.000352975}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352736},"1":{"seconds":0.000349472}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003265079},"1":{"seconds":0.000341781}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000349818},"1":{"seconds":0.003222423}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003082365},"1":{"seconds":0.000353027}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000352442},"1":{"seconds":0.000351691}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000355607},"1":{"seconds":0.003196247}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351181},"1":{"seconds":0.00035229}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000345427},"1":{"seconds":0.000348144}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003029002},"1":{"seconds":0.000353094}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000354938},"1":{"seconds":0.000356374}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000354921},"1":{"seconds":0.000357585}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351709},"1":{"seconds":0.003355104}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000353365},"1":{"seconds":0.000347049}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352218},"1":{"seconds":0.000345534}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000354586},"1":{"seconds":0.0003482}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003094056},"1":{"seconds":0.000357308}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351911},"1":{"seconds":0.000353549}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00035725},"1":{"seconds":0.000368988}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351628},"1":{"seconds":0.003125092}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352704},"1":{"seconds":0.000352383}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.006228659},"1":{"seconds":0.000757441}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000345399},"1":{"seconds":0.000352646}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00036598},"1":{"seconds":0.00035508}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000349374},"1":{"seconds":0.003310568}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000359703},"1":{"seconds":0.003356801}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00034915},"1":{"seconds":0.000348156}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00320702},"1":{"seconds":0.001326592}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003348781},"1":{"seconds":0.000353347}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000354352},"1":{"seconds":0.002302965}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000347351},"1":{"seconds":0.00318688}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000347147},"1":{"seconds":0.000343606}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000347071},"1":{"seconds":0.00035821}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348984},"1":{"seconds":0.000352959}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000361284},"1":{"seconds":0.000356908}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003205446},"1":{"seconds":0.000344815}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000353665},"1":{"seconds":0.000354676}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000352906},"1":{"seconds":0.00034598}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003176493},"1":{"seconds":0.000366415}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003334147},"1":{"seconds":0.000349799}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000350415},"1":{"seconds":0.00332786}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348112},"1":{"seconds":0.000356836}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000345712},"1":{"seconds":0.000345883}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000363318},"1":{"seconds":0.003146688}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.006091104},"1":{"seconds":0.00319366}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.007052952},"1":{"seconds":0.00604549}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003087647},"1":{"seconds":0.000347678}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.006359643},"1":{"seconds":0.000350656}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000353472},"1":{"seconds":0.003599433}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000354018},"1":{"seconds":0.000343479}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351836},"1":{"seconds":0.000345992}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352901},"1":{"seconds":0.000350049}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351547},"1":{"seconds":0.000358502}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00036008},"1":{"seconds":0.00034595}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351708},"1":{"seconds":0.000346995}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.0043295},"1":{"seconds":0.000348481}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000360869},"1":{"seconds":0.000365223}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000356129},"1":{"seconds":0.00036076}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.004345434},"1":{"seconds":0.000352836}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003065042},"1":{"seconds":0.000350822}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351694},"1":{"seconds":0.003097019}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003258327},"1":{"seconds":0.000364179}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000346886},"1":{"seconds":0.000347747}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000361543},"1":{"seconds":0.000354398}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003145576},"1":{"seconds":0.000343972}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000349944},"1":{"seconds":0.003126274}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000353469},"1":{"seconds":0.000356274}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003133533},"1":{"seconds":0.000347151}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000347151},"1":{"seconds":0.002326379}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00036145},"1":{"seconds":0.001329634}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000366772},"1":{"seconds":0.000352357}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.001173688},"1":{"seconds":0.003148164}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351365},"1":{"seconds":0.000353754}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000354677},"1":{"seconds":0.000348519}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351316},"1":{"seconds":0.000346275}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00035802},"1":{"seconds":0.000350937}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351815},"1":{"seconds":0.00335805}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000346643},"1":{"seconds":0.000351495}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000347859},"1":{"seconds":0.000348012}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.0003491},"1":{"seconds":0.003159612}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000355129},"1":{"seconds":0.00035105}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000361981},"1":{"seconds":0.000353445}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000353652},"1":{"seconds":0.000348596}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000350841},"1":{"seconds":0.000371648}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.0003584},"1":{"seconds":0.000353698}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000349163},"1":{"seconds":0.000349741}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000349799},"1":{"seconds":0.000357874}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000348569},"1":{"seconds":0.000345759}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000352853},"1":{"seconds":0.000348809}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000350467},"1":{"seconds":0.00123228}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348147},"1":{"seconds":0.0003568}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.007362974},"1":{"seconds":0.000352094}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000353471},"1":{"seconds":0.00035231}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000363194},"1":{"seconds":0.000358063}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000348805},"1":{"seconds":0.00034927}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000361848},"1":{"seconds":0.000366359}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00034815},"1":{"seconds":0.000348462}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000347827},"1":{"seconds":0.003225744}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352655},"1":{"seconds":0.000350505}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000353266},"1":{"seconds":0.000353754}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000345579},"1":{"seconds":0.000358869}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352136},"1":{"seconds":0.000347938}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000353469},"1":{"seconds":0.000351569}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000353886},"1":{"seconds":0.000351356}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00036591},"1":{"seconds":0.000352213}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000357278},"1":{"seconds":0.003181943}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351059},"1":{"seconds":0.000357954}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.007137757},"1":{"seconds":0.00035161}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000355351},"1":{"seconds":0.000350553}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000353244},"1":{"seconds":0.00034914}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000354062},"1":{"seconds":0.000348211}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000358787},"1":{"seconds":0.000356884}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003239166},"1":{"seconds":0.000359096}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.006038124},"1":{"seconds":0.000352353}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000362003},"1":{"seconds":0.000362149}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003189382},"1":{"seconds":0.000351908}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00035009},"1":{"seconds":0.000350754}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003383633},"1":{"seconds":0.000345522}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000352705},"1":{"seconds":0.000352105}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000349518},"1":{"seconds":0.000348591}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.003319563},"1":{"seconds":0.003119159}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348617},"1":{"seconds":0.003242959}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000349649},"1":{"seconds":0.000344723}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000366904},"1":{"seconds":0.000349517}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000368112},"1":{"seconds":0.003150541}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000346518},"1":{"seconds":0.00035142}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000352463},"1":{"seconds":0.00035437}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351125},"1":{"seconds":0.000355314}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.003326516},"1":{"seconds":0.000352585}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348628},"1":{"seconds":0.000351619}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000349351},"1":{"seconds":0.007316561}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348535},"1":{"seconds":0.000352069}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00035577},"1":{"seconds":0.000353789}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351185},"1":{"seconds":0.000355664}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000359237},"1":{"seconds":0.003086461}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000350385},"1":{"seconds":0.000352519}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000349547},"1":{"seconds":0.003286502}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000349127},"1":{"seconds":0.003297666}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000358589},"1":{"seconds":0.00035003}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00036095},"1":{"seconds":0.000354474}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000352877},"1":{"seconds":0.000352783}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000363873},"1":{"seconds":0.000354413}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00035869},"1":{"seconds":0.000364335}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000351004},"1":{"seconds":0.00036073}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000375947},"1":{"seconds":0.000368582}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000348078},"1":{"seconds":0.000357784}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000356352},"1":{"seconds":0.0039798}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00632576},"1":{"seconds":0.000352135}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000350543},"1":{"seconds":0.000352286}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000356745},"1":{"seconds":0.000353746}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000351248},"1":{"seconds":0.000350701}}}
++  ]
++}
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_completion.py b/tasks/hicache-page-writeback/solution/author_checks/test_completion.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_completion.py
+@@ -0,0 +1,54 @@
++"""CPU execution of the exact completion helper; no CUDA driver is loaded."""
++import os
++import json
++import sys
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK/'environment/workspace/runtime'))
++from evaluate import Worker
++
++
++class Completion(unittest.TestCase):
++    def test_both_streams_errors_pending_and_final_barrier(self):
++        cuda = Path(os.environ.get('HICACHE_CUDA_INCLUDE', '/usr/local/cuda/include'))
++        with tempfile.TemporaryDirectory(prefix='hicache-completion-') as temporary:
++            binary = Path(temporary)/'completion'
++            result = subprocess.run(['g++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
++                '-I',str(cuda),'-I',str(TASK/'tests/runtime'),
++                str(Path(__file__).with_name('completion_test.cpp')),'-o',str(binary)],
++                capture_output=True,text=True,timeout=60)
++            self.assertEqual(result.returncode,0,result.stderr)
++            result = subprocess.run([str(binary)],capture_output=True,text=True,timeout=10)
++            self.assertEqual(result.returncode,0,result.stderr)
++            self.assertIn('Passed 8 completion scenarios',result.stdout)
++
++    def test_context_flags_are_diagnostic_without_becoming_a_host_gate(self):
++        with tempfile.TemporaryDirectory(prefix='hicache-context-receipt-') as temporary:
++            worker = Worker.__new__(Worker)
++            worker.ping_seconds, worker.blocking_ping_seconds = [], []
++            worker.device = 'CPU-TEST'
++            worker.timing_placement = None
++            worker.settings = {'timing_mode': 'armed'}
++            worker.bulk = None
++            worker.stderr_path = Path(temporary)/'worker.log'
++            for scheduling in (0, 1, 4):
++                receipt = {'flags': 8 | scheduling, 'scheduling': scheduling}
++                worker.stderr_path.write_text('CONTEXT '+json.dumps(receipt)+'\n')
++                self.assertEqual(worker.diagnostics()['cuda_context'], receipt)
++
++    def test_timed_calls_use_the_same_completion_and_inspection_keeps_context_sync(self):
++        for runtime in ('environment/workspace/runtime','tests/runtime'):
++            source=(TASK/runtime/'worker.cpp').read_text()
++            self.assertEqual(source.count('check(completion::wait(compute, copies));'),2)
++            self.assertEqual(source.count('check(completion::wait(compute, copies));\n'
++                '    std::cout << "DONE\\n" << std::flush;'),2)
++            inspection=source.split('  void inspect() {',1)[1]
++            self.assertTrue(inspection.lstrip().startswith('check(cuCtxSynchronize());'))
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/tests/runtime/completion.h b/tasks/hicache-page-writeback/tests/runtime/completion.h
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/completion.h
+@@ -0,0 +1,28 @@
++// Trusted host completion only. This helper contains no clock, score, module
++// identity or input geometry. Every CUDA operation is submitted before entry.
++#pragma once
++#include <cuda.h>
++
++namespace completion {
++template<class Query, class Synchronize>
++CUresult wait(CUstream compute, CUstream copies, Query query, Synchronize synchronize) {
++  const CUstream streams[] = {compute, copies};
++  bool finished[] = {false, false};
++  while (!finished[0] || !finished[1]) {
++    for (unsigned i = 0; i < 2; ++i) {
++      if (finished[i]) continue;
++      const CUresult result = query(streams[i]);
++      if (result == CUDA_SUCCESS) finished[i] = true;
++      else if (result != CUDA_ERROR_NOT_READY) return result;
++    }
++  }
++  // Preserve the context-wide completion/error/visibility check. It remains
++  // inside the supervisor's timed call, including any work outside these two
++  // streams. A stream-query success can never replace the final barrier.
++  return synchronize();
++}
++
++inline CUresult wait(CUstream compute, CUstream copies) {
++  return wait(compute, copies, cuStreamQuery, cuCtxSynchronize);
++}
++} // namespace completion

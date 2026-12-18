@@ -1,0 +1,1921 @@
+{
+  "diagnostic_only": true,
+  "fresh_gpu_runs": 0,
+  "all_original_results_and_failures_retained": true,
+  "statistic_chosen_for_order_cancellation_before_replay": true,
+  "not_evidence_of_new_kernel_speed": true,
+  "summary": {
+    "reference-83fad76-results.zip": {
+      "count": 3,
+      "pooled_outside_one_percent": 0,
+      "ordered_outside_one_percent": 1,
+      "pooled_deviation_mean": 0.005399625286111413,
+      "ordered_deviation_mean": 0.013365202112628927,
+      "pooled_deviation_std": 0.003552847675116581,
+      "ordered_deviation_std": 0.007461901060878685
+    },
+    "reference-3aed330-results.zip": {
+      "count": 60,
+      "pooled_outside_one_percent": 2,
+      "ordered_outside_one_percent": 1,
+      "pooled_deviation_mean": -4.6775322241748854e-05,
+      "ordered_deviation_mean": -2.297691890421801e-05,
+      "pooled_deviation_std": 0.003983338627759099,
+      "ordered_deviation_std": 0.003990974455751221
+    },
+    "official-reference-results.zip": {
+      "count": 62,
+      "pooled_outside_one_percent": 1,
+      "ordered_outside_one_percent": 1,
+      "pooled_deviation_mean": 0.0009392639822777504,
+      "ordered_deviation_mean": 0.000824676879917756,
+      "pooled_deviation_std": 0.002969120821617785,
+      "ordered_deviation_std": 0.0027915870560323067
+    }
+  },
+  "records": [
+    {
+      "archive": "reference-83fad76-results.zip",
+      "report": "run-1/harbor-primary-output/41181971456-reference-validation-1/calibration-task__tSUgq7x/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 1.0013813158851328,
+      "order_specific_q25": 1.0219741210344366,
+      "original_recorded_speedup": 1.023935577612432
+    },
+    {
+      "archive": "reference-83fad76-results.zip",
+      "report": "run-2/harbor-primary-output/41181971456-reference-validation-2/calibration-task__rdh4gTG/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 1.008124753988284,
+      "order_specific_q25": 1.00936872591531,
+      "original_recorded_speedup": 1.008848523569189
+    },
+    {
+      "archive": "reference-83fad76-results.zip",
+      "report": "run-3/harbor-primary-output/41181971456-reference-validation-3/calibration-task__oiW3M4J/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 1.0066928059849174,
+      "order_specific_q25": 1.0087527593881402,
+      "original_recorded_speedup": 1.0000738769791997
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9980508009989644,
+      "order_specific_q25": 0.9984734270324718,
+      "original_recorded_speedup": 0.9980508009989644
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9901291417019987,
+      "order_specific_q25": 0.9874805701007158,
+      "original_recorded_speedup": 0.9901291417019987
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0024931406866866,
+      "order_specific_q25": 0.9994150366906176,
+      "original_recorded_speedup": 1.0024931406866866
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9927647192852602,
+      "order_specific_q25": 0.993097702513143,
+      "original_recorded_speedup": 0.9927647192852602
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9983583765247164,
+      "order_specific_q25": 0.9964833505965166,
+      "original_recorded_speedup": 0.9983583765247164
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9968632042201933,
+      "order_specific_q25": 0.9917012898799565,
+      "original_recorded_speedup": 0.9968632042201933
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9987630153740065,
+      "order_specific_q25": 0.9982848384710447,
+      "original_recorded_speedup": 0.9987630153740065
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9964014223719213,
+      "order_specific_q25": 0.9975749173911526,
+      "original_recorded_speedup": 0.9964014223719213
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.003722051594152,
+      "order_specific_q25": 1.0028269687181333,
+      "original_recorded_speedup": 1.003722051594152
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.997757911224685,
+      "order_specific_q25": 1.001004312620636,
+      "original_recorded_speedup": 0.997757911224685
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.999423313814085,
+      "order_specific_q25": 0.9993403530991414,
+      "original_recorded_speedup": 0.999423313814085
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.003164627852537,
+      "order_specific_q25": 1.003604819542693,
+      "original_recorded_speedup": 1.003164627852537
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9984389565025082,
+      "order_specific_q25": 0.996774570663065,
+      "original_recorded_speedup": 0.9984389565025082
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9979395205409656,
+      "order_specific_q25": 0.997640144100946,
+      "original_recorded_speedup": 0.9979395205409656
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9935583972795218,
+      "order_specific_q25": 0.9970081990919323,
+      "original_recorded_speedup": 0.9935583972795218
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9985748984951287,
+      "order_specific_q25": 1.002014557278223,
+      "original_recorded_speedup": 0.9985748984951287
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.002593049656223,
+      "order_specific_q25": 0.9991153219415784,
+      "original_recorded_speedup": 1.002593049656223
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0038929733120783,
+      "order_specific_q25": 1.0049839723021352,
+      "original_recorded_speedup": 1.0038929733120783
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9968649336260488,
+      "order_specific_q25": 0.9980628539205507,
+      "original_recorded_speedup": 0.9968649336260488
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0036568196388118,
+      "order_specific_q25": 1.0026864024883286,
+      "original_recorded_speedup": 1.0036568196388118
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9981208733211574,
+      "order_specific_q25": 0.9998298382462563,
+      "original_recorded_speedup": 0.9981208733211574
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9987412259138604,
+      "order_specific_q25": 0.998853199916088,
+      "original_recorded_speedup": 0.9987412259138604
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9973561437033441,
+      "order_specific_q25": 0.9992804017106792,
+      "original_recorded_speedup": 0.9973561437033441
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9977866117656495,
+      "order_specific_q25": 0.9974361406196494,
+      "original_recorded_speedup": 0.9977866117656495
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0007353157638226,
+      "order_specific_q25": 1.001386018018536,
+      "original_recorded_speedup": 1.0007353157638226
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0026852905207664,
+      "order_specific_q25": 1.0028575231206356,
+      "original_recorded_speedup": 1.0026852905207664
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9991171102827446,
+      "order_specific_q25": 0.9996518039837337,
+      "original_recorded_speedup": 0.9991171102827446
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0000806366904982,
+      "order_specific_q25": 0.999992747194992,
+      "original_recorded_speedup": 1.0000806366904982
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0059186830466373,
+      "order_specific_q25": 1.006907321760719,
+      "original_recorded_speedup": 1.0059186830466373
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0015686489099258,
+      "order_specific_q25": 1.0040028610030551,
+      "original_recorded_speedup": 1.0015686489099258
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9980214470609714,
+      "order_specific_q25": 0.991720484277739,
+      "original_recorded_speedup": 0.9980214470609714
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0046955082631108,
+      "order_specific_q25": 1.0047928480634771,
+      "original_recorded_speedup": 1.0046955082631108
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9982657765222722,
+      "order_specific_q25": 0.9986941759310345,
+      "original_recorded_speedup": 0.9982657765222722
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9994298170230993,
+      "order_specific_q25": 0.9983575641522896,
+      "original_recorded_speedup": 0.9994298170230993
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0012351219333417,
+      "order_specific_q25": 1.000705829652247,
+      "original_recorded_speedup": 1.0012351219333417
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9957307463601567,
+      "order_specific_q25": 0.9963305713207233,
+      "original_recorded_speedup": 0.9957307463601567
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0052265188619656,
+      "order_specific_q25": 1.0050027996346222,
+      "original_recorded_speedup": 1.0052265188619656
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9968471244833429,
+      "order_specific_q25": 0.9976157056661736,
+      "original_recorded_speedup": 0.9968471244833429
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0011594103261432,
+      "order_specific_q25": 1.0009646165138706,
+      "original_recorded_speedup": 1.0011594103261432
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0017711559335276,
+      "order_specific_q25": 1.0007532901307208,
+      "original_recorded_speedup": 1.0017711559335276
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0001901709256473,
+      "order_specific_q25": 0.9998347963581798,
+      "original_recorded_speedup": 1.0001901709256473
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0021817598707663,
+      "order_specific_q25": 1.0021535220109907,
+      "original_recorded_speedup": 1.0021817598707663
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-test-output/41186321555-reference-test-2/calibration-test-task__USXVChw/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 1.0048261152483553,
+      "order_specific_q25": 1.0084698477858218,
+      "original_recorded_speedup": 1.0048261152483553
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-2/harbor-test-output/41186321555-reference-test-2/calibration-test-task__USXVChw/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 0.986195684566833,
+      "order_specific_q25": 0.991355494149279,
+      "original_recorded_speedup": 0.986195684566833
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0059298588358019,
+      "order_specific_q25": 1.0032822032546627,
+      "original_recorded_speedup": 1.0059298588358019
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.998630983359013,
+      "order_specific_q25": 0.9990633717890322,
+      "original_recorded_speedup": 0.998630983359013
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9996391321370968,
+      "order_specific_q25": 0.9994476636214193,
+      "original_recorded_speedup": 0.9996391321370968
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0020769452353742,
+      "order_specific_q25": 1.0034962186569536,
+      "original_recorded_speedup": 1.0020769452353742
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0070168334799623,
+      "order_specific_q25": 1.0053742145630578,
+      "original_recorded_speedup": 1.0070168334799623
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9970696304172871,
+      "order_specific_q25": 0.9973323106585499,
+      "original_recorded_speedup": 0.9970696304172871
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.998133450785222,
+      "order_specific_q25": 0.9981258289843656,
+      "original_recorded_speedup": 0.998133450785222
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0007116138463366,
+      "order_specific_q25": 1.000365471695454,
+      "original_recorded_speedup": 1.0007116138463366
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0008286493978586,
+      "order_specific_q25": 1.0009197939680752,
+      "original_recorded_speedup": 1.0008286493978586
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.001037001552523,
+      "order_specific_q25": 1.00092750349133,
+      "original_recorded_speedup": 1.001037001552523
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.001364093312,
+      "order_specific_q25": 1.0014546677595833,
+      "original_recorded_speedup": 1.001364093312
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0000501206068995,
+      "order_specific_q25": 0.9998376575360187,
+      "original_recorded_speedup": 1.0000501206068995
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9996706271767603,
+      "order_specific_q25": 0.9997188472894931,
+      "original_recorded_speedup": 0.9996706271767603
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9998444387598643,
+      "order_specific_q25": 1.0001214996753067,
+      "original_recorded_speedup": 0.9998444387598643
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-test-output/41186321555-reference-test-3/calibration-test-task__gqsAXGg/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 1.0019990652518962,
+      "order_specific_q25": 1.005856635206114,
+      "original_recorded_speedup": 1.0019990652518962
+    },
+    {
+      "archive": "reference-3aed330-results.zip",
+      "report": "run-3/harbor-test-output/41186321555-reference-test-3/calibration-test-task__gqsAXGg/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "environment_unsupported",
+      "pairs": 12,
+      "pooled_q25": 1.011892864513167,
+      "order_specific_q25": 1.0087744870518358,
+      "original_recorded_speedup": 1.011892864513167
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 1.0006658778218602,
+      "order_specific_q25": 0.9994859270428145,
+      "original_recorded_speedup": 1.0006658778218602
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 0.9979412332380542,
+      "order_specific_q25": 0.9996215842561311,
+      "original_recorded_speedup": 0.9979412332380542
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0010372951485949,
+      "order_specific_q25": 1.002333864887678,
+      "original_recorded_speedup": 1.0010372951485949
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0026931883372237,
+      "order_specific_q25": 1.001150729483146,
+      "original_recorded_speedup": 1.0026931883372237
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0032340341436603,
+      "order_specific_q25": 1.0036474583832649,
+      "original_recorded_speedup": 1.0032340341436603
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0041999712245866,
+      "order_specific_q25": 1.0049111446117842,
+      "original_recorded_speedup": 1.0041999712245866
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.001301953828055,
+      "order_specific_q25": 1.0013130145334244,
+      "original_recorded_speedup": 1.001301953828055
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.996689190097133,
+      "order_specific_q25": 0.9965377525255767,
+      "original_recorded_speedup": 0.996689190097133
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.999999529299151,
+      "order_specific_q25": 1.0021408821198787,
+      "original_recorded_speedup": 0.999999529299151
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9986569513010112,
+      "order_specific_q25": 0.9998041359477255,
+      "original_recorded_speedup": 0.9986569513010112
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9994862817387802,
+      "order_specific_q25": 0.9996200194764564,
+      "original_recorded_speedup": 0.9994862817387802
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9999030952904839,
+      "order_specific_q25": 1.0001272434132877,
+      "original_recorded_speedup": 0.9999030952904839
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0013411204866298,
+      "order_specific_q25": 1.0009082893571102,
+      "original_recorded_speedup": 1.0013411204866298
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0005210716401418,
+      "order_specific_q25": 1.000416923284631,
+      "original_recorded_speedup": 1.0005210716401418
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 1.0000669036748573,
+      "order_specific_q25": 1.0010900351856842,
+      "original_recorded_speedup": 1.0000669036748573
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 1.0008662119439975,
+      "order_specific_q25": 1.0006508652804489,
+      "original_recorded_speedup": 1.0008662119439975
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0016183997955705,
+      "order_specific_q25": 1.001401532254672,
+      "original_recorded_speedup": 1.0016183997955705
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 0.9998779050517863,
+      "order_specific_q25": 0.9982562193825539,
+      "original_recorded_speedup": 0.9998779050517863
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0059199368687741,
+      "order_specific_q25": 1.0052406521161967,
+      "original_recorded_speedup": 1.0059199368687741
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 0.9960380136527908,
+      "order_specific_q25": 0.9975536966694296,
+      "original_recorded_speedup": 0.9960380136527908
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0016987752005388,
+      "order_specific_q25": 1.0010377523317309,
+      "original_recorded_speedup": 1.0016987752005388
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9989310606409272,
+      "order_specific_q25": 0.9999594499194908,
+      "original_recorded_speedup": 0.9989310606409272
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9981294173340408,
+      "order_specific_q25": 0.9985230231906674,
+      "original_recorded_speedup": 0.9981294173340408
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9978372881061879,
+      "order_specific_q25": 0.9980660137281967,
+      "original_recorded_speedup": 0.9978372881061879
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9994074532093716,
+      "order_specific_q25": 0.9995509623801868,
+      "original_recorded_speedup": 0.9994074532093716
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0009689288571204,
+      "order_specific_q25": 1.0004525460861047,
+      "original_recorded_speedup": 1.0009689288571204
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0004305033266276,
+      "order_specific_q25": 1.000231051878541,
+      "original_recorded_speedup": 1.0004305033266276
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0013344082395443,
+      "order_specific_q25": 1.0012635714746907,
+      "original_recorded_speedup": 1.0013344082395443
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 1.0063605775431563,
+      "order_specific_q25": 1.0061409240207462,
+      "original_recorded_speedup": 1.0063605775431563
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 0.9965087624738544,
+      "order_specific_q25": 0.9993096241172122,
+      "original_recorded_speedup": 0.9965087624738544
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.000889778983733,
+      "order_specific_q25": 1.0013544761130613,
+      "original_recorded_speedup": 1.000889778983733
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0036541520508957,
+      "order_specific_q25": 1.0010179230369565,
+      "original_recorded_speedup": 1.0036541520508957
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0056354979024922,
+      "order_specific_q25": 1.0036131443015979,
+      "original_recorded_speedup": 1.0056354979024922
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 0.9992755368113988,
+      "order_specific_q25": 0.9986660829044965,
+      "original_recorded_speedup": 0.9992755368113988
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.997108957382303,
+      "order_specific_q25": 0.9943870127891673,
+      "original_recorded_speedup": 0.997108957382303
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.000164018844922,
+      "order_specific_q25": 0.998676378615179,
+      "original_recorded_speedup": 1.000164018844922
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0003295453560257,
+      "order_specific_q25": 0.9994636304972576,
+      "original_recorded_speedup": 1.0003295453560257
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0023707310515764,
+      "order_specific_q25": 1.0031468384483748,
+      "original_recorded_speedup": 1.0023707310515764
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0003280461030704,
+      "order_specific_q25": 0.9998478912462602,
+      "original_recorded_speedup": 1.0003280461030704
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9993027785081996,
+      "order_specific_q25": 0.999134638271111,
+      "original_recorded_speedup": 0.9993027785081996
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9996440667145448,
+      "order_specific_q25": 0.9995243773367655,
+      "original_recorded_speedup": 0.9996440667145448
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0002001968078735,
+      "order_specific_q25": 1.0004859116334088,
+      "original_recorded_speedup": 1.0002001968078735
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 1.0027652499485131,
+      "order_specific_q25": 1.0021011227388972,
+      "original_recorded_speedup": 1.0027652499485131
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 192,
+      "pooled_q25": 1.0006600553056866,
+      "order_specific_q25": 1.0019261987907728,
+      "original_recorded_speedup": 1.0006600553056866
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0034942827708864,
+      "order_specific_q25": 1.0030908368686653,
+      "original_recorded_speedup": 1.0034942827708864
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 0.9985866326342049,
+      "order_specific_q25": 1.0000898899487551,
+      "original_recorded_speedup": 0.9985866326342049
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 0.999482862603058,
+      "order_specific_q25": 0.9985153885008999,
+      "original_recorded_speedup": 0.999482862603058
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 48,
+      "pooled_q25": 1.0030712050484272,
+      "order_specific_q25": 1.0047384605288026,
+      "original_recorded_speedup": 1.0030712050484272
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0013415606259528,
+      "order_specific_q25": 1.0003719184222641,
+      "original_recorded_speedup": 1.0013415606259528
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9983168144043231,
+      "order_specific_q25": 0.9972556171576873,
+      "original_recorded_speedup": 0.9983168144043231
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.004266676315146,
+      "order_specific_q25": 1.0038283686373173,
+      "original_recorded_speedup": 1.004266676315146
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0077085269475972,
+      "order_specific_q25": 1.0067603620307157,
+      "original_recorded_speedup": 1.0077085269475972
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9994513110246133,
+      "order_specific_q25": 1.0000655435500216,
+      "original_recorded_speedup": 0.9994513110246133
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 0.9999470519964884,
+      "order_specific_q25": 1.0001928025601634,
+      "original_recorded_speedup": 0.9999470519964884
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "before",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0000216447894972,
+      "order_specific_q25": 0.9998781748560545,
+      "original_recorded_speedup": 1.0000216447894972
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "phase": "after",
+      "original_status": "valid",
+      "pairs": 12,
+      "pooled_q25": 1.0002359322495498,
+      "order_specific_q25": 1.0000553886743944,
+      "original_recorded_speedup": 1.0002359322495498
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "before",
+      "original_status": "measurement_unstable",
+      "pairs": 192,
+      "pooled_q25": 1.0010378044264416,
+      "order_specific_q25": 0.9994360459916896,
+      "original_recorded_speedup": 1.0010378044264416
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "phase": "after",
+      "original_status": "measurement_unstable",
+      "pairs": 192,
+      "pooled_q25": 1.0092576033816032,
+      "order_specific_q25": 1.0060985668164444,
+      "original_recorded_speedup": 1.0092576033816032
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "before",
+      "original_status": "measurement_unstable",
+      "pairs": 48,
+      "pooled_q25": 1.0013932693706948,
+      "order_specific_q25": 1.0008988074769471,
+      "original_recorded_speedup": 1.0013932693706948
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "phase": "after",
+      "original_status": "measurement_unstable",
+      "pairs": 48,
+      "pooled_q25": 1.000396302804112,
+      "order_specific_q25": 0.9992139479751585,
+      "original_recorded_speedup": 1.000396302804112
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "before",
+      "original_status": "measurement_unstable",
+      "pairs": 48,
+      "pooled_q25": 0.9937919539845318,
+      "order_specific_q25": 0.9951206550852203,
+      "original_recorded_speedup": 0.9937919539845318
+    },
+    {
+      "archive": "official-reference-results.zip",
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "phase": "after",
+      "original_status": "measurement_unstable",
+      "pairs": 48,
+      "pooled_q25": 1.0104389802383467,
+      "order_specific_q25": 1.011426675410931,
+      "original_recorded_speedup": 1.0104389802383467
+    }
+  ],
+  "combined_noncomparable_diagnostic": {
+    "count": 125,
+    "warning": "Different historical protocols; do not interpret pooled spread as a controlled comparison of one deployed protocol. All rows retained.",
+    "pooled_std": 0.0035925634756222872,
+    "ordered_std": 0.004056037508520449,
+    "pooled_mean_bias": 0.0005730137874003986,
+    "ordered_mean_bias": 0.0007187756620682766
+  }
+}

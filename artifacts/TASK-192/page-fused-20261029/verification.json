@@ -1,0 +1,49 @@
+{
+  "head": "0d8a5bccbbfdf37fdad01ad572095692fd9a3295",
+  "cpu_tests": {
+    "full_suite": {
+      "passed": 99,
+      "seconds": 52.909
+    },
+    "additional_large_test": {
+      "passed": 1,
+      "seconds": 36.745
+    },
+    "source_scenarios": 152,
+    "full_sized_large_scenarios": 15
+  },
+  "cuda": {
+    "version": "12.8.93",
+    "target": "sm_90",
+    "registers": 34,
+    "spill_bytes": 0,
+    "barriers": 0,
+    "external_symbols": false,
+    "module_globals": false,
+    "ptx_invariant_loop_inspected": true
+  },
+  "static": {
+    "passed": 25,
+    "warning": 1,
+    "failed": 0
+  },
+  "git_diff_check": "passed",
+  "gpu_executed": false,
+  "new_candidate_speedup": null,
+  "committed": false,
+  "pushed": false,
+  "manifest": {
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md": "b511f9d36736fdfc489a1dce9e3efbfc33df1a91e539872d4f2fa95a923e00a6",
+    "tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md": "8f738a7d359700860e0759b6299a6eccd66c129c5b32791cd829b4e20e417691",
+    "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp": "994c4099670c2365263b83b24915d7dfd5ceaf59330a49a90c4b59b395e70a43",
+    "tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py": "337c3d707df612bad877c4a87b67ab62e8cc252e20ffe83eb66a1e4e480fc556",
+    "tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py": "a19cfb389c2b0862e328ae4f4320809d274790d6909d4d2a8601c9702af35456",
+    "tasks/hicache-page-writeback/solution/comparator/DIRECT_METHODS.md": "ce3f968ffd92870ca454b69c3c847dec2e865a10147632fc5b57488f8623d6da",
+    "tasks/hicache-page-writeback/solution/reference/plan.json": "1390335130f515d1e7b79ea3a6be63f81c9258255477c5f624411237b5e8b71b",
+    "tasks/hicache-page-writeback/solution/reference/run.py": "9396d68b7c86ecb0da43cb6ddbd0720e2b69a3d32d8d8ae55f3b9a589a9df062",
+    "tasks/hicache-page-writeback/solution/reference/summary.md": "f9aa8ff46a62870f449c347aeab745e4658dc3be0ac9c8aa1516d171775be680",
+    "tasks/hicache-page-writeback/solution/author_checks/test_page_fused_large.py": "7a6716a3175b0fd36565621ddeca791c7fe41b7da1e4cd6ee3d675ac1ea23ab5",
+    "tasks/hicache-page-writeback/solution/comparator/PAGE_FUSED.md": "a6d5ecc309df73e8f63e40fcb7808e5f35d72faf3375d417c88476feafb801c4",
+    "tasks/hicache-page-writeback/solution/comparator/direct_page_fused.cuh": "f954d799ef8558563548c639622647fdabb604df7f42716c2c157f6abbba0fec"
+  }
+}

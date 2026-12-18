@@ -1,0 +1,887 @@
+--- a/tasks/hicache-page-writeback/environment/Dockerfile
++++ b/tasks/hicache-page-writeback/environment/Dockerfile
+@@ -12,6 +12,9 @@
+ COPY workspace/ /workspace/
+ COPY trusted/result_writer.py /opt/hicache/result_writer.py
+ RUN chmod 444 /opt/hicache/result_writer.py
++RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -shared \
++    /workspace/runtime/native_io.cpp -o /opt/hicache/native_io.so \
++    && chmod 444 /opt/hicache/native_io.so
+ RUN nvcc -std=c++17 -O3 -arch=sm_90 --cubin /workspace/runtime/wake.cu \
+     -o /opt/hicache/wake.cubin \
+     && chmod 444 /opt/hicache/wake.cubin
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -7,6 +7,7 @@
+ 
+ import argparse
+ import contextlib
++import errno
+ import fcntl
+ import hashlib
+ import json
+@@ -29,6 +30,7 @@
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
+ from cpu_bulk import BulkCPU, bulk_cpus
++from native_io import NativeRoundtrip
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -212,6 +214,7 @@
+         self.transport = None
+         self.bulk = None
+         self.loaded_fixture = None
++        self.native_io = None
+         self.execution_budget = {"started": time.monotonic(), "candidate_seconds": 0.0}
+         self.stderr_path = directory / f"worker-{l}-{d}.log"
+         self.stderr = self.stderr_path.open("ab")
+@@ -233,6 +236,7 @@
+                 raise EnvironmentFailure("Worker did not establish the required memory access boundary")
+             self.device = ready.decode().strip()
+             if settings.get("timing_mode", "armed") == "armed":
++                self.native_io = NativeRoundtrip()
+                 original = os.sched_getaffinity(0)
+                 worker_available = os.sched_getaffinity(self.process.pid)
+                 supervisor_cpu, worker_cpu = choose(original, worker_available)
+@@ -397,15 +401,37 @@
+         self.operation_started = time.monotonic()
+         self.operation_deadline = self.operation_started + self.settings["call_timeout_seconds"]
+         self.active_io = armed
++        cpu_before = resource.getrusage(resource.RUSAGE_THREAD)
+         start = time.perf_counter_ns()
+         try:
+-            self.send(command)
+-            if self.receive(len(response), self.settings["call_timeout_seconds"]) != response:
++            native = getattr(self, "native_io", None)
++            if armed and native is not None:
++                try:
++                    received = native.exchange(self.input, self.output, command, len(response),
++                                               min(self.deadline, self.operation_deadline))
++                except TimeoutError:
++                    self.raise_timeout(time.monotonic())
++                except OSError as exc:
++                    if exc.errno == errno.EPIPE:
++                        with contextlib.suppress(subprocess.TimeoutExpired):
++                            self.process.wait(timeout=1)
++                    self.failure(f"Native completion I/O failed ({exc.errno})")
++            else:
++                self.send(command)
++                received = self.receive(len(response), self.settings["call_timeout_seconds"])
++            if received != response:
+                 self.failure("Completion protocol failed")
+             elapsed = (time.perf_counter_ns() - start) / 1e9
+         finally:
+             if candidate:
+                 self.execution_budget["candidate_seconds"] += (time.perf_counter_ns() - start) / 1e9
++            cpu_after = resource.getrusage(resource.RUSAGE_THREAD)
++            self.last_timing_observation = {
++                "supervisor_cpu_seconds": ((cpu_after.ru_utime - cpu_before.ru_utime)
++                                           + (cpu_after.ru_stime - cpu_before.ru_stime)),
++                "voluntary_switches": cpu_after.ru_nvcsw - cpu_before.ru_nvcsw,
++                "involuntary_switches": cpu_after.ru_nivcsw - cpu_before.ru_nivcsw,
++                "transport": "native" if armed and getattr(self, "native_io", None) is not None else "python"}
+             self.operation_deadline = None
+             self.operation_started = None
+             self.active_io = False
+@@ -592,6 +618,9 @@
+                 seconds = worker.timed_call(module, baseline_plan, pages)
+                 checks = worker.inspect(fixture)
+                 values[str(module)] = {"seconds": seconds, **checks}
++                observation = getattr(worker, "last_timing_observation", None)
++                if isinstance(observation, dict):
++                    values[str(module)]["supervisor_observation"] = observation
+             destination = "warmup_pairs" if repetition < CONTROL_WARMUPS else "pairs"
+             record[destination].append({"seed": seed, "order": list(order), "runs": values,
+                                         "input_stage_seconds": stage_seconds})
+@@ -746,6 +775,9 @@
+                             "prepare_seconds": prepare_seconds,
+                             "inspect_seconds": time.monotonic() - inspect_start, **diagnostics,
+                             **getattr(worker, "last_inspect_cost", {})}
++                        observation = getattr(worker, "last_timing_observation", None)
++                        if isinstance(observation, dict):
++                            values[str(module)]["supervisor_observation"] = observation
+                     record["worker"] = worker.diagnostics()
+                     record["last_pair_wall_seconds"] = time.monotonic() - preparation
+                     del fixture
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/native_io.cpp
+@@ -0,0 +1,47 @@
++// CPU-only transport for the separate supervisor. No CUDA, inputs, answers,
++// score or elapsed-time result crosses this interface.
++#include <cerrno>
++#include <cstddef>
++#include <cstdint>
++#include <fcntl.h>
++#include <time.h>
++#include <unistd.h>
++
++namespace {
++int deadline_check(int64_t deadline) {
++  timespec now{};
++  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return errno;
++  const int64_t nanoseconds = int64_t(now.tv_sec) * 1000000000 + now.tv_nsec;
++  return nanoseconds >= deadline ? ETIMEDOUT : 0;
++}
++}
++
++extern "C" int hicache_roundtrip(int input, int output, const char* command,
++                                size_t command_size, char* response,
++                                size_t response_size, int64_t deadline) {
++  if (input < 0 || output < 0 || input == output || !command || !response ||
++      !command_size || command_size > 1024 || !response_size || response_size > 1024)
++    return EINVAL;
++  const int descriptors[] = {input, output};
++  for (int fd : descriptors) {
++    const int flags = fcntl(fd, F_GETFL);
++    if (flags < 0) return errno;
++    if (!(flags & O_NONBLOCK)) return EINVAL;
++  }
++  size_t sent = 0, received = 0;
++  while (sent < command_size) {
++    if (const int error = deadline_check(deadline)) return error;
++    const ssize_t count = write(input, command + sent, command_size - sent);
++    if (count > 0) sent += size_t(count);
++    else if (count == 0) return EPIPE;
++    else if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) return errno;
++  }
++  while (received < response_size) {
++    if (const int error = deadline_check(deadline)) return error;
++    const ssize_t count = read(output, response + received, response_size - received);
++    if (count > 0) received += size_t(count);
++    else if (count == 0) return EPIPE;
++    else if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) return errno;
++  }
++  return 0;
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/native_io.py
+@@ -0,0 +1,29 @@
++"""Bounded native pipe I/O; authoritative elapsed time stays in evaluate.py."""
++import ctypes
++import errno
++import math
++import os
++
++
++class NativeRoundtrip:
++    def __init__(self, library="/opt/hicache/native_io.so"):
++        self.library = ctypes.CDLL(str(library))
++        self.call = self.library.hicache_roundtrip
++        self.call.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
++                              ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
++                              ctypes.c_int64)
++        self.call.restype = ctypes.c_int
++
++    def exchange(self, input_fd, output_fd, command, response_size, deadline):
++        if (type(command) is not bytes or not 0 < len(command) <= 1024
++                or type(response_size) is not int or not 0 < response_size <= 1024
++                or not math.isfinite(deadline) or not 0 < deadline < 9e9):
++            raise ValueError("Invalid bounded CPU transport request")
++        response = ctypes.create_string_buffer(response_size)
++        error = self.call(input_fd, output_fd, command, len(command), response,
++                          response_size, int(deadline * 1e9))
++        if error == errno.ETIMEDOUT:
++            raise TimeoutError(error, "Native CPU transport deadline exceeded")
++        if error:
++            raise OSError(error, os.strerror(error))
++        return response.raw
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v9-completion-poll",
++        "version": "trusted-order-quantile-v10-native-transport",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py")},
+         # Bind the complete CPU request/response path. Hardware admission
+         # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/NATIVE_TRANSPORT_REPAIR.md
+@@ -0,0 +1,56 @@
++# Native supervisor transport repair
++
++This change follows baseline 41404726066 on 41001af28. Five evaluations
++completed; test 1 stopped in the first trusted identity control. Its 192
++pairs contained 71 and 77 calls above the existing second-mode threshold.
++The collection remains failed. No candidate kernel ran in that control.
++
++## Implementation
++
++Only the supervisor's armed pipe exchange moves from Python retry loops to
++a CPU-only native helper. The existing Python monotonic wall clock still
++starts before request release and stops after the complete response. It
++includes the native call, all scheduling delays and final CUDA completion.
++CPU usage and context switches are diagnostic observations; neither is
++subtracted from elapsed time or used to accept, reject or select samples.
++
++The helper is installed under /opt/hicache and loaded only in the separate
++non-CUDA supervisor. The CUDA worker, its UVM guard, immutable modules,
++final context barrier and every-call reset/full oracle comparison are
++unchanged. Absolute per-call/global deadlines still apply to stalled or
++partial pipe exchanges. Both evaluation images use identical helper sources.
++Protocol v10 binds the helper and prevents mixing earlier protocol results.
++
++The CUDA reference remains the previously measured cooperative SM-output
++implementation. The strong starter, all 24 equal-weight cases, all 15 large
++cases, sample counts, estimator, target and stability limits are unchanged.
++The real failed control is retained as a regression and must still fail.
++
++## Review disposition
++
++| Review concern | Response and evidence boundary |
++|---|---|
++| Human identity-noise Major 4416472708 | Keep independent wake, equal preparation, balanced orders and order-specific Q25. Reduce Python intervention inside armed I/O; retain every delay in the authoritative wall time. |
++| Hosted baseline completion | Native I/O is bounded and tested with real pipes, truncated responses and stalled workers. The hosted failure is not attributed to CPU or GPU from latency alone; new GPU outcomes are not claimed. |
++| Human headroom Major 4416472713; QA 6561107021 finding 2 | Preserve the actual optimized reference and the original matrix. The earlier valid reference measurements and narrow headroom remain in REFERENCE_RESULTS.md. No new reference-versus-vector separation or target attainment is claimed. Proposal Section 03's human-review route remains the disposition for the residual task-suitability question. |
++| Candidate-specific host variation; QA finding 1 | Preserve the old valid regressing result and current coverage limitations. No candidate-speed admission, host-class filtering or result exclusion is added. Baseline identity is not presented as candidate consistency. |
++| Reward feedback Minor; QA finding 3 | Preserve the equivalent numeric output contract and existing guide/precedent justification in AUTHOR_NOTES.md. This transport change does not alter reward mapping or claim reviewer acceptance of that justification. |
++| Gen4/Gen5 mismatch; QA finding 4 | Preserve Gen5 x16/UVM admission in both full evaluators and filesystem-only startup. No guarantee of platform host replacement is added. |
++
++After approved publication, the required path remains successful push checks,
++one authorized baseline collection with six normal outcomes, then current QA
++and a response to each finding before requesting human Check-in. Additional
++GPU commands, PR prose changes and platform submission need user authorization.
++
++## Engineering references
++
++- CPython ctypes CDLL releases the GIL while native functions run:
++  https://docs.python.org/3/library/ctypes.html#ctypes.CDLL
++- pyperf documents CPU pinning/isolation and context-switch diagnostics:
++  https://pyperf.readthedocs.io/en/latest/system.html
++- Anthology requires equivalent validation/verifier behavior and explicit
++  infrastructure failures without fabricated reward:
++  https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/implementation-guide.md
++
++These references motivate the transport and diagnostics; they do not prove
++removal of this hosted node's latency modes or a GPU performance improvement.
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-mode-41001.json
+@@ -0,0 +1,205 @@
++{
++  "source_head": "41001af28280fb4dba3b6b1bbdbec94c1985238d",
++  "source_run": 41404726066,
++  "source_path": "run-1/harbor-test-output/41392792075-baseline-test-1/calibration-test-task__XfyXrJL/verifier/details.json",
++  "geometry": {
++    "L": 16,
++    "D": 256,
++    "pages": 4,
++    "mapping": "contiguous"
++  },
++  "pairs": [
++    {"order":[1,0],"runs":{"0":{"seconds":0.000173212},"1":{"seconds":0.000176089}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000171093},"1":{"seconds":0.000156684}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000151859},"1":{"seconds":0.000444237}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000149576},"1":{"seconds":0.000150129}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000260963},"1":{"seconds":0.000149504}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000233003},"1":{"seconds":0.000145063}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000380126},"1":{"seconds":0.00016689}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000209391},"1":{"seconds":0.000150135}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000266558},"1":{"seconds":0.000146327}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000146203},"1":{"seconds":0.000159828}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000144651},"1":{"seconds":0.000333736}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000149078},"1":{"seconds":0.000167766}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000279716},"1":{"seconds":0.000149637}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000154649},"1":{"seconds":0.000146657}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000154784},"1":{"seconds":0.000573577}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00022488},"1":{"seconds":0.000255876}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000157082},"1":{"seconds":0.000151032}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000154495},"1":{"seconds":0.000292862}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000144192},"1":{"seconds":0.000175164}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000309403},"1":{"seconds":0.000160387}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000371331},"1":{"seconds":0.000472729}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000149703},"1":{"seconds":0.000156702}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000151317},"1":{"seconds":0.000148041}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000148543},"1":{"seconds":0.000148228}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000152235},"1":{"seconds":0.000152179}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000154068},"1":{"seconds":0.000334064}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000478239},"1":{"seconds":0.000182061}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000149426},"1":{"seconds":0.000161774}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000145332},"1":{"seconds":0.000144519}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000158775},"1":{"seconds":0.000162385}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00020656},"1":{"seconds":0.000149212}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000154356},"1":{"seconds":0.000147385}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00031814},"1":{"seconds":0.000156253}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000266211},"1":{"seconds":0.000142779}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000450013},"1":{"seconds":0.000638015}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000663615},"1":{"seconds":0.00014799}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000467352},"1":{"seconds":0.000248841}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000161811},"1":{"seconds":0.000664881}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000329432},"1":{"seconds":0.000289536}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00015107},"1":{"seconds":0.000235313}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.0001938},"1":{"seconds":0.000514215}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000151244},"1":{"seconds":0.000231458}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000191462},"1":{"seconds":0.000289881}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000210402},"1":{"seconds":0.000157508}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000148177},"1":{"seconds":0.000435628}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000145149},"1":{"seconds":0.000155882}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000147463},"1":{"seconds":0.000454634}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000150859},"1":{"seconds":0.000430727}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000457082},"1":{"seconds":0.000148316}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000165492},"1":{"seconds":0.000315344}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000148951},"1":{"seconds":0.000158264}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000159417},"1":{"seconds":0.000156706}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000363611},"1":{"seconds":0.000164674}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000467876},"1":{"seconds":0.000146326}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000163898},"1":{"seconds":0.000340149}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000152551},"1":{"seconds":0.000163133}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000413349},"1":{"seconds":0.000150973}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000154601},"1":{"seconds":0.000146552}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000200002},"1":{"seconds":0.000143239}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000803481},"1":{"seconds":0.000607286}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000206269},"1":{"seconds":0.000145956}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000149086},"1":{"seconds":0.000153046}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000160332},"1":{"seconds":0.000161356}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000152371},"1":{"seconds":0.000202157}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000152412},"1":{"seconds":0.000146948}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000153606},"1":{"seconds":0.000152111}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000613772},"1":{"seconds":0.000234639}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000152411},"1":{"seconds":0.000230831}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000431541},"1":{"seconds":0.000171032}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000145342},"1":{"seconds":0.000456804}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000148955},"1":{"seconds":0.000146809}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000223267},"1":{"seconds":0.000144517}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000511129},"1":{"seconds":0.000151206}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.0002073},"1":{"seconds":0.000160462}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000151005},"1":{"seconds":0.000149182}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000166376},"1":{"seconds":0.000281122}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000191538},"1":{"seconds":0.000194735}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000164507},"1":{"seconds":0.000148111}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000461801},"1":{"seconds":0.000145343}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000152644},"1":{"seconds":0.000377005}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000172147},"1":{"seconds":0.000154424}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000256528},"1":{"seconds":0.000277491}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000150764},"1":{"seconds":0.000153144}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000154845},"1":{"seconds":0.000541816}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000526505},"1":{"seconds":0.000355946}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000473688},"1":{"seconds":0.000452318}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00041267},"1":{"seconds":0.000198455}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000412457},"1":{"seconds":0.00015475}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000147891},"1":{"seconds":0.000145494}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000146918},"1":{"seconds":0.000167256}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000200082},"1":{"seconds":0.000145466}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000596469},"1":{"seconds":0.000488785}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000143147},"1":{"seconds":0.000169822}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000150982},"1":{"seconds":0.000296138}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000540914},"1":{"seconds":0.000379675}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00016919},"1":{"seconds":0.000154836}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000496549},"1":{"seconds":0.000883654}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000152105},"1":{"seconds":0.000235054}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000154479},"1":{"seconds":0.000164809}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000325708},"1":{"seconds":0.000327691}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000159994},"1":{"seconds":0.000681428}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000152828},"1":{"seconds":0.000381235}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000142865},"1":{"seconds":0.000163061}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000165153},"1":{"seconds":0.000393506}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000152833},"1":{"seconds":0.000148045}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000145424},"1":{"seconds":0.000380175}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000147712},"1":{"seconds":0.000160742}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000146788},"1":{"seconds":0.0001438}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000227958},"1":{"seconds":0.000147991}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000525779},"1":{"seconds":0.000437467}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000275541},"1":{"seconds":0.000484504}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000164182},"1":{"seconds":0.000151662}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000226131},"1":{"seconds":0.000223282}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000642762},"1":{"seconds":0.000172159}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000594861},"1":{"seconds":0.000527183}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000218636},"1":{"seconds":0.00014738}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000146758},"1":{"seconds":0.00014466}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000147446},"1":{"seconds":0.000233139}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000199092},"1":{"seconds":0.000191902}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000142717},"1":{"seconds":0.000144272}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000151085},"1":{"seconds":0.00074507}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000167029},"1":{"seconds":0.00043278}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000142502},"1":{"seconds":0.000146353}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000516643},"1":{"seconds":0.000148065}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000412581},"1":{"seconds":0.000157306}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000708079},"1":{"seconds":0.000222638}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000710521},"1":{"seconds":0.000604273}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000144938},"1":{"seconds":0.000342412}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000186223},"1":{"seconds":0.000425901}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000840732},"1":{"seconds":0.00015011}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000152273},"1":{"seconds":0.000152385}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000151444},"1":{"seconds":0.000418188}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000211762},"1":{"seconds":0.000264892}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000147686},"1":{"seconds":0.000151601}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000148188},"1":{"seconds":0.000155256}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000397776},"1":{"seconds":0.000147139}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000200019},"1":{"seconds":0.000148376}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000381912},"1":{"seconds":0.000631818}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000211739},"1":{"seconds":0.000270712}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000167794},"1":{"seconds":0.000161581}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000844535},"1":{"seconds":0.000550195}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000213213},"1":{"seconds":0.000153448}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000336677},"1":{"seconds":0.000522798}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000150302},"1":{"seconds":0.000202968}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000150601},"1":{"seconds":0.000144847}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000368198},"1":{"seconds":0.000162864}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000145944},"1":{"seconds":0.000204115}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000373744},"1":{"seconds":0.000183568}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000143551},"1":{"seconds":0.00015294}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000549596},"1":{"seconds":0.000674979}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000280214},"1":{"seconds":0.000315138}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000150865},"1":{"seconds":0.000208202}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000143908},"1":{"seconds":0.000642149}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000612271},"1":{"seconds":0.000147537}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000148818},"1":{"seconds":0.000191646}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00014897},"1":{"seconds":0.000145395}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000144261},"1":{"seconds":0.000231287}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000144248},"1":{"seconds":0.000151385}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000573097},"1":{"seconds":0.000145908}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000151564},"1":{"seconds":0.000420845}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00014415},"1":{"seconds":0.00014449}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.00071189},"1":{"seconds":0.00089493}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000634328},"1":{"seconds":0.000650997}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000154967},"1":{"seconds":0.000286534}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000142587},"1":{"seconds":0.000202296}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000153913},"1":{"seconds":0.000169376}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000141279},"1":{"seconds":0.000170676}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000143119},"1":{"seconds":0.000150077}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000768171},"1":{"seconds":0.000147582}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000143788},"1":{"seconds":0.000368995}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000142465},"1":{"seconds":0.000177611}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000142813},"1":{"seconds":0.000142646}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000147705},"1":{"seconds":0.00027965}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00054476},"1":{"seconds":0.000551152}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000253396},"1":{"seconds":0.000227228}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000505623},"1":{"seconds":0.000780296}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000141922},"1":{"seconds":0.000154691}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000419317},"1":{"seconds":0.00067131}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000178667},"1":{"seconds":0.000184763}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000371443},"1":{"seconds":0.0001502}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000629486},"1":{"seconds":0.000566082}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000697779},"1":{"seconds":0.000356947}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000585275},"1":{"seconds":0.000577583}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000166949},"1":{"seconds":0.000151683}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.00014868},"1":{"seconds":0.000208651}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000143917},"1":{"seconds":0.00023127}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000638418},"1":{"seconds":0.000230724}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000184368},"1":{"seconds":0.000248006}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000477551},"1":{"seconds":0.000151154}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000144617},"1":{"seconds":0.000204939}}},
++    {"order":[0,1],"runs":{"0":{"seconds":0.000144124},"1":{"seconds":0.000150442}}},
++    {"order":[1,0],"runs":{"0":{"seconds":0.000283798},"1":{"seconds":0.000151793}}}
++  ]
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_native_io.py
+@@ -0,0 +1,119 @@
++"""Real bounded CPU pipe transport, including stalls and truncated responses."""
++import contextlib
++import errno
++import os
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import threading
++import time
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK/'tests/runtime'))
++from native_io import NativeRoundtrip
++
++
++class NativePipes(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.temporary = tempfile.TemporaryDirectory(prefix='hicache-native-io-')
++        cls.library = Path(cls.temporary.name)/'native_io.so'
++        subprocess.run(['g++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
++                        '-fPIC','-shared',str(TASK/'tests/runtime/native_io.cpp'),
++                        '-o',str(cls.library)],check=True,capture_output=True,timeout=60)
++        cls.transport = NativeRoundtrip(cls.library)
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.temporary.cleanup()
++
++    @contextlib.contextmanager
++    def pipes(self):
++        request, sender = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
++        receiver, response = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
++        try:
++            yield request, sender, receiver, response
++        finally:
++            for fd in (request, sender, receiver, response):
++                with contextlib.suppress(OSError):
++                    os.close(fd)
++
++    def test_partial_response_and_wait_release_python_gil(self):
++        with self.pipes() as (request, sender, receiver, response):
++            received = []
++            def worker():
++                os.set_blocking(request, True)
++                received.append(os.read(request,1024))
++                os.write(response,b'DO')
++                time.sleep(.005)
++                os.write(response,b'NE\n')
++            thread = threading.Thread(target=worker)
++            thread.start()
++            try:
++                answer=self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()+2)
++            finally:
++                thread.join(timeout=3)
++            self.assertFalse(thread.is_alive())
++            self.assertEqual(received,[b'RUN\n'])
++            self.assertEqual(answer,b'DONE\n')
++
++    def test_absolute_deadline_with_no_response(self):
++        with self.pipes() as (_,sender,receiver,_):
++            with self.assertRaises(TimeoutError):
++                self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()+.02)
++
++    def test_expired_deadline_does_not_release_request(self):
++        with self.pipes() as (request,sender,receiver,_):
++            with self.assertRaises(TimeoutError):
++                self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()-1)
++            with self.assertRaises(BlockingIOError):
++                os.read(request,1024)
++
++    def test_backpressure_on_request_obeys_same_deadline(self):
++        with self.pipes() as (_,sender,receiver,_):
++            with contextlib.suppress(BlockingIOError):
++                while True:
++                    os.write(sender,b'x'*4096)
++            with self.assertRaises(TimeoutError):
++                self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()+.02)
++
++    def test_truncated_response_cannot_complete(self):
++        with self.pipes() as (_,sender,receiver,response):
++            os.write(response,b'DO')
++            os.close(response)
++            with self.assertRaises(OSError) as caught:
++                self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()+2)
++            self.assertEqual(caught.exception.errno,errno.EPIPE)
++
++    def test_closed_request_is_explicit_error(self):
++        with self.pipes() as (request,sender,receiver,_):
++            os.close(request)
++            with self.assertRaises(OSError) as caught:
++                self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()+2)
++            self.assertEqual(caught.exception.errno,errno.EPIPE)
++
++    def test_blocking_descriptors_are_refused_before_any_io(self):
++        with self.pipes() as (request,sender,receiver,_):
++            os.set_blocking(sender,True)
++            with self.assertRaises(OSError) as caught:
++                self.transport.exchange(sender,receiver,b'RUN\n',5,time.monotonic()+2)
++            self.assertEqual(caught.exception.errno,errno.EINVAL)
++            with self.assertRaises(BlockingIOError):
++                os.read(request,1024)
++
++    def test_bounds_are_checked_before_entering_native_code(self):
++        for command,size,deadline in ((b'',5,1.),(b'x'*1025,5,1.),
++                                      (b'RUN\n',0,1.),(b'RUN\n',1025,1.),
++                                      (b'RUN\n',5,float('nan'))):
++            with self.subTest(size=size,deadline=deadline), self.assertRaises(ValueError):
++                self.transport.exchange(-1,-1,command,size,deadline)
++
++    def test_missing_library_is_a_setup_error_without_legacy_fallback(self):
++        with self.assertRaises(OSError):
++            NativeRoundtrip(Path(self.temporary.name)/'absent.so')
++
++
++if __name__=='__main__':
++    unittest.main()
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,9 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v9-completion-poll")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v10-native-transport")
++        self.assertIn("native_io.cpp",receipts[0]["source_sha256"])
++        self.assertIn("native_io.py",receipts[0]["source_sha256"])
+ 
+ 
+ if __name__ == "__main__":
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py
+@@ -123,6 +123,11 @@
+         subprocess.run(["g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
+                         str(Path(__file__).with_name("cpu_transport_worker.cpp")),
+                         "-o", str(cls.peer)], check=True)
++        library = Path(cls.temp.name)/"native_io.so"
++        subprocess.run(["g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
++                        "-shared", "-fPIC", str(TASK/"tests/runtime/native_io.cpp"),
++                        "-o", str(library)], check=True)
++        cls.native_io = evaluate.NativeRoundtrip(library)
+ 
+     @classmethod
+     def tearDownClass(cls):
+@@ -136,7 +141,8 @@
+             kwargs["start_new_session"] = True
+             return popen([str(self.peer), *args[1:]], **kwargs)
+         settings = {"call_timeout_seconds": 30, "io_timeout_seconds": 30}
+-        with mock.patch.object(evaluate.subprocess, "Popen", side_effect=launch):
++        with mock.patch.object(evaluate.subprocess, "Popen", side_effect=launch), \
++             mock.patch.object(evaluate, "NativeRoundtrip", return_value=self.native_io):
+             worker = evaluate.Worker(2, 8, "baseline", fault, Path(self.temp.name),
+                                      settings, time.monotonic() + 60)
+         try:
+@@ -224,6 +230,24 @@
+                 self.assertGreater(worker.timed_protocol(b"PING\n", False, b"PONG\n", armed), 0)
+             self.assertEqual(len(worker.diagnostics()["blocking_ipc_roundtrip_seconds"]), 7)
+ 
++    def test_native_roundtrip_keeps_external_elapsed_time_and_cpu_observations(self):
++        with self.worker() as worker:
++            elapsed = worker.timed_protocol(b"PING\n",False,b"PONG\n",True)
++            observation = worker.last_timing_observation
++            self.assertGreater(elapsed,0)
++            self.assertEqual(observation["transport"],"native")
++            self.assertGreaterEqual(observation["supervisor_cpu_seconds"],0)
++            self.assertGreaterEqual(observation["voluntary_switches"],0)
++            self.assertGreaterEqual(observation["involuntary_switches"],0)
++
++    def test_worker_delay_is_retained_in_supervisor_wall_time(self):
++        plan = json.loads((TASK/"environment/workspace/starter/plan.json").read_text())
++        with self.worker("delay") as worker:
++            worker.prepare(fixtures.make_fixture(2,8,1,"boundary",192,0))
++            elapsed=worker.timed_call(1,plan,1)
++            self.assertGreaterEqual(elapsed,.19)
++            worker.inspect(worker.loaded_fixture)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -88,6 +88,16 @@
+         for seconds in (.00005, .02, .2):
+             self.assertTrue(summarize_identity(raw_pairs(seconds, seconds))['passed'])
+ 
++    def test_41001_failed_control_is_not_made_valid_by_the_transport_repair(self):
++        fixture = json.loads((Path(__file__).with_name("fixtures") /
++                              "baseline-mode-41001.json").read_text())
++        summary = summarize_identity(fixture["pairs"],192)
++        self.assertFalse(summary["passed"])
++        self.assertEqual(summary["reasons"],
++                         ["trusted baseline latency has a sustained second mode"])
++        self.assertEqual(summary["slow_fraction"],{"0":71/192,"1":77/192})
++        self.assertAlmostEqual(summary["speedup"],0.9948647354427209)
++
+     def test_positive_and_negative_identity_bias_are_both_refused(self):
+         for a, b in ((1.03, 1.), (1., 1.03)):
+             self.assertFalse(summarize_identity(raw_pairs(a, b))['passed'])
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v9-completion-poll":
++            if protocol["version"] != "trusted-order-quantile-v10-native-transport":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+--- a/tasks/hicache-page-writeback/tests/Dockerfile
++++ b/tasks/hicache-page-writeback/tests/Dockerfile
+@@ -12,6 +12,9 @@
+ COPY . /tests/
+ RUN cp /tests/trusted/result_writer.py /opt/hicache/result_writer.py
+ RUN chmod 444 /opt/hicache/result_writer.py
++RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -fPIC -shared \
++    /tests/runtime/native_io.cpp -o /opt/hicache/native_io.so \
++    && chmod 444 /opt/hicache/native_io.so
+ RUN nvcc -std=c++17 -O3 -arch=sm_90 --cubin /tests/runtime/wake.cu \
+     -o /opt/hicache/wake.cubin \
+     && chmod 444 /opt/hicache/wake.cubin
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -7,6 +7,7 @@
+ 
+ import argparse
+ import contextlib
++import errno
+ import fcntl
+ import hashlib
+ import json
+@@ -29,6 +30,7 @@
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
+ from cpu_bulk import BulkCPU, bulk_cpus
++from native_io import NativeRoundtrip
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -212,6 +214,7 @@
+         self.transport = None
+         self.bulk = None
+         self.loaded_fixture = None
++        self.native_io = None
+         self.execution_budget = {"started": time.monotonic(), "candidate_seconds": 0.0}
+         self.stderr_path = directory / f"worker-{l}-{d}.log"
+         self.stderr = self.stderr_path.open("ab")
+@@ -233,6 +236,7 @@
+                 raise EnvironmentFailure("Worker did not establish the required memory access boundary")
+             self.device = ready.decode().strip()
+             if settings.get("timing_mode", "armed") == "armed":
++                self.native_io = NativeRoundtrip()
+                 original = os.sched_getaffinity(0)
+                 worker_available = os.sched_getaffinity(self.process.pid)
+                 supervisor_cpu, worker_cpu = choose(original, worker_available)
+@@ -397,15 +401,37 @@
+         self.operation_started = time.monotonic()
+         self.operation_deadline = self.operation_started + self.settings["call_timeout_seconds"]
+         self.active_io = armed
++        cpu_before = resource.getrusage(resource.RUSAGE_THREAD)
+         start = time.perf_counter_ns()
+         try:
+-            self.send(command)
+-            if self.receive(len(response), self.settings["call_timeout_seconds"]) != response:
++            native = getattr(self, "native_io", None)
++            if armed and native is not None:
++                try:
++                    received = native.exchange(self.input, self.output, command, len(response),
++                                               min(self.deadline, self.operation_deadline))
++                except TimeoutError:
++                    self.raise_timeout(time.monotonic())
++                except OSError as exc:
++                    if exc.errno == errno.EPIPE:
++                        with contextlib.suppress(subprocess.TimeoutExpired):
++                            self.process.wait(timeout=1)
++                    self.failure(f"Native completion I/O failed ({exc.errno})")
++            else:
++                self.send(command)
++                received = self.receive(len(response), self.settings["call_timeout_seconds"])
++            if received != response:
+                 self.failure("Completion protocol failed")
+             elapsed = (time.perf_counter_ns() - start) / 1e9
+         finally:
+             if candidate:
+                 self.execution_budget["candidate_seconds"] += (time.perf_counter_ns() - start) / 1e9
++            cpu_after = resource.getrusage(resource.RUSAGE_THREAD)
++            self.last_timing_observation = {
++                "supervisor_cpu_seconds": ((cpu_after.ru_utime - cpu_before.ru_utime)
++                                           + (cpu_after.ru_stime - cpu_before.ru_stime)),
++                "voluntary_switches": cpu_after.ru_nvcsw - cpu_before.ru_nvcsw,
++                "involuntary_switches": cpu_after.ru_nivcsw - cpu_before.ru_nivcsw,
++                "transport": "native" if armed and getattr(self, "native_io", None) is not None else "python"}
+             self.operation_deadline = None
+             self.operation_started = None
+             self.active_io = False
+@@ -592,6 +618,9 @@
+                 seconds = worker.timed_call(module, baseline_plan, pages)
+                 checks = worker.inspect(fixture)
+                 values[str(module)] = {"seconds": seconds, **checks}
++                observation = getattr(worker, "last_timing_observation", None)
++                if isinstance(observation, dict):
++                    values[str(module)]["supervisor_observation"] = observation
+             destination = "warmup_pairs" if repetition < CONTROL_WARMUPS else "pairs"
+             record[destination].append({"seed": seed, "order": list(order), "runs": values,
+                                         "input_stage_seconds": stage_seconds})
+@@ -746,6 +775,9 @@
+                             "prepare_seconds": prepare_seconds,
+                             "inspect_seconds": time.monotonic() - inspect_start, **diagnostics,
+                             **getattr(worker, "last_inspect_cost", {})}
++                        observation = getattr(worker, "last_timing_observation", None)
++                        if isinstance(observation, dict):
++                            values[str(module)]["supervisor_observation"] = observation
+                     record["worker"] = worker.diagnostics()
+                     record["last_pair_wall_seconds"] = time.monotonic() - preparation
+                     del fixture
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/native_io.cpp
+@@ -0,0 +1,47 @@
++// CPU-only transport for the separate supervisor. No CUDA, inputs, answers,
++// score or elapsed-time result crosses this interface.
++#include <cerrno>
++#include <cstddef>
++#include <cstdint>
++#include <fcntl.h>
++#include <time.h>
++#include <unistd.h>
++
++namespace {
++int deadline_check(int64_t deadline) {
++  timespec now{};
++  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return errno;
++  const int64_t nanoseconds = int64_t(now.tv_sec) * 1000000000 + now.tv_nsec;
++  return nanoseconds >= deadline ? ETIMEDOUT : 0;
++}
++}
++
++extern "C" int hicache_roundtrip(int input, int output, const char* command,
++                                size_t command_size, char* response,
++                                size_t response_size, int64_t deadline) {
++  if (input < 0 || output < 0 || input == output || !command || !response ||
++      !command_size || command_size > 1024 || !response_size || response_size > 1024)
++    return EINVAL;
++  const int descriptors[] = {input, output};
++  for (int fd : descriptors) {
++    const int flags = fcntl(fd, F_GETFL);
++    if (flags < 0) return errno;
++    if (!(flags & O_NONBLOCK)) return EINVAL;
++  }
++  size_t sent = 0, received = 0;
++  while (sent < command_size) {
++    if (const int error = deadline_check(deadline)) return error;
++    const ssize_t count = write(input, command + sent, command_size - sent);
++    if (count > 0) sent += size_t(count);
++    else if (count == 0) return EPIPE;
++    else if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) return errno;
++  }
++  while (received < response_size) {
++    if (const int error = deadline_check(deadline)) return error;
++    const ssize_t count = read(output, response + received, response_size - received);
++    if (count > 0) received += size_t(count);
++    else if (count == 0) return EPIPE;
++    else if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) return errno;
++  }
++  return 0;
++}
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/native_io.py
+@@ -0,0 +1,29 @@
++"""Bounded native pipe I/O; authoritative elapsed time stays in evaluate.py."""
++import ctypes
++import errno
++import math
++import os
++
++
++class NativeRoundtrip:
++    def __init__(self, library="/opt/hicache/native_io.so"):
++        self.library = ctypes.CDLL(str(library))
++        self.call = self.library.hicache_roundtrip
++        self.call.argtypes = (ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
++                              ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
++                              ctypes.c_int64)
++        self.call.restype = ctypes.c_int
++
++    def exchange(self, input_fd, output_fd, command, response_size, deadline):
++        if (type(command) is not bytes or not 0 < len(command) <= 1024
++                or type(response_size) is not int or not 0 < response_size <= 1024
++                or not math.isfinite(deadline) or not 0 < deadline < 9e9):
++            raise ValueError("Invalid bounded CPU transport request")
++        response = ctypes.create_string_buffer(response_size)
++        error = self.call(input_fd, output_fd, command, len(command), response,
++                          response_size, int(deadline * 1e9))
++        if error == errno.ETIMEDOUT:
++            raise TimeoutError(error, "Native CPU transport deadline exceeded")
++        if error:
++            raise OSError(error, os.strerror(error))
++        return response.raw
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v9-completion-poll",
++        "version": "trusted-order-quantile-v10-native-transport",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py")},
+         # Bind the complete CPU request/response path. Hardware admission
+         # happens before submitted compilation and timed execution.
+         "supervisor_worker_sha256": hashlib.sha256(

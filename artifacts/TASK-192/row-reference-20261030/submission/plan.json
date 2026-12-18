@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "default": {
+    "form": "direct",
+    "entry": "writeback",
+    "blocks": 32,
+    "threads": 128
+  },
+  "rules": [
+    {
+      "when": {
+        "pages": 1
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_layer_rows16",
+        "blocks": 128,
+        "threads": 128
+      }
+    },
+    {
+      "when": {
+        "pages": 2
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_layer_rows16",
+        "blocks": 128,
+        "threads": 128
+      }
+    },
+    {
+      "when": {
+        "pages": 3
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_layer_rows16",
+        "blocks": 128,
+        "threads": 128
+      }
+    },
+    {
+      "when": {
+        "pages": 4
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_layer_rows16",
+        "blocks": 128,
+        "threads": 128
+      }
+    }
+  ]
+}

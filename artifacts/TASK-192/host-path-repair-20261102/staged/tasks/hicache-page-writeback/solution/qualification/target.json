@@ -1,0 +1,5 @@
+{
+  "target_speedup": 1.05,
+  "status": "engineering target; domain-informed, pending project calibration",
+  "basis": "The prior 1.10 exceeded the reviewer upper-bound estimate (~1.072) for the original equally weighted suite. The 1.05 engineering target leaves a gap above historical full-suite simple-vector results (~1.02). This is not a new measured gain, a calibrated anchor, or evidence that the performance Major has passed."
+}

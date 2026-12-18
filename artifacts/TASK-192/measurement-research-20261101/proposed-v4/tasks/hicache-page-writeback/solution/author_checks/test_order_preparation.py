@@ -1,0 +1,105 @@
+"""Regression checks for the proposed ordering and preparation correction."""
+import importlib.util
+from pathlib import Path
+import sys
+import unittest
+
+TASK = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
+import evaluate
+from timing_order import balanced_orders
+from timing_stats import summarize_pairs, protocol_receipt
+
+
+class BalancedPreparation(unittest.TestCase):
+    def test_both_calls_refresh_transport_before_worker_preparation(self):
+        operations = []
+        class Fixture:
+            @property
+            def expected(self):
+                operations.append("private-oracle")
+            src_pages = b"source"
+            dst_pages = b"destination"
+        class Transport:
+            def load(self, fixture):
+                operations.append("transport")
+        worker = object.__new__(evaluate.Worker)
+        worker.loaded_fixture = None
+        worker.transport = Transport()
+        worker.send = lambda value: operations.append("worker-request")
+        worker.line = lambda: b"PREPARED\n"
+        fixture = Fixture()
+        worker.prepare(fixture)
+        first = list(operations)
+        operations.clear()
+        worker.prepare(fixture)
+        self.assertEqual(first, operations)
+        self.assertEqual(operations[:2], ["private-oracle", "transport"])
+
+
+class PredeclaredOrder(unittest.TestCase):
+    def test_medium_identity_uses_the_same_fixed_192_pairs_and_full_checks(self):
+        import json
+        import tempfile
+        from unittest import mock
+        import fixtures
+        worker = mock.Mock(device="CPU-ONLY-MOCK")
+        worker.timed_call.return_value = .001
+        worker.inspect.return_value = {}
+        worker.diagnostics.return_value = {}
+        settings = json.loads((TASK/"environment/workspace/runtime/settings.json").read_text())
+        report = {"stability_mapping_bucket": "CPU-ONLY"}
+        with tempfile.TemporaryDirectory() as directory:
+            with mock.patch.object(evaluate, "REPORTS", Path(directory)), \
+                 mock.patch.object(evaluate, "Worker", return_value=worker) as factory, \
+                 mock.patch.object(fixtures, "make_fixture", return_value=object()):
+                evaluate.run_identity_stability(32, 256, 8, "TRUSTED", {}, Path(directory),
+                                                settings, 123., report, "before")
+        self.assertEqual(factory.call_args.args[2:4], ("TRUSTED", "TRUSTED"))
+        self.assertEqual(len(report["stability_controls"][0]["pairs"]), 192)
+        self.assertEqual(worker.prepare.call_count, 388)
+        self.assertEqual(worker.inspect.call_count, 388)
+        self.assertEqual(settings["medium_pairs"], settings["small_pairs"])
+        self.assertEqual(settings["pairs"], 12)
+
+    def test_balanced_in_each_block_and_for_complete_run(self):
+        for count in (0, 2, 6, 12, 48, 192):
+            for seed in range(100):
+                orders = balanced_orders(count, [seed, "fixed geometry"])
+                self.assertEqual(len(orders), count)
+                self.assertEqual(sum(o[0] == 0 for o in orders), count // 2)
+                for start in range(0, count, 4):
+                    block = orders[start:start+4]
+                    self.assertEqual(sum(o[0] == 0 for o in block), len(block) // 2)
+                self.assertTrue(all(set(o) == {0, 1} for o in orders))
+
+    def test_reproducible_without_a_timing_or_submission_argument(self):
+        self.assertEqual(balanced_orders(192, [1, 2, "timed"]),
+                         balanced_orders(192, [1, 2, "timed"]))
+        self.assertGreater(len({tuple(balanced_orders(48, [seed])) for seed in range(20)}), 10)
+
+    def test_single_correctness_pair_requires_explicit_permission(self):
+        for value in (-2, 1, 3, True, 1.0):
+            with self.assertRaises(ValueError):
+                balanced_orders(value, "key")
+        self.assertEqual(len(balanced_orders(1, "edge", allow_single=True)), 1)
+
+    def test_fixed_latency_ratio_and_every_observation_are_preserved(self):
+        for seed in range(100):
+            orders = balanced_orders(48, [seed])
+            pairs = [{"order": list(order), "runs": {
+                "0": {"seconds": .0015}, "1": {"seconds": .001}}} for order in orders]
+            self.assertAlmostEqual(summarize_pairs(pairs)["speedup"], 1.5)
+            self.assertEqual(len(pairs), 48)
+
+    def test_both_runtime_receipts_bind_the_new_schedule(self):
+        import json
+        paths = [TASK / "environment/workspace/runtime", TASK / "tests/runtime"]
+        receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+        self.assertEqual(receipts[0], receipts[1])
+        self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+        self.assertEqual(receipts[0]["version"], "trusted-identity-quantile-v5")
+
+
+if __name__ == "__main__":
+    unittest.main()

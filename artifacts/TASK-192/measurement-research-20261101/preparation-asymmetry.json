@@ -1,0 +1,1162 @@
+{
+  "diagnostic_only": true,
+  "not_a_demonstrated_cause_of_timing_noise": true,
+  "cases": [
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.10958508448675275,
+      "second_prepare_median_seconds": 0.047225017100572586
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.10961524536833167,
+      "second_prepare_median_seconds": 0.04724638722836971
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.10949290823191404,
+      "second_prepare_median_seconds": 0.04731816705316305
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.4337944816797972,
+      "second_prepare_median_seconds": 0.18779638456180692
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.43389699095860124,
+      "second_prepare_median_seconds": 0.18778671231120825
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.43374635791406035,
+      "second_prepare_median_seconds": 0.18782712100073695
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.2205790071748197,
+      "second_prepare_median_seconds": 0.09531594486907125
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.22037843987345695,
+      "second_prepare_median_seconds": 0.095309195574373
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.2205813336186111,
+      "second_prepare_median_seconds": 0.09543611155822873
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.8823283459059894,
+      "second_prepare_median_seconds": 0.3721494087949395
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.8846600609831512,
+      "second_prepare_median_seconds": 0.3714475203305483
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.8858982571400702,
+      "second_prepare_median_seconds": 0.37761216796934605
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.8883934505283833,
+      "second_prepare_median_seconds": 0.38021780643612146
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.8889803029596806,
+      "second_prepare_median_seconds": 0.38009979436174035
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.8887763773091137,
+      "second_prepare_median_seconds": 0.3776223664171994
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.9244623901322484,
+      "second_prepare_median_seconds": 0.37402169592678547
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.924423401709646,
+      "second_prepare_median_seconds": 0.3734675575979054
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.9253969211131334,
+      "second_prepare_median_seconds": 0.3737700069323182
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.746741144452244,
+      "second_prepare_median_seconds": 0.6901655523106456
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.7435646373778582,
+      "second_prepare_median_seconds": 0.6955600641667843
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.7432516892440617,
+      "second_prepare_median_seconds": 0.6893504457548261
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.8533136742189527,
+      "second_prepare_median_seconds": 0.6950338180176914
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.8558840015903115,
+      "second_prepare_median_seconds": 0.6888655852526426
+    },
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.8540144679136574,
+      "second_prepare_median_seconds": 0.6954882685095072
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.11012644181028008,
+      "second_prepare_median_seconds": 0.04755612323060632
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.11037173494696617,
+      "second_prepare_median_seconds": 0.04766415571793914
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.11030887113884091,
+      "second_prepare_median_seconds": 0.04763657134026289
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.43389299511909485,
+      "second_prepare_median_seconds": 0.18869573110714555
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.43400893779471517,
+      "second_prepare_median_seconds": 0.18882878869771957
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.433565188664943,
+      "second_prepare_median_seconds": 0.1888927174732089
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.21749120019376278,
+      "second_prepare_median_seconds": 0.09326143749058247
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.21840314147993922,
+      "second_prepare_median_seconds": 0.09363372763618827
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.21844681212678552,
+      "second_prepare_median_seconds": 0.09373909793794155
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.8581270934082568,
+      "second_prepare_median_seconds": 0.3493154556490481
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.8617058331146836,
+      "second_prepare_median_seconds": 0.35028997901827097
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.8576568509452045,
+      "second_prepare_median_seconds": 0.34916533110663295
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.8747515003196895,
+      "second_prepare_median_seconds": 0.36489501502364874
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.8737094230018556,
+      "second_prepare_median_seconds": 0.3653717958368361
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.8739066636189818,
+      "second_prepare_median_seconds": 0.36501113092526793
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.9199205478653312,
+      "second_prepare_median_seconds": 0.37185778515413404
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.9192176177166402,
+      "second_prepare_median_seconds": 0.3724197829142213
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.9206239013001323,
+      "second_prepare_median_seconds": 0.37195394188165665
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.70987726515159,
+      "second_prepare_median_seconds": 0.6625415724702179
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.7089183256030083,
+      "second_prepare_median_seconds": 0.6650900398381054
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.7093621073290706,
+      "second_prepare_median_seconds": 0.6651278804056346
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.8156202770769596,
+      "second_prepare_median_seconds": 0.6626186142675579
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.8172375718131661,
+      "second_prepare_median_seconds": 0.6632731952704489
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.8166537377983332,
+      "second_prepare_median_seconds": 0.6618817006237805
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.14059395994991064,
+      "second_prepare_median_seconds": 0.03433546354062855
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.1425396134145558,
+      "second_prepare_median_seconds": 0.03434236184693873
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.16304956702515483,
+      "second_prepare_median_seconds": 0.03611085657030344
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.5995311178267002,
+      "second_prepare_median_seconds": 0.17343121115118265
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.5725852870382369,
+      "second_prepare_median_seconds": 0.15345054538920522
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.5533951045945287,
+      "second_prepare_median_seconds": 0.15265284152701497
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.2877570795826614,
+      "second_prepare_median_seconds": 0.07450910983607173
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.2883816484827548,
+      "second_prepare_median_seconds": 0.0745342222508043
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.27414328535087407,
+      "second_prepare_median_seconds": 0.07474072952754796
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.0986065429169685,
+      "second_prepare_median_seconds": 0.25636227475479245
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.1037998215761036,
+      "second_prepare_median_seconds": 0.25711985514499247
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.0932659858372062,
+      "second_prepare_median_seconds": 0.2571181948296726
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.1059349798597395,
+      "second_prepare_median_seconds": 0.2671353465411812
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.116132781142369,
+      "second_prepare_median_seconds": 0.26722242101095617
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.100306985899806,
+      "second_prepare_median_seconds": 0.2669200438540429
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.1368632859084755,
+      "second_prepare_median_seconds": 0.25948695139959455
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.1626391974277794,
+      "second_prepare_median_seconds": 0.2594626029022038
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.1360448324121535,
+      "second_prepare_median_seconds": 0.2595509954262525
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 2.154501458397135,
+      "second_prepare_median_seconds": 0.4914366411976516
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 2.1547585579100996,
+      "second_prepare_median_seconds": 0.4921171797905117
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 2.163556086132303,
+      "second_prepare_median_seconds": 0.49288993049412966
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 2.2135143210180104,
+      "second_prepare_median_seconds": 0.4943846936803311
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 2.226760749006644,
+      "second_prepare_median_seconds": 0.4948331397026777
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 2.2139682539273053,
+      "second_prepare_median_seconds": 0.4973656467627734
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.10089247114956379,
+      "second_prepare_median_seconds": 0.04307475499808788
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.09836926963180304,
+      "second_prepare_median_seconds": 0.04284669551998377
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.09486093372106552,
+      "second_prepare_median_seconds": 0.04085088800638914
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.36171512585133314,
+      "second_prepare_median_seconds": 0.15138716530054808
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.362261138856411,
+      "second_prepare_median_seconds": 0.15154485777020454
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.3631364181637764,
+      "second_prepare_median_seconds": 0.15213320590555668
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.19010806176811457,
+      "second_prepare_median_seconds": 0.08220211789011955
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.18960994761437178,
+      "second_prepare_median_seconds": 0.0813739662989974
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.1894064024090767,
+      "second_prepare_median_seconds": 0.08122243452817202
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.6878569889813662,
+      "second_prepare_median_seconds": 0.25865557603538036
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.718749419786036,
+      "second_prepare_median_seconds": 0.2698494400829077
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        32,
+        1024,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.7015047250315547,
+      "second_prepare_median_seconds": 0.27248021960258484
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.7424733862280846,
+      "second_prepare_median_seconds": 0.3081731479614973
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.7432173024863005,
+      "second_prepare_median_seconds": 0.310910209082067
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        512,
+        16
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.7414984395727515,
+      "second_prepare_median_seconds": 0.31052512768656015
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.7850527493283153,
+      "second_prepare_median_seconds": 0.30889412108808756
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.7857889151200652,
+      "second_prepare_median_seconds": 0.3079825919121504
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        16,
+        2048,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.7867178367450833,
+      "second_prepare_median_seconds": 0.30833811964839697
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.4426934141665697,
+      "second_prepare_median_seconds": 0.5421965690329671
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.4447165960446,
+      "second_prepare_median_seconds": 0.5424363166093826
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        32
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.4436882119625807,
+      "second_prepare_median_seconds": 0.5423607910051942
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 1.5316659500822425,
+      "second_prepare_median_seconds": 0.5413429923355579
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 1.5644055744633079,
+      "second_prepare_median_seconds": 0.5699802944436669
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "geometry": [
+        64,
+        1024,
+        64
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 1.618004689924419,
+      "second_prepare_median_seconds": 0.5742082707583904
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.1163116559619084,
+      "second_prepare_median_seconds": 0.04866231052437797
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.11597694648662582,
+      "second_prepare_median_seconds": 0.048273635969962925
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        256,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.11551680252887309,
+      "second_prepare_median_seconds": 0.04797041806159541
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.4609818375320174,
+      "second_prepare_median_seconds": 0.1949475830188021
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.46107650245539844,
+      "second_prepare_median_seconds": 0.1948104770272039
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        16,
+        1024,
+        4
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.4608740719850175,
+      "second_prepare_median_seconds": 0.19487106101587415
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "contiguous",
+      "first_prepare_median_seconds": 0.234939387999475,
+      "second_prepare_median_seconds": 0.09962079947581515
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "permuted",
+      "first_prepare_median_seconds": 0.23426334047690034,
+      "second_prepare_median_seconds": 0.09957772702910006
+    },
+    {
+      "report": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "geometry": [
+        32,
+        256,
+        8
+      ],
+      "mapping": "scattered",
+      "first_prepare_median_seconds": 0.23512402753112838,
+      "second_prepare_median_seconds": 0.09993781545199454
+    }
+  ],
+  "explanation": "Worker.prepare builds private oracle and loads CPU bulk transport only on the first occurrence of a fixture. Worker-side GPU preparation and neutral wake execute for both calls. These CPU preparation times are outside timing but may change preceding host state; causal effect requires a controlled measurement."
+}

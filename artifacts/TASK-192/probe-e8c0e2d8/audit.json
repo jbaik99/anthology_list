@@ -1,0 +1,29 @@
+{
+  "status": "target_not_established",
+  "source_matches_uploaded_package": true,
+  "runtime_matches_uploaded_package": true,
+  "selected_executions_match_screen": true,
+  "aggregate_recomputed_from_raw_times": true,
+  "completed_pairs": 1484,
+  "elapsed_seconds": 4081.555468335282,
+  "confirmation_cases": 24,
+  "regression_cases": 11,
+  "speedup": 0.9138510684059493,
+  "aggregate_latency_ratio": 1.094270209416423,
+  "simple_speedup": 0.7902989776982602,
+  "identity_speedup": 0.995613450833409,
+  "identity_p95_deviation": 0.011864662007464189,
+  "best_single_screen": {
+    "profile": "direct_page_stream8",
+    "speedup": 1.0374597764426845,
+    "independently_confirmed_all_cases": false
+  },
+  "posthoc_baseline_replacement": {
+    "diagnostic_only_not_a_validated_result": 1.0256625192328532
+  },
+  "negative_controls_rejected": 5,
+  "correctness_edges_passed": 53,
+  "official_verifier_ran": false,
+  "gpu_rerun_started": false,
+  "commit_push_performed": false
+}

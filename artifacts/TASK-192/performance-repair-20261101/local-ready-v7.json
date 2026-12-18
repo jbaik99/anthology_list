@@ -1,0 +1,186 @@
+{
+  "base_head": "1ff008834bc940ef62a38ebc466d28319f8e4577",
+  "scope": "local v7 working tree; not staged, committed, pushed or GPU-executed",
+  "patch_sha256": "e2e85b0d621f9cafca9555825e0cdd03113c0c892570ca92ce045da9c0e3429e",
+  "files": {
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md": {
+      "sha256": "b09f7a8e540643f423db5e7f6b04a68c3177d92477b437555d60bca474bfac20",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/cpu_bulk.py": {
+      "sha256": "d19e28a32303bd8d72a498cff7e2a183e1e3edc886ee5b8734992c432e88079e",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py": {
+      "sha256": "29160ab685489a14bd7c216b44b39d3cd355a9e40dee9ef1764fb9b817be252c",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py": {
+      "sha256": "258f01a9733d95d089218934a8cdbccdcde87afee829ae81fb3b27841a6f6dac",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/settings.json": {
+      "sha256": "2f337245b600a4508728f540af3514710f652da3f76ba2665507d16b512692d8",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py": {
+      "sha256": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py": {
+      "sha256": "926f119cbc68f140a1ef8deca59d53aeb7cc9fdc9a63669ff9df76d2fa59200a",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/transport.py": {
+      "sha256": "91654f264f76a1c86df512c9f9affed5caf7c2d6faeb0cc1270edf385d4cc604",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md": {
+      "sha256": "451a7ccbaf3a5bd5ceb8f46a423bbf954801bc17dd9c88e613d343d6a5df89e7",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md": {
+      "sha256": "ec071fb4e30f70d8cf22c4c0f5fcc686eed215a0b0c68ffa5ba9d5d25c4a6b28",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp": {
+      "sha256": "28d92c8898a8766aa0a8f1ea93a49ddf252145eb34278d75772d50d7c7a04243",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_attainable_target.py": {
+      "sha256": "e5eef2c36e252ed81ed7deb3391ac072b881cd0d21343547ac08584d6be24989",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py": {
+      "sha256": "a6698eec9716e009d3368ddccee2888b0a24fd546646e094ef481ad9bd8114c8",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_cpu_bulk.py": {
+      "sha256": "61d507940e6418257c7bcdb64a7b4daad485a4b109d49d3fadb2394b48949bc9",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py": {
+      "sha256": "7353f3ae7acc03bf224b4f300632b9c2b7739c07c23b6e38fc38151d2cc45f4f",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py": {
+      "sha256": "452e7820c552a35549b0719788311beaea39e29940602d42e40fe0f9a095434e",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py": {
+      "sha256": "51a2ee3cb5c67f265ba41e1dcda5ed4236bde6ccf79e153ab453fbb981fa01e2",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py": {
+      "sha256": "296819de45bdb6f936e564d3e95e54b06daf181343d562b79fa99b3684afb34f",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md": {
+      "sha256": "c442b02adcf07e381f48d7f9d1fc574ec90f3cfa5a79affdf4c15d08d525e3b4",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/reference/summary.md": {
+      "sha256": "37ddc8a2e0150ddc274a3bd7424b553a832e84557f253777c9c0a88a22053d1d",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/solution/reference/tma_rows.cuh": {
+      "sha256": "405eea4b9c7999a23fad77aeb3273046f65554206640c3c47e5f93065104b822",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/task.toml": {
+      "sha256": "22209166d4a138484d2d0dffd66af7c91bd88fd997ffdf303296b5088febe608",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md": {
+      "sha256": "8dc0a45e07e66f625371d2fa45eff387084b8a0a6d4522f1cb3214f3189e20a2",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/tests/runtime/cpu_bulk.py": {
+      "sha256": "d19e28a32303bd8d72a498cff7e2a183e1e3edc886ee5b8734992c432e88079e",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py": {
+      "sha256": "5ed37725f25d78ca55f807baf8dad28e28dfe58bec97f608612d3b0db122d15b",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/tests/runtime/fixtures.py": {
+      "sha256": "258f01a9733d95d089218934a8cdbccdcde87afee829ae81fb3b27841a6f6dac",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/tests/runtime/settings.json": {
+      "sha256": "2f337245b600a4508728f540af3514710f652da3f76ba2665507d16b512692d8",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/tests/runtime/timing_order.py": {
+      "sha256": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+      "new": true
+    },
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py": {
+      "sha256": "926f119cbc68f140a1ef8deca59d53aeb7cc9fdc9a63669ff9df76d2fa59200a",
+      "new": false
+    },
+    "tasks/hicache-page-writeback/tests/runtime/transport.py": {
+      "sha256": "91654f264f76a1c86df512c9f9affed5caf7c2d6faeb0cc1270edf385d4cc604",
+      "new": false
+    }
+  },
+  "cpu": {
+    "passed": 168,
+    "seconds": 242.804,
+    "log": "cpu-v7.log"
+  },
+  "static": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "whitespace": "passed including new files",
+  "compiled_submission_matches_current_source_and_plan": true,
+  "sm90": {
+    "baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+    "baseline_machine_code_identical": true,
+    "warp_input_instructions_present": true,
+    "input_wait_groups_present": true,
+    "bulk_output_read_wait_present": true,
+    "module_globals_or_externals": false,
+    "local_memory": false,
+    "registers": 48,
+    "shared_memory_bytes": 24600,
+    "gpu_execution": false
+  },
+  "fixed_submissions": {
+    "identity": {
+      "kernels.cu": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13",
+      "plan.json": "c5deecb4c3c8bc2032dfe83c4e17b005e4ef35ec091b2f49a6ad520bafa9e777",
+      "summary.md": "9af264b3ac7c9e8f2f4967175e5589d9283a5046237a54c37ae3d5a1484d488a"
+    },
+    "vector_128": {
+      "direct_vector.cuh": "3168b281ab4e3afae582ca6a2a06a0308d535ab1abf244074cfaa0d3a9609080",
+      "kernels.cu": "b1eb274b8fab96f1a6a859f24ac877dd5994eec6390f069c314c81b80a336743",
+      "plan.json": "5e9ce690f7a11c9ef6751c44e5e4f2f5bf3a1a64c2713cf029fb4a133d15c1fa",
+      "summary.md": "1c10565869789c5835f53f63cdd867eecc2feedadc7a5298f89eddef1a89f53e"
+    },
+    "tma_rows": {
+      "kernels.cu": "26f6ebf740b20ddba6ea69c612806799a36b5e94a86090ff5c2af1fd53f1c36c",
+      "plan.json": "8d394e2e9b88ae961d1d252b27f75fa944996ed540429915777a01d76e80264a",
+      "summary.md": "6bbd3e38e60d1d2e52233a139478db24c98e2918a9fc34725f41afa2a74c31d0",
+      "tma_rows.cuh": "405eea4b9c7999a23fad77aeb3273046f65554206640c3c47e5f93065104b822"
+    }
+  },
+  "performance_qualification": "Requires new comparable official measurements; no fabricated GPU gain or QA approval.",
+  "target": {
+    "current": 1.1,
+    "changed": false,
+    "attainability_not_assumed": true
+  },
+  "cpu_runtime_budget": {
+    "limit_seconds": 7000,
+    "changed": false,
+    "projection": "runtime-budget-v7.json",
+    "duplicate_input_copy_removed": true,
+    "parallel_speedup_assumed": false,
+    "hosted_runtime_claim": false
+  },
+  "protocol": "trusted-identity-quantile-v7",
+  "provisional_target_tool": "candidate_preflight.py",
+  "final_identity_qualification_required": true
+}

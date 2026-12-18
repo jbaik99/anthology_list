@@ -1,0 +1,15 @@
+{
+  "authorized_next_target": "Fix or justify all three Minors, implement and verify candidate-host consistency; only residual headroom is for human suitability judgment.",
+  "prohibited_next_action": "Do not publish the earlier two-Major waiver/disposition reply. The user asked a clarification and did not approve it.",
+  "current_verified_head": "f80c096bc0c49bd0d75fb7cbdc232286142ddd7d",
+  "baseline_normal_outcomes": 6,
+  "new_gpu_jobs": 0,
+  "new_commits": 0,
+  "new_pushes": 0,
+  "pr_body_edits": 0,
+  "review_replies_posted": 0,
+  "platform_request_posting_authorized": false,
+  "latest_user_direction": "Fix the problem in code; do not make an external configuration request the proposed resolution.",
+  "allocation_path_candidate": "../host-path-repair-20261102/proposed-host-path-repair.patch",
+  "candidate_host_major_closed": false
+}

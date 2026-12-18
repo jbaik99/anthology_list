@@ -1,0 +1,16 @@
+{
+  "scope": "Previous baseline 41435375440, not the currently running collection",
+  "finding": "NVML system-level PCIe Generation Max=4, Current=4; Device Max=5 on both refused hosts. sysfs max_link_speed=32 GT/s is the device capability and is not evidence of system Gen5 capability.",
+  "impact": "The active-link cache refresh is a valid observation fix, but it does not remove the requirement for a Gen5 system. No claim is made that the two preceding refused systems can retrain to Gen5.",
+  "source_unchanged_after_publication": true,
+  "evidence": [
+    {
+      "path": "run-2/harbor-test-output/41419167585-baseline-test-2/calibration-test-task__VsbVPg2/verifier/details.json",
+      "nvml_pcie_generation": "            PCIe Generation\n                Max                                    : 4\n                Current                                : 4\n                Device Current                         : 4\n                Device Max                             : 5\n                Host Max                               : N/A\n            Link Width"
+    },
+    {
+      "path": "run-3/harbor-primary-output/41419167585-baseline-validation-3/calibration-task__PEZgKdy/verifier/details.json",
+      "nvml_pcie_generation": "            PCIe Generation\n                Max                                    : 4\n                Current                                : 4\n                Device Current                         : 4\n                Device Max                             : 5\n                Host Max                               : N/A\n            Link Width"
+    }
+  ]
+}

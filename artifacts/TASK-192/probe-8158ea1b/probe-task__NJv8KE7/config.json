@@ -1,0 +1,34 @@
+{
+    "task": {
+        "path": "/work/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65/probe-task"
+    },
+    "trial_name": "probe-task__NJv8KE7",
+    "trials_dir": "/jobs/jobs/8158ea1b-5f89-47d2-bea9-76dbd29f0f65/da8858ac-07e4-44a3-9f14-b58e9e0acd10/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65",
+    "agent": {
+        "name": "oracle",
+        "env": {
+            "SEED": "0",
+            "RSI_BASELINE_RUN": "1"
+        }
+    },
+    "environment": {
+        "type": "daytona",
+        "kwargs": {
+            "ttl_minutes": 30,
+            "labels": {
+                "argo.launch_id": "da8858ac-07e4-44a3-9f14-b58e9e0acd10",
+                "argo.probe_id": "8158ea1b-5f89-47d2-bea9-76dbd29f0f65",
+                "rsi.kind": "probe",
+                "rsi.repository": "anthology-research/inference-optimization-1",
+                "rsi.run_id": "probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65"
+            }
+        }
+    },
+    "verifier": {
+        "disable": true
+    },
+    "artifacts": [
+        "/workspace/submission"
+    ],
+    "job_id": "d39ab186-d5d9-4633-8a88-c9b088fa774b"
+}

@@ -1,0 +1,8 @@
+{
+  "local_python": "3.10.12",
+  "container_image": "FROM nvidia/cuda:12.8.1-devel-ubuntu24.04@sha256:520292dbb4f755fd360766059e62956e9379485d9e073bbd2f6e3c20c270ed66",
+  "adaptation": "Add Python 3.12 empty type_params AST fields only; source, settings and measurement code remain unchanged",
+  "full_receipt_matches_with_python312_ast": true,
+  "expected_sha256": "55441911531c09e0b3cf0c0fba9f5c3527cb0b2f6b6208d429fc873a430f9d71",
+  "actual_sha256": "55441911531c09e0b3cf0c0fba9f5c3527cb0b2f6b6208d429fc873a430f9d71"
+}

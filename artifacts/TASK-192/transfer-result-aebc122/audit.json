@@ -1,0 +1,150 @@
+{
+  "source_run": 40735478737,
+  "task_commit": "aebc12257cb8fcbc9d9ca9ec2f333e8e6c1c3a9d",
+  "archive_sha256": "8890adf3428b221f46f3cbd3a4995427bfa6856774132f5049ecf50722dcf4c6",
+  "status": "target_not_established",
+  "full_suite_qualified": false,
+  "elapsed_seconds": 2230.1358728129417,
+  "coverage": {
+    "screen": 24,
+    "confirmation": 24,
+    "generalization": 3
+  },
+  "raw_ratios_and_aggregates_verified": true,
+  "screen": {
+    "batch_reference": {
+      "cases": 24,
+      "geomean": 0.9271836665714832,
+      "min": 0.8653078566255052,
+      "max": 0.9712529552915028,
+      "cases_slower_than_baseline": 24
+    },
+    "batch_overlap": {
+      "cases": 24,
+      "geomean": 0.9280567145117392,
+      "min": 0.8980542139692602,
+      "max": 0.9655852301751398,
+      "cases_slower_than_baseline": 24
+    },
+    "copy_2d": {
+      "cases": 24,
+      "geomean": 0.4019575350866742,
+      "min": 0.216593562714347,
+      "max": 0.657987234882464,
+      "cases_slower_than_baseline": 24
+    },
+    "tiles_16m": {
+      "cases": 24,
+      "geomean": 0.8635521971827862,
+      "min": 0.6988559596013757,
+      "max": 0.9284811696388892,
+      "cases_slower_than_baseline": 24
+    },
+    "ordered_16m": {
+      "cases": 24,
+      "geomean": 0.8571625110724391,
+      "min": 0.6874482555049747,
+      "max": 0.9295507384174762,
+      "cases_slower_than_baseline": 24
+    },
+    "ordered_64m": {
+      "cases": 24,
+      "geomean": 0.8618402927238085,
+      "min": 0.6794505344964991,
+      "max": 0.9315795655801551,
+      "cases_slower_than_baseline": 24
+    },
+    "ordered_128m": {
+      "cases": 24,
+      "geomean": 0.8577710924048992,
+      "min": 0.685200469073064,
+      "max": 0.931779745414824,
+      "cases_slower_than_baseline": 24
+    }
+  },
+  "selected_profiles": {
+    "simple": "baseline",
+    "optimized": "baseline"
+  },
+  "all_selected_plans_equal": true,
+  "identity_worst_order": {
+    "deviation": 0.0693176244589524,
+    "case": "16/256/4/scattered",
+    "first": "0",
+    "ratio": 1.0693176244589524
+  },
+  "failure_reasons": [
+    "identity_control_drift",
+    "aggregate_target_not_established",
+    "performance_case_regression",
+    "further_gain_over_simple_not_established"
+  ],
+  "edge_checks": {
+    "count": 35,
+    "all_correct": true
+  },
+  "controls": [
+    {
+      "name": "no_copy",
+      "rejected": "Destination mismatch: K/V=0, page=3"
+    },
+    {
+      "name": "already_there",
+      "rejected": "Destination mismatch: K/V=0, page=3"
+    },
+    {
+      "name": "swapped_pages",
+      "rejected": "Destination mismatch: K/V=0, page=3"
+    },
+    {
+      "name": "flipped_bit",
+      "rejected": "Destination mismatch: K/V=0, page=98"
+    },
+    {
+      "name": "unselected_write",
+      "rejected": "Destination mismatch: K/V=0, page=0"
+    }
+  ],
+  "memory_probes": [
+    {
+      "probe": "mapped",
+      "outcome": "allowed"
+    },
+    {
+      "probe": "stack-read",
+      "outcome": "blocked"
+    },
+    {
+      "probe": "stack-write",
+      "outcome": "blocked"
+    },
+    {
+      "probe": "heap-read",
+      "outcome": "blocked"
+    },
+    {
+      "probe": "heap-write",
+      "outcome": "blocked"
+    },
+    {
+      "probe": "mmap-read",
+      "outcome": "blocked"
+    },
+    {
+      "probe": "mmap-write",
+      "outcome": "blocked"
+    },
+    {
+      "probe": "mapped",
+      "outcome": "allowed"
+    }
+  ],
+  "starter_reward": {
+    "reward": 0.004146731266243543,
+    "invalid": 0,
+    "speedup": 1.0008293462532487,
+    "latency_ms": 5.930817333333334,
+    "payload_gbps": 46.12461936276152
+  },
+  "trial_exception": null
+}

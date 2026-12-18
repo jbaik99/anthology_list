@@ -1,0 +1,12 @@
+
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function 'direct_vector' for 'sm_90'
+ptxas info    : Function properties for direct_vector
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 28 registers, used 0 barriers
+ptxas info    : Compile time = 22.507 ms
+ptxas info    : Compiling entry function 'writeback' for 'sm_90'
+ptxas info    : Function properties for writeback
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 11.688 ms

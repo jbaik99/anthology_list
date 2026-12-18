@@ -1,0 +1,31 @@
+TASK-192 baseline 확인 결과
+측정 source: 1b31487d95d10afbf23b31e45061bd8722704ff0
+통계 자동 반영 HEAD: af936cb9673e4a391c056c8afa5b59f241122ad4 (task.toml의 baseline 통계만 변경)
+공식 결과: validation 3개 + test 3개, 모두 valid / invalid=0
+물리 GPU: 5개
+
+동일 starter 간 집계 speedup:
+validation run-1: speedup=1.000192866954, reward=0.003857339077, latency_ms=5.92219651, payload_gbps=48.31656553
+test run-1: speedup=1.000614325431, reward=0.012286508629, latency_ms=5.95126017, payload_gbps=48.16051601
+validation run-2: speedup=1.000197164093, reward=0.003943281868, latency_ms=5.92234704, payload_gbps=48.19054270
+test run-2: speedup=1.000561462942, reward=0.011229258840, latency_ms=5.91267999, payload_gbps=48.43656900
+validation run-3: speedup=1.000707147189, reward=0.014142943779, latency_ms=5.92552573, payload_gbps=48.64005238
+test run-3: speedup=1.000557789514, reward=0.011155790275, latency_ms=5.92884342, payload_gbps=48.01938208
+
+집계 최대 절대 편차: 0.070715% (0.3% 기준 내)
+개별 최대 절대 편차: 1.096837%
+개별 1% 초과 항목 수: 1 / 144
+[
+  {
+    "evaluation": "calibration-runs/run-3/harbor-test-output/41275051915-baseline-test-3/calibration-test-task__mdpPBmk/verifier/details.json",
+    "case": "16/256/4/scattered",
+    "speedup": 1.010968367158253,
+    "percent_deviation": 1.0968367158253
+  }
+]
+
+독립 stability control은 모두 통과했다. 위 개별 항목 때문에 모든 case가 1% 안이라고 보고하지 않는다.
+이 수치는 starter identity의 측정 편차이며, 새 최적화 커널의 speedup이 아니다.
+Python 3.10/3.12 AST 형식 차이를 반영하자 전체 timing receipt가 정확히 일치했다. 측정 source/설정 차이가 아니다.
+사용자가 /review 댓글 6555320192를 이미 남겼다. 중복 요청 없이 기존 자동 감시는 중지했다.
+PR 본문·코드 변경 및 추가 GPU 실행은 하지 않았다.

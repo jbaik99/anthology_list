@@ -1,0 +1,66 @@
+[
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/submission/kernels.cu",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/candidate.ptx"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-v",
+      "-O3",
+      "-arch=sm_90",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/candidate.ptx",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/candidate.cubin"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_page_fused' for 'sm_90'\nptxas info    : Function properties for direct_page_fused\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 34 registers, used 0 barriers\nptxas info    : Compile time = 251.976 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.309 ms\n"
+  },
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace/starter/kernels.cu",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/baseline.ptx"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-v",
+      "-O3",
+      "-arch=sm_90",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/baseline.ptx",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/submission-repair-20261029/baseline.cubin"
+    ],
+    "exit": 0,
+    "stdout": "",
+    "stderr": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 10.296 ms\n"
+  }
+]

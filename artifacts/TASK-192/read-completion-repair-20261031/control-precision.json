@@ -1,0 +1,909 @@
+{
+  "method": "10,000 paired resamples stratified by execution order; baseline controls only",
+  "limitations": "12 pairs cannot establish independent host-state or asymptotic quantile behavior. These are uncertainty diagnostics, not new GPU results or a passing rule.",
+  "all_recorded_statuses_unchanged": true,
+  "control_count": 60,
+  "one_percent_precision_count": 36,
+  "records": [
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 0.9980508009989644,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.97642177116727,
+        1.0294625146055814
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 0.9901291417019987,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9732108494856904,
+        1.0170296147851257
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 1.0024931406866866,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9929407976135997,
+        1.014507737983883
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 0.9927647192852602,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9759040921516662,
+        1.002329738349165
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "before",
+      "recorded_speedup": 0.9983583765247164,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.979942929061754,
+        1.0099570542605123
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "after",
+      "recorded_speedup": 0.9968632042201933,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9863447013671688,
+        1.0132171270175592
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 0.9987630153740065,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9937803937756375,
+        1.0048916924587497
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 0.9964014223719213,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9938848803240542,
+        1.0045705626763655
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 1.003722051594152,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9964460827008106,
+        1.0071600104351472
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 0.997757911224685,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9958107010427242,
+        1.0037644574291058
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 0.999423313814085,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9938394305429563,
+        1.0021389496054167
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 1.003164627852537,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.998064151361077,
+        1.0053785159160293
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 0.9984389565025082,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9957290452292409,
+        1.0006573885301957
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-primary-output/41186321555-reference-validation-1/calibration-task__7guhz3S/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 0.9979395205409656,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9970825997891788,
+        0.9984476668066019
+      ],
+      "contains_unity": false,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 0.9935583972795218,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9625500480945957,
+        1.0350202541223368
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 0.9985748984951287,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.980695135834989,
+        1.0300445462098315
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 1.002593049656223,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9893078858941659,
+        1.007451654533872
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 1.0038929733120783,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9893347697279828,
+        1.012294234695196
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "before",
+      "recorded_speedup": 0.9968649336260488,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9880051246609283,
+        1.0153994449563424
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "after",
+      "recorded_speedup": 1.0036568196388118,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9924986116102055,
+        1.009262981125671
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 0.9981208733211574,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9949620138790772,
+        1.006472554139858
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 0.9987412259138604,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9925140267920444,
+        1.0033917021612242
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 0.9973561437033441,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9938696808776891,
+        1.0075385492359248
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 0.9977866117656495,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9931335989663418,
+        1.0024695448194698
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 1.0007353157638226,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9974378698272011,
+        1.006140449323343
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 1.0026852905207664,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9991176113277468,
+        1.0071820635341835
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 0.9991171102827446,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9975480827779208,
+        1.0009685647743993
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-1/harbor-test-output/41186321555-reference-test-1/calibration-test-task__UHkFua7/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 1.0000806366904982,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9983330654822627,
+        1.0014960246349338
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 1.0059186830466373,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.99216653603209,
+        1.0317068206206987
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 1.0015686489099258,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9832007331569323,
+        1.036263685392218
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 0.9980214470609714,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9794540756229111,
+        1.0050096091185663
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 1.0046955082631108,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9982516149219286,
+        1.0079534791139422
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "before",
+      "recorded_speedup": 0.9982657765222722,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9928527476688598,
+        1.0049807141087794
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "after",
+      "recorded_speedup": 0.9994298170230993,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9895222165995673,
+        1.0111435986682393
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 1.0012351219333417,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9957258528734885,
+        1.0054152769601798
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 0.9957307463601567,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9943284872254129,
+        1.0045067974648219
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 1.0052265188619656,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        1.000155383200179,
+        1.0077515429922481
+      ],
+      "contains_unity": false,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 0.9968471244833429,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9938691909676548,
+        1.000542894523188
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 1.0011594103261432,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9978993377562204,
+        1.0030693488770033
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 1.0017711559335276,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9987651873054487,
+        1.0025466890359789
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 1.0001901709256473,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9983433131119289,
+        1.0015223700956952
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-primary-output/41186321555-reference-validation-2/calibration-task__ohsNzNd/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 1.0021817598707663,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        1.0009554479040514,
+        1.0034161558984294
+      ],
+      "contains_unity": false,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-2/harbor-test-output/41186321555-reference-test-2/calibration-test-task__USXVChw/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 1.0048261152483553,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9939112047279712,
+        1.032238513179019
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-2/harbor-test-output/41186321555-reference-test-2/calibration-test-task__USXVChw/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 0.986195684566833,
+      "recorded_passed": false,
+      "diagnostic_bootstrap_95pct": [
+        0.9710193263002685,
+        1.0205742122719734
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 1.0059298588358019,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9885253782867243,
+        1.017093972153283
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 0.998630983359013,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9849785867372588,
+        1.0052863447436373
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 0.9996391321370968,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9924933967286981,
+        1.0062983652616602
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 1.0020769452353742,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9920431453232492,
+        1.012570225141503
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "before",
+      "recorded_speedup": 1.0070168334799623,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9886148421295898,
+        1.017504904359447
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 32,
+      "D": 256,
+      "pages": 8,
+      "phase": "after",
+      "recorded_speedup": 0.9970696304172871,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9828715275402108,
+        1.0039418037893502
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 0.998133450785222,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9957084913844227,
+        1.0005836536050534
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 32,
+      "D": 1024,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 1.0007116138463366,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9979741766430488,
+        1.0028428255309225
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "before",
+      "recorded_speedup": 1.0008286493978586,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9980566574597882,
+        1.002658352810448
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 64,
+      "D": 512,
+      "pages": 16,
+      "phase": "after",
+      "recorded_speedup": 1.001037001552523,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9978623917594236,
+        1.0037108198038478
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 1.001364093312,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9999184098522583,
+        1.0025940421942598
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 16,
+      "D": 2048,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 1.0000501206068995,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9992206063860893,
+        1.0007310615672351
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "before",
+      "recorded_speedup": 0.9996706271767603,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9989423609310184,
+        1.0008683636493785
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-primary-output/41186321555-reference-validation-3/calibration-task__dkSanXf/verifier/details.json",
+      "L": 64,
+      "D": 1024,
+      "pages": 64,
+      "phase": "after",
+      "recorded_speedup": 0.9998444387598643,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9992560407716181,
+        1.0013650066184359
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": true
+    },
+    {
+      "path": "run-3/harbor-test-output/41186321555-reference-test-3/calibration-test-task__gqsAXGg/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "before",
+      "recorded_speedup": 1.0019990652518962,
+      "recorded_passed": true,
+      "diagnostic_bootstrap_95pct": [
+        0.9865571802731334,
+        1.0233469965579776
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    },
+    {
+      "path": "run-3/harbor-test-output/41186321555-reference-test-3/calibration-test-task__gqsAXGg/verifier/details.json",
+      "L": 16,
+      "D": 256,
+      "pages": 4,
+      "phase": "after",
+      "recorded_speedup": 1.011892864513167,
+      "recorded_passed": false,
+      "diagnostic_bootstrap_95pct": [
+        0.9821341209298955,
+        1.0293962522798825
+      ],
+      "contains_unity": true,
+      "entire_interval_within_one_percent": false
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+TASK-192: 성능 편차 및 성능 Major에 대한 로컬 수정 보고
+기준 커밋: c4cc99a4f12e660f1bd3c69cd3f4fe0fb26a711a
+이 보고서는 코드 변경, 근거, 검사 결과와 확인 범위를 구분한다.
+새 커밋·푸시, PR 본문 수정, /reference, GPU 실행, 추가 대조군 측정은 하지 않았다.
+
+1. 사람 리뷰와 QA에서 고쳐야 하는 것
+
+사람 리뷰 4416472708: 실행 순서와 GPU 유휴 상태가 동일 코드의 점수를 흔든다.
+사람 리뷰 4416472713: 단순 vector와 고급 구현의 차이가 호스트 편차보다 충분히 커야 한다.
+QA 6540091386: 원래 24개 중 대용량 15개의 비중은 62.5%이고, 기존 1.10 목표는
+52.1 GB/s를 가정한 낙관적 약 1.072 상한 계산보다 높다. 이 계산은 조건부 모델이며
+PCIe의 절대적인 물리 한계를 측정한 것이 아니다.
+
+사람 리뷰:
+https://github.com/anthology-research/inference-optimization-1/pull/297#discussion_r4416472708
+https://github.com/anthology-research/inference-optimization-1/pull/297#discussion_r4416472713
+QA:
+https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6540091386
+
+2. 성능 편차: 무엇을 바꿨고 왜 바꿨는가
+
+기존 구현은 baseline-first/candidate-first의 시간을 합쳐 Q25를 구했다.
+이 방식에서는 실행 순서에 따라 호스트 상태 분포가 다르면, 서로 다른 상태에서 나온
+baseline과 candidate의 하위 사분위수를 비교할 수 있다. 순서 개수가 같아도 비선형
+quantile 계산 전에 합치는 것만으로 이 문제가 사라지지 않는다.
+
+변경한 식:
+  S_case = sqrt(
+    Q25(B | B-first) / Q25(C | B-first)
+    * Q25(B | C-first) / Q25(C | C-first)
+  )
+
+각 순서에서 Q25를 계산한 후 두 비율을 기하평균한다. 공통인 첫 호출 지연이 배수 f로
+들어오는 모델에서 두 비율은 f*B/C와 B/(f*C)가 되므로 f가 정확히 상쇄된다.
+순서별 공통 호스트 상태 분포가 달라도 이 성질이 유지되는 CPU 반례 검사를 추가했다.
+기존 pooled 방식이 동일 코드에 약 2%의 가짜 향상을 만드는 반례에서 새 식은 정확히 1이다.
+진짜 8% 향상과 첫 호출 지연이 함께 있는 검사에서는 1.08을 보존한다.
+이 성질은 모든 종류의 실제 GPU 지연이 사라진다는 주장은 아니다.
+
+유지한 보호:
+- 32 MiB 이하 192쌍, 그보다 큰 경우 12쌍. 두 실행 순서의 개수와 무작위 블록 정책 유지.
+- 독립 neutral wake, 호출 쌍 앞의 CPU 입력 준비, 각 호출의 독립 목적지 초기화 유지.
+- 각 호출의 전체 목적지·원본·매핑·guard 검사 유지.
+- 동일 코드 편차 한도: 케이스 1%, aggregate 0.3% 유지.
+- 1.5배 이상 지연의 비중 20% 한도 유지.
+- 검사 후 불안정은 보상이나 새 호스트 재시도로 바꾸지 않는다.
+
+변경 파일:
+environment/workspace/runtime/timing_stats.py 및 tests/runtime/timing_stats.py
+양쪽 CONTRACT.md, instruction.md, task.toml의 측정 정의
+solution/author_checks/test_balanced_statistics.py
+solution/author_checks/test_stability_guard.py
+
+실제 과거 호출 125건에 대한 재계산 진단:
+  collection                     개수   기존 표준편차   새 표준편차    1% 밖 건수(기존→새)
+  reference-83fad76                 3    0.00355285      0.00746190      0 → 1
+  reference-3aed330                60    0.00398334      0.00399097      2 → 1
+  reference-1ff00883               62    0.00296912      0.00279159      1 → 1
+
+최신 62건에서는 표준편차가 약 6% 줄었지만, 더 오래된 버전에서는 악화된 부분이 있다.
+서로 다른 프로토콜을 섞은 125건의 합산 표준편차는 0.00359256에서 0.00405604로 증가했다.
+이 합산값을 한 프로토콜의 통제된 전후 비교로 해석하면 안 된다. 최신 실패 대조군은
+1.01043898에서 1.01142668로 바뀌며 여전히 실패다. 원래 실패를 통과로 바꾸지 않았다.
+모든 수치, 실패, 자료 버전은 archived-order-diagnostic.json에 남겼다.
+
+첫 전체 CPU 검사에서는 예전 pooled 식을 전제로 통과를 기대하던 기록 한 건이 실패했다.
+해당 기록의 새 순서별 편차는 +2.1974%이며, 1.5배 이중 분포는 없다. 기존 1% 한도에 따라
+signed bias로 거절하도록 회귀 검사의 기대값을 바꿨다. 한도는 변경하지 않았다.
+처음 실패 로그 cpu-all.log와 수정 후 검사 로그를 각각 보존한다.
+
+측정 설계 참고:
+Avoiding the Ordering Trap in Systems Performance Measurement, USENIX ATC 2023
+https://www.usenix.org/system/files/atc23-duplyakin.pdf
+이 논문은 순서 의존성을 고려해야 한다는 근거다. 위 Q25 식과 이 H100 작업의 개선률을
+논문이 입증했다고 주장하지 않는다.
+
+3. 성능 구현: 무엇을 바꿨고 왜 바꿨는가
+
+이전 입력 선택 조건은 pages <= 8이었다. 그러나 layer별 한 source segment의 크기는
+페이지 수가 아니라 D*2 bytes다. D=512이면 16페이지든 64페이지든 segment는 1 KiB다.
+총 요청이 크다는 이유로 작은 segment에 TMA 입력을 강제하는 조건을 제거했다.
+
+새 입력 선택:
+- segment 512 B, 1 KiB, 2 KiB: 전체 warp의 cp.async gather.
+- 그보다 넓은 segment: 기존 TMA bulk input.
+- 모든 경우 출력은 기존 TMA bulk host store와 3개 shared buffer pipeline.
+- 모든 page count에 적용하며, 레이어 소유권이 맞지 않는 일반 입력은 기존 generic 경로.
+
+원래 24개 중 21개에 warp 입력이 적용된다. 여기에는 대용량 15개 중 12개가 포함된다.
+남은 3개(D=2048)는 4 KiB source segment에 대한 TMA 입력을 유지한다.
+대용량을 점수에서 빼거나 baseline으로 대체하지 않는다.
+
+또한 작은 요청의 64x32와 큰 요청의 128x32를 128x32 단일 launch로 통일하고 plan rules를
+제거했다. 작은 요청에 두 배의 CTA를 공급해 입력 발행과 pending host stores를 더 넓게
+분산시키려는 설계다. block 수 증가는 그 자체로 두 배 속도나 실제 개선의 증거가 아니다.
+모든 변경은 공개 입력 크기와 고정 설정에만 의존하며, 결과를 보고 winner를 선택하지 않는다.
+
+변경 파일:
+solution/reference/tma_rows.cuh
+solution/reference/plan.json
+solution/qualification/fixed_profiles.py (고정 TMA 제출물 패키징 일치)
+solution/author_checks/direct_methods_test.cpp (전체 page 범위와 wide-operand 경로 검사)
+
+기술 근거:
+When and Why to Use TMA, arXiv:2610.34907v1
+https://arxiv.org/html/2610.34907v1
+Hopper에서 입력 operand마다 TMA와 cp.async를 선택하며, 작은 전송에서는 TMA의 issue 및
+완료 처리 비용이 잘 상각되지 않는다는 관찰을 참고했다. 논문의 TMA-2D와 이 코드의 1D
+bulk input은 다르다. 2 KiB 경계는 이 코드의 설계 가설이며 논문에서 얻은 보편적 경계가 아니다.
+논문의 속도 향상 수치는 이 프로젝트의 향상 수치로 사용하지 않는다.
+
+FlashInfer의 실제 비동기 복사 구현:
+https://github.com/flashinfer-ai/flashinfer/blob/main/include/flashinfer/cp_async.cuh
+각 producer의 commit/wait 및 완료 전 shared-buffer 소비 금지라는 구현 원리를 확인했다.
+
+NVIDIA Hopper Tuning Guide:
+https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html
+장치 활용도를 높이는 launch 구성, coalesced access, 중복 주소 읽기 제거라는 지침을
+적용했다. 특정 GPU의 활성 SM 수나 128 blocks의 실측 우위를 추정값으로 단정하지 않는다.
+
+PTX ISA:
+https://docs.nvidia.com/cuda/archive/12.8.0/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk-wait-group
+기존 per-lane input wait, async proxy fence, warp publication, output source-read wait,
+최종 host-write 완료 wait를 유지했다. 실제 GPU 동기화의 정당성을 CPU 모델만으로
+증명했다고 보고하지 않는다.
+
+4. 목표 수정
+
+instruction.md와 양쪽 result_writer.py, qualification/target.json의 1.10을 1.05로 맞췄다.
+보상식의 모양, 24개 동일 가중치, 강한 baseline은 유지한다.
+
+선택 근거:
+- 1.10은 QA가 기존 자료로 계산한 약 1.072의 조건부 낙관적 envelope보다 높았다.
+- 과거 24개 전체의 단순-vector 대조군은 약 1.02 수준이었다.
+- 1.05는 그 대조군과 raw speedup 약 0.027 이상 차이를 요구하면서 조건부 envelope 아래에 있다.
+- 대용량 15개의 향상이 1.015라면, 전체 1.05를 위해 작은 9개는 약 1.111의 기하평균이 필요하다.
+  새 입력 방식 및 CTA 병렬화가 해결해야 하는 구체적인 부담이다.
+
+이 값은 공학 목표다. 과거 결과에서 1.05가 달성됐거나, 신규 커널이 달성했다는 뜻은 아니다.
+과거 vector는 큰 요청에 원래 baseline을 쓰던 control이고 측정 버전도 다르다. 그 결과만으로
+현재 커널과의 차이가 호스트 편차보다 크다고 결론 내릴 수 없다.
+목표만 낮춘 것은 성능 Major 종료의 증거가 아니다. 향후 프로젝트 calibration도 대체하지 않는다.
+
+5. 유지 범위와 검사
+
+preservation.json은 다음 파일들이 c4cc99a4와 동일함을 SHA256으로 확인한다:
+- SGLang strong starter source와 32x128 baseline plan
+- 원래 24-case 입력 생성기, 15개 large case, 독립 random non-answer 초기화
+- full oracle, UVM/HMM 보호, worker, neutral wake, sample counts와 stability 한도
+- ABI, baseline.sh, reference/profile.json의 tma_rows
+
+device/proof.json:
+- native ARM 도구로 SM90 device compilation 통과
+- 48 registers, shared memory 24,600 bytes, stack/spill 0
+- external device symbol, module global/constant storage, local memory 없음
+- baseline .text.writeback은 전 버전과 동일
+  SHA256 0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80
+
+최종 CPU 검사 수와 static 검사 결과는 validation.json 및 각 로그를 따른다.
+원격 PR 본문은 자동 수정하지 않았다. 현재 PR 본문의 예전 표본 수·trimmed-log 설명은
+새 metric과 다르므로, 제출 시에는 별도의 명시적 승인 아래 문구를 일치시켜야 한다.
+
+6. 판정 범위
+
+수정한 것은 순서별 통계 집계, 실제 입력 segment 기반 커널 경로, 단일 launch 정책,
+명시적인 공학 목표다. 추가 대조군이나 reference 실행 경로를 넣지 않았다.
+새 GPU 성능 결과는 0건이다. CPU/SM90 검사는 새로운 GPU speedup을 측정한 결과가 아니다.
+기존 baseline.sh는 원래 starter를 제출한다. 따라서 baseline trials=3의 6개 결과만으로
+이 expert TMA의 신규 성능을 측정했다고 보고하면 안 된다.
+성능 Major가 요구한 새 구현과 단순 vector의 실측 분리 증거는 이 보고서에 없다.
+그 사실을 삭제하거나 QA 승인으로 대신 표기하지 않는다.

@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/checks/static/engine/common.py", line 23, in <module>
+    import tomllib
+ModuleNotFoundError: No module named 'tomllib'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/checks/static/run_checks.py", line 18, in <module>
+    from runner import main  # noqa: E402
+  File "/home/ubuntu/anthology/inference-optimization-1/checks/static/engine/runner.py", line 17, in <module>
+    from common import CheckResult, inspect_package, run_check_script
+  File "/home/ubuntu/anthology/inference-optimization-1/checks/static/engine/common.py", line 25, in <module>
+    import tomli as tomllib  # type: ignore[no-redef]
+ModuleNotFoundError: No module named 'tomli'

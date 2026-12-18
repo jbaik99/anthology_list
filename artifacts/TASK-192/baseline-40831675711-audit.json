@@ -1,0 +1,67 @@
+{
+  "source_commit": "0d6a3aaf4756cbba3a938f19bec7acb38f3f3fe1",
+  "writeback_commit": "3a28fb1579b23a73bab595d3b86826a0c3ba9e08",
+  "workflow_run": 40831675711,
+  "rows": [
+    {
+      "split": "validation",
+      "run": "run-1",
+      "reward": 0.06271478793583031,
+      "invalid": 0,
+      "speedup": 1.012542957587166,
+      "latency_ms": 6.362787083333333,
+      "payload_gbps": 45.839049852929875
+    },
+    {
+      "split": "test",
+      "run": "run-1",
+      "reward": 0.0,
+      "invalid": 0,
+      "speedup": 0.9978600645791244,
+      "latency_ms": 5.92926725,
+      "payload_gbps": 48.03957980537886
+    },
+    {
+      "split": "validation",
+      "run": "run-2",
+      "reward": 0.0,
+      "invalid": 0,
+      "speedup": 0.9973014466452683,
+      "latency_ms": 5.970856416666667,
+      "payload_gbps": 47.416813699934664
+    },
+    {
+      "split": "test",
+      "run": "run-2",
+      "reward": 0.0041882138448212656,
+      "invalid": 0,
+      "speedup": 1.0008376427689643,
+      "latency_ms": 5.925664958333334,
+      "payload_gbps": 48.10529156907141
+    },
+    {
+      "split": "validation",
+      "run": "run-3",
+      "reward": 0.0,
+      "invalid": 0,
+      "speedup": 0.9961156737284138,
+      "latency_ms": 6.48844475,
+      "payload_gbps": 45.63765997098536
+    },
+    {
+      "split": "test",
+      "run": "run-3",
+      "reward": 0.0291334529710452,
+      "invalid": 0,
+      "speedup": 1.005826690594209,
+      "latency_ms": 5.944021041666667,
+      "payload_gbps": 47.71372159815736
+    }
+  ],
+  "all_valid_and_finite": true,
+  "averages": {
+    "validation": 0.020904929311943436,
+    "test": 0.01110722227195549
+  },
+  "scope": "Official starter baseline only; not author candidate speedup evidence"
+}

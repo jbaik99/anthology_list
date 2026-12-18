@@ -1,0 +1,32 @@
+{
+  "applied_at_kst": "2026-11-01T01:14:52.195188+09:00",
+  "authorization": "User explicitly approved local application only.",
+  "head_unchanged": "1ff008834bc940ef62a38ebc466d28319f8e4577",
+  "patch_sha256": "97ea8ab6baa131c9d9004173f9724da839a1fbe8bee14f53517315065d67e88d",
+  "files": {
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py": "6f7a267ae31ba4106e8ae1d46ee4a270e5a8b1ed6dad5b15c1208c653ce96e62",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/settings.json": "2f337245b600a4508728f540af3514710f652da3f76ba2665507d16b512692d8",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py": "65b5a45015d2968a4a46b3f31b70f722c894d7a4ea68db6060f547ced35b51be",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py": "a1381de0621163f883413660e69574b99324e3ad0f56d63e0c3174b421acfad3",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py": "2cc375a37c20fa023e98959b453a34b2e966fd052a9102340bcfab8217ba96c2",
+    "tasks/hicache-page-writeback/task.toml": "22209166d4a138484d2d0dffd66af7c91bd88fd997ffdf303296b5088febe608",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py": "b3eb97fdf593d5bf5fc5d213afe627c900445b272ddddec85e2de04683f522da",
+    "tasks/hicache-page-writeback/tests/runtime/settings.json": "2f337245b600a4508728f540af3514710f652da3f76ba2665507d16b512692d8",
+    "tasks/hicache-page-writeback/tests/runtime/timing_order.py": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py": "65b5a45015d2968a4a46b3f31b70f722c894d7a4ea68db6060f547ced35b51be"
+  },
+  "preserved_protected_assets": 28,
+  "cpu_tests": 40,
+  "cpu_passed": true,
+  "static": {
+    "PASS": 25,
+    "WARNING": 1,
+    "FAIL": 0
+  },
+  "whitespace_check": "passed",
+  "commit_created": false,
+  "pushed": false,
+  "gpu_jobs_dispatched": 0,
+  "scope": "Approved local measurement patch only; no performance or review-approval claim."
+}

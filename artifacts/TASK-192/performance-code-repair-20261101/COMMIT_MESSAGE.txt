@@ -1,0 +1,13 @@
+perf(hicache): stream 32 KiB host rows with order-balanced timing
+
+Assemble 32 KiB host-row tiles across all 24 proposal workloads and reuse
+shared storage after source-read completion while retaining final host-write
+completion. Preserve the upstream baseline, equal weights and full byte checks.
+
+Compute Q25 separately for each execution order, expand the independent neutral
+wake, and synchronize the provisional engineering target at 1.05x. Historical
+measurements remain labeled by their original source and protocol.
+
+Validation: 171 CPU checks; 25 static passes and one advisory; SM90 compilation
+with 96 registers, 32,784 bytes shared memory and zero spills. The baseline
+machine-code section is unchanged. No GPU speedup is claimed by these checks.

@@ -1,0 +1,87 @@
+{
+  "state": "baseline_failed_result_audited",
+  "base_head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+  "authorization": "User explicitly approved commit/push, PR body replacement from PR_BODY_DRAFT.md, automatic static/no-op, one baseline both 3 trials, then one /review after six normal results and reporting. No reference/profile switch/probe/extra retry/platform submission.",
+  "files_applied": 19,
+  "cpu_tests_passed": 104,
+  "static_pass": 25,
+  "static_warning": 1,
+  "patch_sha256": "774d30e075ae445c9eabe9393160f630ee25f513a4fd4ace0bdd53a93a46c293",
+  "commit": "41001af28280fb4dba3b6b1bbdbec94c1985238d",
+  "push": true,
+  "baseline": {
+    "command_count": 1,
+    "state": "failure",
+    "command": "/run baseline environment=both trials=3",
+    "required_normal_evaluations": 6,
+    "head": "41001af28280fb4dba3b6b1bbdbec94c1985238d",
+    "intent_utc": "2026-11-02T05:12:59.109154+00:00",
+    "comment_id": 6569620466,
+    "request_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6569620466",
+    "dispatch_run": 41392792075,
+    "dispatch_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41392792075",
+    "result_comment_id": 6569639328,
+    "dispatch_status": "success",
+    "modal_call_id": "fc-01M6DAXJN80T732BV7MNPX3ERE",
+    "harbor_job": "41392792075-baseline",
+    "result_run": 41404726066,
+    "result_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41404726066",
+    "result_artifact_id": 13122822299,
+    "archive_sha256": "aaf5395bca9109ef30479c9e134ca063ecabea440b02c8179f9b50cba20ee766",
+    "missing_result": {
+      "split": "test",
+      "trial": 1
+    },
+    "valid_evaluations": 5,
+    "audit": "baseline-41001af28-audit.json",
+    "failure": "Trusted baseline stability failed: trusted baseline latency has a sustained second mode"
+  },
+  "review": {
+    "command_count": 0,
+    "state": "not_requested_six_normal_results_condition_unmet"
+  },
+  "reference_commands": 0,
+  "pr_body_changed": true,
+  "platform_changed": false,
+  "updated_utc": "2026-11-02T07:33:53.784125+00:00",
+  "pr_body_draft_sha256": "8c6bf9e76a4e1156e651cb9b940c0acc5c6d91a4f22c87faafea7528c66f5a76",
+  "commit_message": "fix(hicache): preserve completion barrier while polling streams",
+  "pr_body_update": {
+    "state": "published_and_read_back_verified",
+    "authorization": "User approved the exact full text shown in writing block 81539 with y",
+    "published_copy": "PR_BODY_PUBLISHED_41001af28.md",
+    "body_sha256": "0b4d4322fb336c619a57e03c4f5e449aa980c60986623555bb13e09b21e073f0",
+    "changed_sections": [
+      "What makes it hard",
+      "How it is verified and scored"
+    ],
+    "new_performance_claims": false,
+    "completed_utc": "2026-11-02T05:45:29.166845+00:00"
+  },
+  "auto_checks": {
+    "head": "41001af28280fb4dba3b6b1bbdbec94c1985238d",
+    "static": {
+      "state": "success",
+      "run_id": 41391870123
+    },
+    "noop": {
+      "state": "success",
+      "run_id": 41392260476
+    }
+  },
+  "pending_local_repair": {
+    "state": "local_changes_and_cpu_checks_complete_awaiting_publication_approval",
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/native-transport-repair-20261102",
+    "file_count": 17,
+    "cpu_tests_passed": 117,
+    "static_status_counts": {
+      "PASS": 25,
+      "WARNING": 1
+    },
+    "patch_sha256": "162f0af17380affd98e927a3ea4849e4949c47e4cac4ca9421922154f479844f",
+    "new_gpu_commands": 0,
+    "new_commits": 0,
+    "new_pushes": 0,
+    "new_pr_body_changes": 0
+  }
+}

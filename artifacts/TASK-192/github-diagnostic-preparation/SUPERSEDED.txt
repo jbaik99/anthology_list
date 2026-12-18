@@ -1,0 +1,3 @@
+The 3300-second diagnostic stopped with incomplete_budget in GitHub job 40669358188.
+See ../budget-recovery/HANDOFF.ko.md and its measured-cost estimate for the revised local preparation.
+Do not reuse the old 55-minute assumption as a completion estimate.

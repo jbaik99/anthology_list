@@ -1,0 +1,2 @@
+DEVICE name=NVIDIA H100 80GB HBM3 pci=0000:04:00.0 driver=13020 memory_bytes=85019590656 pageable_access=1 host_page_tables=0 mapped_host=1 uid=2000
+ENV: ENV: HMM/ATS pageable access is enabled; isolation is not qualified on this node

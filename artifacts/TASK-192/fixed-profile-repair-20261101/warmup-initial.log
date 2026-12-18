@@ -1,0 +1,52 @@
+test_first_call_penalty_cancels_across_orders (test_warmup.WarmupChecks) ... FAIL
+test_incorrect_warmup_is_rejected_before_any_score (test_warmup.WarmupChecks) ... ok
+test_large_proposal_case_contributes_to_the_primary_aggregate (test_warmup.WarmupChecks) ... FAIL
+test_large_regression_is_timed_checked_and_reported_outside_primary_metric (test_warmup.WarmupChecks) ... FAIL
+test_warmups_are_checked_but_excluded_from_accepted_pairs (test_warmup.WarmupChecks) ... FAIL
+test_wrong_large_transfer_still_rejects_the_submission (test_warmup.WarmupChecks) ... ok
+
+======================================================================
+FAIL: test_first_call_penalty_cancels_across_orders (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 82, in test_first_call_penalty_cancels_across_orders
+    self.assertEqual(report["cases"][0]["order_medians"], {"0": 1.5, "1": 1 / 1.5})
+AssertionError: {'0': 1.0, '1': 1.0} != {'0': 1.5, '1': 0.6666666666666666}
+- {'0': 1.0, '1': 1.0}
++ {'0': 1.5, '1': 0.6666666666666666}
+
+======================================================================
+FAIL: test_large_proposal_case_contributes_to_the_primary_aggregate (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 109, in test_large_proposal_case_contributes_to_the_primary_aggregate
+    self.assertEqual(worker.prepare.call_count, 416)
+AssertionError: 522 != 416
+
+======================================================================
+FAIL: test_large_regression_is_timed_checked_and_reported_outside_primary_metric (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 94, in test_large_regression_is_timed_checked_and_reported_outside_primary_metric
+    self.assertEqual(worker.inspect.call_count, 404)
+AssertionError: 502 != 404
+
+======================================================================
+FAIL: test_warmups_are_checked_but_excluded_from_accepted_pairs (test_warmup.WarmupChecks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py", line 65, in test_warmups_are_checked_but_excluded_from_accepted_pairs
+    self.assertEqual([p["speedup"] for p in case["warmup_pairs"]], [100, 100])
+AssertionError: Lists differ: [100.0, 2.0] != [100, 100]
+
+First differing element 1:
+2.0
+100
+
+- [100.0, 2.0]
++ [100, 100]
+
+----------------------------------------------------------------------
+Ran 6 tests in 7.122s
+
+FAILED (failures=4)

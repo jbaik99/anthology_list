@@ -1,0 +1,19 @@
+{
+  "base_sha": "3a28fb1579b23a73bab595d3b86826a0c3ba9e08",
+  "changed_files": 27,
+  "cpu_full_suite": {
+    "tests": 97,
+    "passed": true
+  },
+  "reference_package_tests": {
+    "tests": 4,
+    "passed": true,
+    "note": "two overlap the full suite; two added workflow tests passed separately"
+  },
+  "worker_native_arm_build": true,
+  "cuda_profiles": 5,
+  "gpu_executed": false,
+  "committed": false,
+  "pushed": false,
+  "staged": false
+}

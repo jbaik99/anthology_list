@@ -1,0 +1,32 @@
+
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function 'direct_layer_rows16' for 'sm_90'
+ptxas info    : Function properties for direct_layer_rows16
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 72 registers, used 0 barriers
+ptxas info    : Compile time = 846.161 ms
+ptxas info    : Compiling entry function 'direct_striped16' for 'sm_90'
+ptxas info    : Function properties for direct_striped16
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 70 registers, used 0 barriers
+ptxas info    : Compile time = 98.261 ms
+ptxas info    : Compiling entry function 'direct_striped8' for 'sm_90'
+ptxas info    : Function properties for direct_striped8
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 70 registers, used 0 barriers
+ptxas info    : Compile time = 138.790 ms
+ptxas info    : Compiling entry function 'direct_subwarp16' for 'sm_90'
+ptxas info    : Function properties for direct_subwarp16
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 72 registers, used 0 barriers
+ptxas info    : Compile time = 94.458 ms
+ptxas info    : Compiling entry function 'direct_subwarp8' for 'sm_90'
+ptxas info    : Function properties for direct_subwarp8
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 72 registers, used 0 barriers
+ptxas info    : Compile time = 132.300 ms
+ptxas info    : Compiling entry function 'writeback' for 'sm_90'
+ptxas info    : Function properties for writeback
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 40 registers, used 0 barriers
+ptxas info    : Compile time = 9.495 ms

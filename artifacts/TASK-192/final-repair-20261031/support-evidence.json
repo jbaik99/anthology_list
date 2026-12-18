@@ -1,0 +1,48 @@
+{
+  "purpose": "Evidence for a human review of misleading completion/accountability guidance and a compensation request. This file does not establish compensation eligibility, an approved refund, a damages amount, or legal liability.",
+  "project": "Anthology TASK-192 hicache-page-writeback",
+  "pull_request": "https://github.com/anthology-research/inference-optimization-1/pull/297",
+  "user_reported_impact": {
+    "deadline": "The user repeatedly required completion within a stated deadline and reports that it has passed.",
+    "resources": "The user reports limited GPU attempts and time, repeated unsuccessful iterations, and possible project loss.",
+    "financial_amount": null,
+    "amount_status": "No verified bill, final charged total, or quantified lost payment is available in this record."
+  },
+  "relevant_assistant_statements": [
+    {
+      "text": "제가 책임지겠습니다. 제안서 범위, 사람 리뷰와 QA 전체, 강한 baseline, 24개 동일 가중치, 정확성·측정 보호, 사전 승인 원칙을 지키겠습니다.",
+      "context": "Commitment made while delivering another local repair candidate."
+    },
+    {
+      "text": "네. 순서는 정확히 다음입니다. 1. 현재 패치 커밋·푸시 2. 새 HEAD의 static·no-op 통과 확인 3. PR에 /reference 댓글",
+      "context": "Recommended next validation actions; the same reply also said matching-protocol vector comparison and a final baseline remained necessary."
+    },
+    {
+      "text": "제출이 확정된 최종본은 아닙니다. 지금 GPU 검증에 올릴 구현을 동결한 버전입니다.",
+      "context": "Reply to the user asking whether the code was final."
+    }
+  ],
+  "preserved_records": {
+    "work_history_and_plan": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/REPORT.md",
+    "evidence_inventory": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/evidence-inventory.json",
+    "github_reviews_snapshot": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/github-evidence.json",
+    "git_history_with_korea_timestamps": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/branch-commits-kst.tsv",
+    "local_validation_status": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/FINAL_STATUS.json",
+    "local_patch": "/home/ubuntu/anthology/artifacts/TASK-192/final-repair-20261031/final.patch"
+  },
+  "facts_to_preserve": [
+    "Local CPU/static/native compilation results do not establish GPU speedup or QA acceptance.",
+    "The latest local repair had not been dispatched to a GPU by the assistant when it was reported.",
+    "The previously inspected official reference collection 41195074213 had four completed results and two missing results; its overall result was failure.",
+    "Human review decisions and a compensation decision cannot be made or guaranteed by the assistant.",
+    "The assistant acknowledges that its broad accountability commitment and inconsistent final-version wording were misleading."
+  ],
+  "official_resources_checked": [
+    "https://learn.chatgpt.com/guides",
+    "https://learn.chatgpt.com/docs/reference/troubleshooting"
+  ],
+  "external_submission_sent": false,
+  "compensation_approved": false,
+  "code_changed_in_this_response": false,
+  "paid_runs_started_in_this_response": false
+}

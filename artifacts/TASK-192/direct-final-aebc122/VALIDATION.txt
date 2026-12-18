@@ -1,0 +1,31 @@
+TASK-192 local implementation evidence (2026-10-29)
+Repository HEAD: aebc12257cb8fcbc9d9ca9ec2f333e8e6c1c3a9d
+No commit, staging, push, remote dispatch or GPU execution performed.
+
+CPU unittest suite: 86 tests passed (cpu-tests.log).
+After expanding only the direct CPU model coverage, its focused test passed again
+(cpu-direct-final.log). It runs 128 scenarios, four execution paths each,
+including all 12 common L/D specializations and partial/generic dispatch.
+This is CPU addressing/correctness evidence, not GPU scheduling/race evidence.
+
+CUDA 12.8.1 native toolchain: combined author source compiled to compute_90 PTX
+and assembled to SM90 cubin; nine entrypoints, no spills. New stream4: 48 registers;
+stream8: 70 registers; shared pipeline: 32 registers, 32768 bytes shared memory.
+Production PTX admission checks passed (compilation.json).
+Trusted worker compile/link was already checked for this unchanged worker source
+in ../local-integration-aebc122/compilation.json.
+
+Repository static checks: 25 PASS, 0 FAIL, 1 WARN (static-results.json/.md).
+Remaining warning: visible reward mapping in required validation source;
+review disposition is recorded in solution/AUTHOR_NOTES.md.
+
+Whitespace: working-tree diff and full patch from local origin/main merge base
+passed; new-file EOF and trailing whitespace checks also passed.
+Runtime mirrors match except intended suite.json; starter mirrors match.
+Fixtures, target settings, ABI and upstream kernel match repository HEAD.
+Changed-file hashes, review patch and source compilation hashes are retained.
+
+Performance: UNMEASURED for the new kernels. Prior reports are historical.
+The 1.20x target, GPU correctness and two-host repeatability remain unestablished.
+The bounded comparison is ready as author code; hosted access/remaining platform
+budget are not established here. No final upload ZIP was produced.

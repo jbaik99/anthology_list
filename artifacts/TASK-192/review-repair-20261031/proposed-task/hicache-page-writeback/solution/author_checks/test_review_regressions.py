@@ -1,0 +1,177 @@
+"""Acceptance, timeout and real CPU IPC/oracle regressions from implementation QA."""
+import contextlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+TASK = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
+import evaluate
+import fixtures
+from plan import InvalidSubmission, read_submission, summary_diagnostics
+from transport import BulkTransport
+
+
+class SubmissionNotes(unittest.TestCase):
+    def test_notes_and_unused_files_cannot_invalidate_valid_compiler_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            starter = TASK / "environment/workspace/starter"
+            for name in ("kernels.cu", "plan.json"):
+                (root / name).write_bytes((starter / name).read_bytes())
+            original = read_submission(root)
+            (root / "README.md").write_bytes(b"\xff" * (5 << 20))
+            (root / "experiment.py").write_text("not compiled")
+            (root / "notes").mkdir()
+            (root / "summary.md").write_text("## Submitted Solution\n## Experiments:\n")
+            self.assertEqual(read_submission(root), original)
+            self.assertTrue(summary_diagnostics(root)["summary_headings_ok"])
+            (root / "summary.md").write_bytes(b"\xff")
+            self.assertEqual(read_submission(root), original)
+            self.assertFalse(summary_diagnostics(root)["summary_readable"])
+
+    def test_required_compiler_inputs_still_reject_symlinks_and_abi_override(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "kernels.cu").symlink_to(TASK / "environment/workspace/starter/kernels.cu")
+            with self.assertRaises(InvalidSubmission):
+                read_submission(root)
+            (root / "kernels.cu").unlink()
+            (root / "writeback_abi.cuh").write_text("replacement")
+            with self.assertRaises(InvalidSubmission):
+                read_submission(root)
+
+    def test_quick_omits_separately_reported_large_cases(self):
+        full, quick = fixtures.cases(), fixtures.cases(True)
+        self.assertEqual(sum(c[4] for c in full), 24)
+        self.assertTrue(any(c[:3] == (64, 1024, 64) and c[4] for c in full))
+        self.assertLessEqual(max(2 * l * d * p * 64 * 2 for l, d, p, _, _ in quick), 128 << 20)
+
+
+class Deadlines(unittest.TestCase):
+    def worker(self, candidate):
+        worker = evaluate.Worker.__new__(evaluate.Worker)
+        worker.candidate_phase = candidate
+        worker.deadline = time.monotonic() - 1
+        worker.operation_deadline = None
+        return worker
+
+    def test_global_deadline_in_candidate_phase_is_submission_failure(self):
+        with self.assertRaises(InvalidSubmission):
+            self.worker(True).wait_io(False, 30)
+
+    def test_global_deadline_in_trusted_phase_is_environment_failure(self):
+        with self.assertRaises(evaluate.EnvironmentFailure):
+            self.worker(False).wait_io(False, 30)
+
+    def test_slow_submission_budget_overrun_is_invalid_even_during_inspection(self):
+        worker = self.worker(False)
+        worker.execution_budget = {"started": time.monotonic() - 100, "candidate_seconds": 80}
+        with self.assertRaisesRegex(InvalidSubmission, "predominantly"):
+            worker.wait_io(False, 30)
+
+    def test_trusted_overhead_budget_overrun_remains_environment_failure(self):
+        worker = self.worker(False)
+        worker.execution_budget = {"started": time.monotonic() - 100, "candidate_seconds": 1}
+        with self.assertRaises(evaluate.EnvironmentFailure):
+            worker.wait_io(False, 30)
+
+    def test_call_deadline_does_not_reset_on_partial_io(self):
+        worker = self.worker(True)
+        worker.deadline = time.monotonic() + 100
+        worker.operation_deadline = time.monotonic() - 1
+        with self.assertRaises(InvalidSubmission):
+            worker.wait_io(False, 30)
+
+
+class TransportOracle(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(prefix="hicache-cpu-peer-")
+        cls.peer = Path(cls.temp.name) / "peer"
+        subprocess.run(["g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
+                        str(Path(__file__).with_name("cpu_transport_worker.cpp")),
+                        "-o", str(cls.peer)], check=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    @contextlib.contextmanager
+    def worker(self, fault="correct"):
+        popen = subprocess.Popen
+        def launch(args, **kwargs):
+            kwargs.pop("preexec_fn")
+            kwargs["start_new_session"] = True
+            return popen([str(self.peer), *args[1:]], **kwargs)
+        settings = {"call_timeout_seconds": 30, "io_timeout_seconds": 30}
+        with mock.patch.object(evaluate.subprocess, "Popen", side_effect=launch):
+            worker = evaluate.Worker(2, 8, "baseline", fault, Path(self.temp.name),
+                                     settings, time.monotonic() + 60)
+        try:
+            yield worker
+        finally:
+            worker.close()
+
+    def test_full_checks_accept_indexed_copy_and_fresh_reset_on_each_call(self):
+        plan = json.loads((TASK / "environment/workspace/starter/plan.json").read_text())
+        with self.worker() as worker:
+            for seed, count, mode in ((123, 3, "boundary"), (456, 0, "contiguous"), (789, 4, "scattered")):
+                fixture = fixtures.make_fixture(2, 8, count, mode, seed, 0)
+                for module in (0, 1, 1, 0):
+                    worker.prepare(fixture)
+                    self.assertGreater(worker.timed_call(module, plan, count), 0)
+                    self.assertEqual(worker.inspect(fixture)["chunks"], 1)
+            self.assertEqual(len(worker.diagnostics()["ipc_roundtrip_seconds"]), 7)
+
+    def test_snapshot_detects_selected_unselected_source_and_no_copy_faults(self):
+        plan = json.loads((TASK / "environment/workspace/starter/plan.json").read_text())
+        for fault in ("selected", "unselected", "source", "no-copy"):
+            with self.subTest(fault=fault), self.worker(fault) as worker:
+                fixture = fixtures.make_fixture(2, 8, 3, "boundary", 321, 0)
+                # A correct prior baseline cannot make a later no-copy pass.
+                worker.prepare(fixture)
+                worker.timed_call(0, plan, 3)
+                worker.inspect(fixture)
+                worker.prepare(fixture)
+                worker.timed_call(1, plan, 3)
+                with self.assertRaises(InvalidSubmission):
+                    worker.inspect(fixture)
+
+    def test_input_is_read_only_to_worker_and_sizes_are_sealed(self):
+        with contextlib.closing(BulkTransport(4096)) as transport:
+            with self.assertRaises(OSError):
+                os.write(transport.worker_input_fd, b"x")
+            for fd in (transport.input_fd, transport.snapshot_fd):
+                with self.assertRaises(OSError):
+                    os.ftruncate(fd, 1)
+
+    def test_armed_call_deadline_covers_silence_and_partial_response(self):
+        plan = json.loads((TASK / "environment/workspace/starter/plan.json").read_text())
+        original = os.sched_getaffinity(0)
+        for fault in ("delay", "partial"):
+            with self.worker(fault) as worker:
+                self.assertNotEqual(os.sched_getaffinity(0), os.sched_getaffinity(worker.process.pid))
+                worker.prepare(fixtures.make_fixture(2, 8, 1, "boundary", 192, 0))
+                worker.settings["call_timeout_seconds"] = 0.05
+                with self.assertRaises(InvalidSubmission):
+                    worker.timed_call(1, plan, 1)
+                self.assertFalse(worker.active_io)
+                self.assertIsNone(worker.operation_deadline)
+            self.assertEqual(os.sched_getaffinity(0), original)
+
+    def test_blocking_and_armed_ping_paths_share_the_trusted_worker(self):
+        with self.worker() as worker:
+            for armed in (False, True, False, True):
+                self.assertGreater(worker.timed_protocol(b"PING\n", False, b"PONG\n", armed), 0)
+            self.assertEqual(len(worker.diagnostics()["blocking_ipc_roundtrip_seconds"]), 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

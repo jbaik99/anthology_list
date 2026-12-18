@@ -1,0 +1,73 @@
+{
+  "based_on_head": "52e84ae9bdb5a850209939ab685ddfa30db0b965",
+  "location": "Outside repository; proposed code only",
+  "current_published_majors_closed": false,
+  "gpu_results_for_proposed_code": null,
+  "pr_edited": false,
+  "new_gpu_runs": 0,
+  "checks": [
+    {
+      "name": "host-row-cpu-compile",
+      "returncode": 0,
+      "seconds": 4.031,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-cpu-compile.log"
+    },
+    {
+      "name": "host-row-cpu-run",
+      "returncode": 0,
+      "seconds": 11.795,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-cpu-run.log"
+    },
+    {
+      "name": "host-row-nvcc",
+      "returncode": 0,
+      "seconds": 0.459,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-nvcc.log"
+    },
+    {
+      "name": "host-row-ptxas",
+      "returncode": 0,
+      "seconds": 0.086,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/host-row-ptxas.log"
+    },
+    {
+      "name": "worker-syntax",
+      "returncode": 0,
+      "seconds": 0.723,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/worker-syntax.log"
+    },
+    {
+      "name": "wake-nvcc",
+      "returncode": 0,
+      "seconds": 0.366,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/wake-nvcc.log"
+    },
+    {
+      "name": "wake-ptxas",
+      "returncode": 0,
+      "seconds": 0.019,
+      "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/wake-ptxas.log"
+    },
+    {
+      "name": "module-policy-and-unchanged-upstream-machine-code",
+      "passed": true,
+      "upstream_text_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+    }
+  ],
+  "file_sha256": {
+    "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-host-rows/submission/tma_host_rows.cuh": "2230711bef0e6e847ecff4685e7b9ce45b9ee9d9571efded60ecc1e1f3f70490",
+    "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-host-rows/submission/plan.json": "fe0cff9d24b729ac92b9fd7f9cd725bc0384578cd216c42b296b3483ba3ec9c7",
+    "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-host-rows/submission/kernels.cu": "3c963c365f0987d631393e7329aff3e59f044f598a491108eefdb2ba4423f676",
+    "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-measurement/worker.cpp": "6ac81a1e1f06c728cd88a2adf388d0be18ec8f569147a3321056892855e7ee44",
+    "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-measurement/wake.cu": "fd49a783312cbcbee4ec91a6f2f3a6951f247f8d7b446852ea5e84289dd2224d",
+    "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-measurement/timing_stats.py": "22dd10a60be6c5f57dbad074b8a7bdc34346351ca9a1a15cb106af6fbdc559b8"
+  },
+  "limits": [
+    "CPU model checks full bytes and delayed-store buffer ownership; it does not execute GPU asynchronous instructions.",
+    "SM90 compilation checks accepted instructions and resources, not GPU correctness or speed.",
+    "Longer symmetric fixed-work preparation is an unmeasured hypothesis. Hardware telemetry alone does not fix timing instability.",
+    "The proposed v2 receipt cannot be qualified using the existing v1 measurements.",
+    "The proposed plan selects the new kernel for pages 1..8 only; fifteen large scored cases keep the upstream path. This does not establish sustained optimization headroom.",
+    "An additional GPU comparison is outside the approved two reference collections and requires explicit authorization."
+  ]
+}

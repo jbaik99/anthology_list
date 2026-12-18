@@ -1,0 +1,9 @@
+Optimize HiCache page traversal and fix reference execution
+
+Fuse K/V page address work, hoist invariant layer decoding, and use one
+128x256 launch across all shapes. Remove nested reference control runs
+that timed out and blocked pipeline evaluation.
+
+Document the derivation and measured limitations. Add full-sized large
+CPU checks; validate 100 CPU tests and SM90 compilation. GPU performance
+qualification remains pending.

@@ -1,0 +1,67 @@
+--- a/tools/trial-runner/trial_retry.py
++++ b/tools/trial-runner/trial_retry.py
+@@ -17,7 +17,7 @@
+   The pinned Harbor fork raises `EnvironmentUnsupportedError` for that trial.
+   The driver cannot be pinned: the Daytona sandbox API offers `gpuType`,
+   `target` and `runnerId`, no driver.
+-* A Modal sandbox shutting down as Harbor starts it (AF-105, AF-111). It was
++* A failed startup healthcheck. Hardware admission performed before agent\n  execution must be able to request a fresh sandbox. Harbor records this as\n  `HealthcheckError`, including permanent installation errors: those exhaust\n  the same four-attempt bound and remain failures. This policy does not retry\n  wrong answers or missing rewards.\n* A Modal sandbox shutting down as Harbor starts it (AF-105, AF-111). It was
+   the verifier sandbox Harbor starts after the agent, about one Modal-fallback
+   no-op in eight: it printed its CUDA banner, then its first exec
+   (`ensure_dirs` in Harbor's Modal `start`) failed with `ConflictError`
+@@ -78,7 +78,7 @@
+ # task that is unsupported everywhere burn a day of sandboxes.
+ MAX_RETRIES = 3
+ 
+-EXCEPTIONS = ("EnvironmentUnsupportedError", "ConflictError", "DaytonaServiceUnavailableError", *sorted(_infra.INFRA_ERRORS - {"ApiCapacityError"}))
++EXCEPTIONS = ("EnvironmentUnsupportedError", "HealthcheckError", "ConflictError", "DaytonaServiceUnavailableError", *sorted(_infra.INFRA_ERRORS - {"ApiCapacityError"}))
+ 
+ # 5, 10 and 20 minutes before the three retries. xAI capacity shortfalls last
+ # tens of minutes, so a shorter wait mostly retries into the same one.
+--- a/tools/trial-runner/test_trial_retry.py
++++ b/tools/trial-runner/test_trial_retry.py
+@@ -27,6 +27,7 @@
+ 
+ RETRY = ["--max-retries", "3",
+          "--retry-include", "EnvironmentUnsupportedError",
++         "--retry-include", "HealthcheckError",
+          "--retry-include", "ConflictError",
+          "--retry-include", "DaytonaServiceUnavailableError",
+          *[part for name in sorted(INFRA_ERRORS - {"ApiCapacityError"}) for part in ("--retry-include", name)]]
+@@ -51,7 +52,7 @@
+         # An include list of exactly these types: Harbor retries nothing else,
+         # and its default exclusions (RewardFileNotFoundError among them) stand.
+         self.assertEqual(
+-            ["EnvironmentUnsupportedError", "ConflictError", "DaytonaServiceUnavailableError", *sorted(INFRA_ERRORS - {"ApiCapacityError"})],
++            ["EnvironmentUnsupportedError", "HealthcheckError", "ConflictError", "DaytonaServiceUnavailableError", *sorted(INFRA_ERRORS - {"ApiCapacityError"})],
+             _included(flags))
+         self.assertNotIn("--retry-exclude", flags)
+         for verdict in ("AgentTimeoutError", "NonZeroAgentExitCodeError", "RewardFileNotFoundError"):
+@@ -85,6 +86,10 @@
+     pass
+ 
+ 
++class HealthcheckError(Exception):
++    pass
++
++
+ class NonZeroAgentExitCodeError(Exception):
+     pass
+ 
+@@ -128,6 +133,16 @@
+             result = asyncio.run(
+                 TrialQueue(n_concurrent=1, retry_config=retry)._execute_trial_with_retries(config))
+         return result, len(attempts)
++
++    def test_failed_startup_healthcheck_gets_a_fresh_attempt(self):
++        result, attempts = self.run_trial(HealthcheckError("incompatible host before agent start"), None)
++        self.assertEqual(2, attempts)
++        self.assertIsNone(result.exception_info)
++
++    def test_permanent_healthcheck_errors_remain_bounded_failures(self):
++        result, attempts = self.run_trial(*([HealthcheckError("invalid installation")] * 5))
++        self.assertEqual(trial_retry.MAX_RETRIES + 1, attempts)
++        self.assertEqual("HealthcheckError", result.exception_info.exception_type)
+ 
+     def test_a_gateway_error_then_success_is_one_completed_trial(self):
+         for error in (DaytonaBadGatewayError("Failed to get session command: bad gateway"),

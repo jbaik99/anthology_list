@@ -1,0 +1,239 @@
+// Runs the direct streaming source itself and the shared-pipeline fill/drain
+// phases on CPU. This does not simulate CUDA async execution or GPU races.
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <numeric>
+#include <random>
+#include <stdexcept>
+#include <vector>
+struct alignas(16) uint4 { uint32_t x, y, z, w; };
+struct Dim { unsigned x = 1; } threadIdx, blockIdx, blockDim, gridDim;
+#define __device__
+#define __global__
+#define __forceinline__ inline
+#define HICACHE_CPU_MODEL
+#include "direct_methods.cuh"
+#include "direct_page_fused.cuh"
+#include "subwarp.cuh"
+#include "rows_experiment.cuh"
+#include "row_copy.cuh"
+#include "measured_52e84ae9/tma_rows.cuh"
+#include "tma_rows.cuh"
+
+static void require(bool x, const char* message) {
+  if (!x) throw std::runtime_error(message);
+}
+static uint16_t word(unsigned kv, unsigned layer, size_t offset) {
+  constexpr uint16_t edge[]{0,0x8000,0x7f80,0xff80,0x7fc1,1,0xffff};
+  return offset % 257 < 7 ? edge[offset % 257]
+      : uint16_t(offset * 6271 + layer * 4051 + kv * 8219);
+}
+template<unsigned LAYERS, unsigned WIDTH>
+static void shared_model(WritebackArgs a) {
+  using namespace hicache_methods;
+  for (blockIdx.x = 0; blockIdx.x < gridDim.x; ++blockIdx.x) {
+    std::array<uint4, 2 * BUFFER_VECTORS> smem{};
+    unsigned current = blockIdx.x, slot = 0;
+    const unsigned count = tile_count<LAYERS, WIDTH>(a);
+    if (current >= count) continue;
+    for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
+      fill<LAYERS, WIDTH>(a, decode<LAYERS, WIDTH>(a, current), smem.data());
+    while (current < count) {
+      const unsigned next = current + gridDim.x;
+      if (next < count)
+        for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
+          fill<LAYERS, WIDTH>(a, decode<LAYERS, WIDTH>(a, next), smem.data() + (slot ^ 1) * BUFFER_VECTORS);
+      for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
+        drain<LAYERS, WIDTH>(a, decode<LAYERS, WIDTH>(a, current), smem.data() + slot * BUFFER_VECTORS);
+      current = next; slot ^= 1;
+    }
+  }
+}
+template<unsigned LAYERS>
+static void shared_width_model(WritebackArgs a) {
+  switch (a.width) {
+    case 256: shared_model<LAYERS, 256>(a); break;
+    case 512: shared_model<LAYERS, 512>(a); break;
+    case 1024: shared_model<LAYERS, 1024>(a); break;
+    case 2048: shared_model<LAYERS, 2048>(a); break;
+    default: shared_model<LAYERS, 0>(a); break;
+  }
+}
+static void shared_dispatch_model(WritebackArgs a) {
+  switch (a.layers) {
+    case 16: shared_width_model<16>(a); break;
+    case 32: shared_width_model<32>(a); break;
+    case 64: shared_width_model<64>(a); break;
+    default: shared_width_model<0>(a); break;
+  }
+}
+// Execute the experiment's actual tile/address/transpose helpers. memcpy models
+// bulk engines only: this validates bytes and guards, not Hopper ordering.
+// Delay global stores until the modeled bulk wait, so premature reuse of an
+// input/output buffer is caught by both the ownership assertion and full bytes.
+static void host_rows_model(WritebackArgs a) {
+  using namespace hicache_host_rows;
+  struct Pending { unsigned slot; Tile tile; };
+  for (unsigned block = 0; block < gridDim.x; ++block) {
+    if (block >= tile_count(a)) continue;
+    std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> buffer{};
+    std::vector<Pending> pending;
+    auto prefetch_model = [&](unsigned index, unsigned slot) {
+      for (const auto& p : pending) require(p.slot != slot, "live output buffer overwritten");
+      const Tile t = decode(a, index);
+      require(t.layers * t.vectors <= TILE_VECTORS, "host-row tile overflow");
+      const size_t token_offset = source_token_offset(a, t);
+      for (unsigned layer = 0; layer < t.layers; ++layer)
+        std::copy_n(source_at_offset(a, t, layer, token_offset), t.vectors,
+                    buffer[slot].data() + layer * t.vectors);
+    };
+    auto complete_oldest = [&] {
+      const auto p = pending.front();
+      std::copy_n(buffer[p.slot].data(), p.tile.layers * p.tile.vectors, destination(a, p.tile));
+      pending.erase(pending.begin());
+    };
+    for (unsigned slot = 0; slot < 2; ++slot) {
+      const unsigned index = block + slot * gridDim.x;
+      if (index < tile_count(a)) prefetch_model(index, slot);
+    }
+    unsigned slot = 0;
+    for (unsigned index = block; index < tile_count(a); index += gridDim.x) {
+      pending.push_back({slot, decode(a, index)});
+      while (pending.size() > 1) complete_oldest();
+      const unsigned next = index + 2 * gridDim.x;
+      if (next < tile_count(a)) prefetch_model(next, prefetch_slot(slot));
+      slot = next_slot(slot);
+    }
+    while (!pending.empty()) complete_oldest();
+  }
+}
+
+static void tma_model(WritebackArgs a) {
+  using namespace hicache_tma;
+  for (blockIdx.x = 0; blockIdx.x < gridDim.x; ++blockIdx.x) {
+    std::array<uint4, TILE_VECTORS> input{}, output{};
+    for (unsigned index = blockIdx.x; index < tile_count(a); index += gridDim.x) {
+      Tile t = decode(a, index);
+      require(t.layers * t.tokens * t.vectors <= TILE_VECTORS, "TMA tile overflow");
+      for (unsigned l = 0; l < t.layers; ++l)
+        std::copy_n(source(a, t, l), t.tokens * t.vectors,
+                    input.data() + l * t.tokens * t.vectors);
+      for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
+        transpose(t, input.data(), output.data());
+      for (unsigned token = 0; token < t.tokens; ++token)
+        std::copy_n(output.data() + token * t.layers * t.vectors,
+                    t.layers * t.vectors, destination(a, t, token));
+    }
+  }
+}
+static void check(unsigned layers, unsigned width, unsigned pages,
+                  unsigned mode, unsigned blocks, unsigned threads,
+                  unsigned first_method = 0, unsigned last_method = 13) {
+  constexpr unsigned GUARD = 16;
+  const unsigned pool_pages = std::max(5U, pages);
+  const unsigned tokens = pool_pages * 64;
+  std::vector<std::vector<uint16_t>> sources[2];
+  std::vector<uint64_t> pointers[2];
+  std::vector<uint16_t> destinations[2], expected[2];
+  for (unsigned kv = 0; kv < 2; ++kv) {
+    for (unsigned l = 0; l < layers; ++l) {
+      sources[kv].emplace_back(size_t(tokens) * width + 2 * GUARD, 0x5aa5);
+      auto& s = sources[kv].back();
+      for (size_t i = 0; i < size_t(tokens) * width; ++i) s[GUARD+i] = word(kv,l,i);
+      pointers[kv].push_back(reinterpret_cast<uint64_t>(s.data() + GUARD));
+    }
+    destinations[kv].resize(size_t(tokens) * layers * width + 2 * GUARD, 0xa55a);
+    expected[kv] = destinations[kv];
+  }
+  std::mt19937 random(192310 + mode);
+  std::vector<unsigned> source_pages(pool_pages), destination_pages(pool_pages);
+  std::iota(source_pages.begin(), source_pages.end(), 0);
+  std::iota(destination_pages.begin(), destination_pages.end(), 0);
+  if (mode == 1) std::reverse(destination_pages.begin(), destination_pages.end());
+  if (mode == 2) {
+    std::shuffle(source_pages.begin(), source_pages.end(), random);
+    std::shuffle(destination_pages.begin(), destination_pages.end(), random);
+    if (pages > 1) source_pages[1] = source_pages[0]; // Repeated source is legal.
+  }
+  std::vector<int64_t> src(pages*64), dst(pages*64);
+  for (unsigned p = 0; p < pages; ++p) for (unsigned t = 0; t < 64; ++t) {
+    src[p*64+t] = source_pages[p]*64+t;
+    dst[p*64+t] = destination_pages[p]*64+t;
+    for (unsigned kv = 0; kv < 2; ++kv) for (unsigned l = 0; l < layers; ++l)
+      std::copy_n(sources[kv][l].data() + GUARD + src[p*64+t]*width, width,
+                  expected[kv].data() + GUARD + (size_t(dst[p*64+t])*layers+l)*width);
+  }
+  const auto original_src = src, original_dst = dst;
+  WritebackArgs a{};
+  a.src_k_layers=pointers[0].data(); a.src_v_layers=pointers[1].data();
+  a.dst_k=destinations[0].data()+GUARD; a.dst_v=destinations[1].data()+GUARD;
+  a.src_indices=src.data(); a.dst_indices=dst.data();
+  a.layers=layers; a.width=width; a.pages=pages;
+  blockDim.x=threads; gridDim.x=blocks;
+  for (unsigned method = first_method; method < last_method; ++method) {
+    for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+    if (method==12) host_rows_model(a);
+    else if (method==11) tma_model(a);
+    else if (method==3) shared_model<0, 0>(a);
+    else if (method==2) shared_dispatch_model(a);
+    else for(blockIdx.x=0;blockIdx.x<gridDim.x;++blockIdx.x)
+      for(threadIdx.x=0;threadIdx.x<blockDim.x;++threadIdx.x)
+        (method==0 ? direct_page_stream4 : method==1 ? direct_page_stream8 :
+         method==4 ? direct_page_fused : method==5 ? direct_subwarp8 :
+         method==6 ? direct_subwarp16 : method==7 ? direct_striped8 :
+         method==8 ? direct_striped16 : method==9 ? direct_rows8 : direct_layer_rows16)(a);
+    for(unsigned kv=0;kv<2;++kv) require(destinations[kv]==expected[kv],"output/guard/unselected mismatch");
+    require(src==original_src && dst==original_dst,"mapping mutated");
+  }
+  for (unsigned kv=0;kv<2;++kv) for(unsigned l=0;l<layers;++l) {
+    const auto& s=sources[kv][l];
+    for(size_t i=0;i<s.size();++i)
+      require(s[i]==(i<GUARD || i>=s.size()-GUARD ? uint16_t(0x5aa5) : word(kv,l,i-GUARD)),"source mutated");
+  }
+}
+int main(int argc, char**) {
+  unsigned cases=0;
+  if (argc > 1) {
+    // Full-sized data for all 15 large regression cases, one case at a time.
+    // Only the newly submitted kernel runs; no CUDA timing is inferred.
+    for (auto shape:std::vector<std::array<unsigned,3>>{
+        {32,1024,16},{64,512,16},{16,2048,64},{64,1024,32},{64,1024,64}})
+      for (unsigned mode=0;mode<3;++mode) {
+        check(shape[0],shape[1],shape[2],mode,128,argc > 2 ? 32 : 256,argc > 2 ? 12 : 4,argc > 2 ? 13 : 5); ++cases;
+      }
+    std::cout<<"Passed "<<cases<<" full-sized large CPU scenarios. GPU behavior untested.\n";
+    return 0;
+  }
+  for(auto shape:std::vector<std::array<unsigned,2>>{
+      {16,256},{16,512},{16,1024},{16,2048},
+      {32,256},{32,512},{32,1024},{32,2048},
+      {64,256},{64,512},{64,1024},{64,2048},
+      {7,768},{24,768},{48,1536},{16,768},{7,256},{1,8},{3,24}})
+    for(unsigned mode=0;mode<3;++mode) {check(shape[0],shape[1],3,mode,3,128);++cases;}
+  for(unsigned pages:{0U,1U,31U,32U,33U,64U,65U,127U,128U})
+    for(unsigned threads:{32U,256U}) {check(3,24,pages,2,7,threads);++cases;}
+  check(1,8,1,2,512,1024); ++cases; // Many CTAs have no assigned tile.
+  // Page/KV ownership must partition slices for grids that are not multiples
+  // of twice the page count, including the selected 32 and 128 CTA launches.
+  for(unsigned pages:{0U,1U,3U,5U,16U,17U})
+    for(unsigned blocks:{1U,2U,5U,7U,31U,32U,33U,128U}) {
+      check(3,24,pages,2,blocks,128); ++cases;
+    }
+  // Exercise actual multi-slice pages with both common and generic dimensions.
+  for(auto shape:std::vector<std::array<unsigned,2>>{{16,256},{7,768}})
+    for(unsigned blocks:{32U,128U}) {check(shape[0],shape[1],5,2,blocks,128);++cases;}
+  // The submitted global launch, on every primary geometry and mapping mode.
+  // The original eight-page proposal workload exercises the new TMA plan too.
+  for (unsigned mode = 0; mode < 3; ++mode)
+    check(32, 256, 8, mode, 16, 128, 11, 12);
+  std::cout << "Passed 3 original eight-page TMA scenarios.\n";
+  for (unsigned layers : {16U,64U}) for (unsigned width : {256U,1024U})
+    for (unsigned pages : {1U,4U}) for (unsigned mode=0;mode<3;++mode) {
+      check(layers,width,pages,mode,128,256); ++cases;
+    }
+  for (auto shape : std::vector<std::array<unsigned, 3>>{{16,256,4},{16,1024,4},{32,256,8}})
+    for (unsigned mode=0; mode<3; ++mode) check(shape[0],shape[1],shape[2],mode,64,32,12,13);
+  std::cout<<"Passed "<<cases<<" CPU scenarios, thirteen execution paths each. CUDA async/synchronization and performance untested.\n";
+}

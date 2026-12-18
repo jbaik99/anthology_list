@@ -1,0 +1,9 @@
+WITHHELD — Do not post or use for portal Check-in. The draft combines an earlier v12 identity baseline with historical v8 candidate timings; those do not establish current candidate performance or Check-in readiness. The user correctly requires evidence tied to the submitted revision and its measurement protocol. Retained below as drafting history.
+
+Hi Niyati, I've pushed the documentation fixes in [1003c6d40](https://github.com/anthology-research/inference-optimization-1/commit/1003c6d40ea0e41166c38436d7e160dfddfda2bd). The original 24 cases, equal weights, strong starter and validation checks are unchanged. The metric descriptions and Gen4 guidance now match the code; the required reward output is retained.
+
+Before this documentation update, the [v12 baseline](https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6582047324) completed all six evaluations at 0.99984–1.00076x. The 1.022–1.033x candidate results in the review are from v8, so I'm keeping those separate from the new identity results. Both validators still refuse unsupported hosts without producing a reward.
+
+I'd like to take this through Check-in with the approved workload intact, then use calibration to establish the final reference and target. Shubhan recommended that sequence in the TASK-119 thread: get a working, measurable task reviewed first, rather than having to find the strongest reference before Check-in.
+
+The point I'd like settled is whether the original transfer-heavy workload is acceptable: the large cases already run at about 48–50 GB/s. My recommendation is to keep the strong starter and all 24 cases, and let calibration establish the attainable target. Could you assess Check-in on that basis and confirm what host-consistency evidence you still need? If the headroom question needs an admin decision, could you route it as you did for PR #327? I'll hold further paid runs until that's settled.

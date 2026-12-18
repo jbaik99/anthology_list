@@ -1,0 +1,44 @@
+{
+  "base_head": "83fad761fc42e13b316b03bd8737e424a5ec0018",
+  "changed_files": [
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/stability.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/instruction.md",
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md",
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md",
+    "tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+    "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md",
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/tests/runtime/stability.py",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py"
+  ],
+  "cpu_tests": {
+    "passed": 140,
+    "seconds": 210.512
+  },
+  "static": {
+    "passed": 25,
+    "failed": 0,
+    "warnings": 1,
+    "trusted_static_tree_sha": "fcf6887bce9fa9dff8b138098ecd10b1ef9eafae"
+  },
+  "patch_sha256": "902e60fdabc78cf2701791c2fd23d28dd5d4f0bfecae4c80dee0fdb7e28e090c",
+  "kernel_plan_baseline_abi_worker_wake_fixtures_settings_unchanged": true,
+  "bias_thresholds_unchanged": {
+    "per_control": 0.01,
+    "aggregate": 0.003,
+    "slow_factor": 1.5,
+    "maximum_slow_fraction": 0.2
+  },
+  "method": "fixed 25th-percentile complete-call latency; equal counts in both orders; all outputs and raw timings retained",
+  "baseline_replay": "all three captured small controls pass; both old doubling evaluations remain refused",
+  "official_result_41182458192": "failure; no candidate GPU timing; not rescored",
+  "committed": false,
+  "pushed": false,
+  "new_gpu_requested": false
+}

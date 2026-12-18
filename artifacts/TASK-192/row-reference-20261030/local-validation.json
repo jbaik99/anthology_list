@@ -1,0 +1,13 @@
+{
+  "reference_sha256": "a03ee7ac2fd6e86387738d544f67fc6ce8190c92b513dce92d4d579bc92f2486",
+  "target_speedup": 1.1,
+  "gpu_executed": false,
+  "validation_log": "/tmp/task192-final-author-checks.log",
+  "static_log": "/tmp/task192-row-static.json",
+  "validation_logs": [
+    "/tmp/task192-final-author-checks.log",
+    "/tmp/task192-final-focused-checks.log",
+    "/tmp/task192-row16-index.log",
+    "/tmp/task192-final-transfer-checks.log"
+  ]
+}

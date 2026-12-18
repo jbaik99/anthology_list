@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "default": {"form": "staged", "entry": "gather", "blocks": 256, "threads": 256, "chunk_pages": 8, "slots": 2},
+  "rules": []
+}

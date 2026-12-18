@@ -1,0 +1,30 @@
+[
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/submission",
+      "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/submission/kernels.cu",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/kernel.ptx"
+    ],
+    "exit": 0
+  },
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-v",
+      "-O3",
+      "-arch=sm_90",
+      "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/kernel.ptx",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/page-fused-20261029/kernel.cubin"
+    ],
+    "exit": 0
+  }
+]

@@ -1,0 +1,130 @@
+{
+  "source_head": "1b31487d95d10afbf23b31e45061bd8722704ff0",
+  "review_eligible": false,
+  "kind": "starter identity baseline",
+  "reference_performance_measured": false,
+  "raw_evaluations": [
+    {
+      "path": "calibration-runs/run-1/harbor-primary-output/41275051915-baseline-validation-1/calibration-task__N9eheDB/verifier/details.json",
+      "status": "valid",
+      "completed_cases": 28,
+      "last_case": {
+        "L": 64,
+        "D": 1024,
+        "pages": 64,
+        "mapping": "scattered"
+      },
+      "error": null,
+      "failed_controls": [],
+      "metrics": {
+        "invalid": 0,
+        "speedup": 1.0001928669538647,
+        "latency_ms": 5.922196509502969,
+        "payload_gbps": 48.316565530490834,
+        "reward": 0.00385733907729335
+      }
+    },
+    {
+      "path": "calibration-runs/run-1/harbor-test-output/41275051915-baseline-test-1/calibration-test-task__q9PfQhn/verifier/details.json",
+      "status": "valid",
+      "completed_cases": 28,
+      "last_case": {
+        "L": 64,
+        "D": 1024,
+        "pages": 64,
+        "mapping": "scattered"
+      },
+      "error": null,
+      "failed_controls": [],
+      "metrics": {
+        "invalid": 0,
+        "speedup": 1.0006143254314714,
+        "latency_ms": 5.951260165578891,
+        "payload_gbps": 48.16051601305817,
+        "reward": 0.012286508629428806
+      }
+    },
+    {
+      "path": "calibration-runs/run-2/harbor-primary-output/41275051915-baseline-validation-2/calibration-task__3wkLMp6/verifier/details.json",
+      "status": "valid",
+      "completed_cases": 28,
+      "last_case": {
+        "L": 64,
+        "D": 1024,
+        "pages": 64,
+        "mapping": "scattered"
+      },
+      "error": null,
+      "failed_controls": [],
+      "metrics": {
+        "invalid": 0,
+        "speedup": 1.000197164093376,
+        "latency_ms": 5.922347040744593,
+        "payload_gbps": 48.190542699205466,
+        "reward": 0.0039432818675200175
+      }
+    },
+    {
+      "path": "calibration-runs/run-2/harbor-test-output/41275051915-baseline-test-2/calibration-test-task__iZFjg9F/verifier/details.json",
+      "status": "valid",
+      "completed_cases": 28,
+      "last_case": {
+        "L": 64,
+        "D": 1024,
+        "pages": 64,
+        "mapping": "scattered"
+      },
+      "error": null,
+      "failed_controls": [],
+      "metrics": {
+        "invalid": 0,
+        "speedup": 1.000561462942025,
+        "latency_ms": 5.912679989652227,
+        "payload_gbps": 48.436569003183166,
+        "reward": 0.011229258840499402
+      }
+    },
+    {
+      "path": "calibration-runs/run-3/harbor-primary-output/41275051915-baseline-validation-3/calibration-task__4YAEbB7/verifier/details.json",
+      "status": "valid",
+      "completed_cases": 28,
+      "last_case": {
+        "L": 64,
+        "D": 1024,
+        "pages": 64,
+        "mapping": "scattered"
+      },
+      "error": null,
+      "failed_controls": [],
+      "metrics": {
+        "invalid": 0,
+        "speedup": 1.0007071471889675,
+        "latency_ms": 5.925525732892628,
+        "payload_gbps": 48.64005237952903,
+        "reward": 0.014142943779349425
+      }
+    },
+    {
+      "path": "calibration-runs/run-3/harbor-test-output/41275051915-baseline-test-3/calibration-test-task__mdpPBmk/verifier/details.json",
+      "status": "valid",
+      "completed_cases": 28,
+      "last_case": {
+        "L": 64,
+        "D": 1024,
+        "pages": 64,
+        "mapping": "scattered"
+      },
+      "error": null,
+      "failed_controls": [],
+      "metrics": {
+        "invalid": 0,
+        "speedup": 1.0005577895137632,
+        "latency_ms": 5.928843421546792,
+        "payload_gbps": 48.01938207643054,
+        "reward": 0.011155790275263467
+      }
+    }
+  ],
+  "failure_diagnostics": {},
+  "error": "ValueError: Artifact uses another measurement protocol"
+}

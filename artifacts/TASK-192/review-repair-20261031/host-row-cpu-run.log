@@ -1,0 +1,2 @@
+Passed 3 original eight-page TMA scenarios.
+Passed 152 CPU scenarios plus original small geometries; host-row gather path. CUDA async/synchronization and performance untested.

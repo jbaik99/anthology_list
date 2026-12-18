@@ -1,0 +1,94 @@
+{
+  "base_head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+  "unapplied": true,
+  "files": [
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/completion.h",
+      "before_sha256": null,
+      "after_sha256": "8f9be78fa209af01f6dcaa10833cd307243de5e1f3b97089c02ba26046b95757"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+      "before_sha256": "83c68d82661e2c01d96a3bd6a1f96f56b4abb11f21c3b9858fdab3115f78e466",
+      "after_sha256": "cef9587b5ff3c05e63ddf5e68bd34e3aabb714507550767e52de9368c714528a"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp",
+      "before_sha256": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7",
+      "after_sha256": "36c4202cf24971ffa55c8e89cd7a93d3d21f5644a5bd761c0b292f6780587831"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp",
+      "before_sha256": null,
+      "after_sha256": "568433e13fabd9f60f5d8e757d88781dda400a3c1dbda3820d135237475221f5"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_completion.py",
+      "before_sha256": null,
+      "after_sha256": "1210347bf1c03d790e745bd5a81f01a926cd0adc8a329172105ad37f5275fe2a"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+      "before_sha256": "c04cf480c0acb6f1d74c2185bf89d3739810c7215644835044f67b4908c737cd",
+      "after_sha256": "990f514a3bb93ba662ab0ad3e8d325c9a19b777b99f076794f6a188552c0a69b"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+      "before_sha256": "3d269b633117932db1479e0d301062182281fb5b35f8f1c55bb3e344701e10cb",
+      "after_sha256": "9fed8cd86547777c40b5c1851f483769eb7ebf92a4c161e184b035d1879f8c04"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/completion.h",
+      "before_sha256": null,
+      "after_sha256": "8f9be78fa209af01f6dcaa10833cd307243de5e1f3b97089c02ba26046b95757"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/timing_stats.py",
+      "before_sha256": "83c68d82661e2c01d96a3bd6a1f96f56b4abb11f21c3b9858fdab3115f78e466",
+      "after_sha256": "cef9587b5ff3c05e63ddf5e68bd34e3aabb714507550767e52de9368c714528a"
+    },
+    {
+      "path": "tasks/hicache-page-writeback/tests/runtime/worker.cpp",
+      "before_sha256": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7",
+      "after_sha256": "36c4202cf24971ffa55c8e89cd7a93d3d21f5644a5bd761c0b292f6780587831"
+    }
+  ],
+  "protected_unchanged": {
+    "instruction.md": true,
+    "task.toml": true,
+    "environment/workspace/runtime/evaluate.py": true,
+    "tests/runtime/evaluate.py": true,
+    "tests/runtime/stability.py": true,
+    "tests/runtime/settings.json": true,
+    "tests/runtime/fixtures.py": true,
+    "environment/workspace/starter/kernels.cu": true,
+    "tests/starter/kernels.cu": true,
+    "solution/reference/profile.json": true,
+    "solution/reference/plan.json": true,
+    "solution/reference/cooperative_rows.cuh": true,
+    "solution/reference/tma_rows.cuh": true,
+    "tests/trusted/result_writer.py": true,
+    "environment/trusted/result_writer.py": true,
+    "tests/runtime/uvm_guard/guard.cc": true,
+    "tests/runtime/mapped_host.h": true
+  },
+  "patch_sha256": "791d298ae18c2c515be442f38880634ead59f867808a5726c6d621e3eb540e87",
+  "checks": {
+    "cpu_tests": 98,
+    "cpu_test_failures": 0,
+    "cpu_test_skips": 0,
+    "completion_scenarios": 8,
+    "static_pass": 25,
+    "static_warning": 1,
+    "worker_native_object_compilation": true,
+    "worker_shared_library_native_link": true,
+    "bootstrap_native_build": {
+      "status": "blocked_by_existing_architecture_requirement",
+      "reason": "Existing audited guard requires native Linux x86_64; this host is aarch64. The unchanged guard intentionally refuses native ARM compilation. No x86 environment was created and no architecture guard was bypassed."
+    }
+  },
+  "gpu_commands": 0,
+  "commits": 0,
+  "pushes": 0,
+  "known_limit": "The old context already requests CU_CTX_SCHED_SPIN. Existing evidence does not prove cuCtxSynchronize caused the 3.2ms mode. This patch changes the completion implementation while retaining the same final barrier; hosted failure elimination has not been demonstrated."
+}

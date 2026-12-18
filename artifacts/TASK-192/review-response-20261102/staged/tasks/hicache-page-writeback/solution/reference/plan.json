@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "default": {
+    "form": "direct",
+    "entry": "direct_private_rows",
+    "blocks": 256,
+    "threads": 128
+  },
+  "rules": [
+    {
+      "when": {
+        "D": 2048
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_tma_rows",
+        "blocks": 256,
+        "threads": 128
+      }
+    }
+  ]
+}

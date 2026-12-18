@@ -1,0 +1,130 @@
+[
+  {
+    "label": "baseline",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/tmp/hicache-build-tools/out/baseline.cu",
+      "-o",
+      "/tmp/hicache-build-tools/out/baseline.ptx"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "baseline",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-O3",
+      "-arch=sm_90",
+      "/tmp/hicache-build-tools/out/baseline.ptx",
+      "-o",
+      "/tmp/hicache-build-tools/out/baseline.cubin"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "staged",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/tmp/hicache-build-tools/out/staged.cu",
+      "-o",
+      "/tmp/hicache-build-tools/out/staged.ptx"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "staged",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-O3",
+      "-arch=sm_90",
+      "/tmp/hicache-build-tools/out/staged.ptx",
+      "-o",
+      "/tmp/hicache-build-tools/out/staged.cubin"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "negative",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/tmp/hicache-build-tools/out/negative.cu",
+      "-o",
+      "/tmp/hicache-build-tools/out/negative.ptx"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "negative",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-O3",
+      "-arch=sm_90",
+      "/tmp/hicache-build-tools/out/negative.ptx",
+      "-o",
+      "/tmp/hicache-build-tools/out/negative.cubin"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "combined",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/tmp/hicache-build-tools/out/combined.cu",
+      "-o",
+      "/tmp/hicache-build-tools/out/combined.ptx"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "combined",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-O3",
+      "-arch=sm_90",
+      "/tmp/hicache-build-tools/out/combined.ptx",
+      "-o",
+      "/tmp/hicache-build-tools/out/combined.cubin"
+    ],
+    "exit": 0
+  },
+  {
+    "label": "memory-probe",
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-O3",
+      "-arch=sm_90",
+      "/tmp/hicache-build-tools/out/memory-probe.ptx",
+      "-o",
+      "/tmp/hicache-build-tools/out/memory-probe.cubin"
+    ],
+    "exit": 0
+  }
+]

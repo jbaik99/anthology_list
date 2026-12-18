@@ -1,0 +1,1 @@
+This diagnostic package has been superseded by ../performance-revision/hicache-performance-55min.zip. See ../performance-revision/HANDOFF.ko.md. No GPU speedup is yet claimed.

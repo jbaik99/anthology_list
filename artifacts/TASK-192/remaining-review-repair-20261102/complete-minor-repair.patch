@@ -1,0 +1,76 @@
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -15,26 +15,25 @@
+ description = "Clipped linear normalization of geometric-mean paired proposal-suite complete-call speedup; target is provisional pending hosted qualification and agent calibration."
+ direction = "higher_better"
+ theoretical_best = 1.0
+-# PROVISIONAL for the CPU-input-reuse revision: the source/transport receipt
+-# changed. The af936cb measured statistics describe the preceding evaluator,
+-# not this revision. Keep those observations in solution/REFERENCE_RESULTS.md;
+-# these zero placeholders are replaced by the next official baseline write-back.
++# Measured by baseline collection 41498073106 on the d39640191 runtime.
++# The statistics-only writeback is f80c096. Standard deviations are sample std.
++# Preserve these recorded values until an official replacement is measured.
+ baseline_validation = { mean = 0.00898151698495, std = 0.00798686108074, runs = 3, provider = "daytona" }
+ baseline_test = { mean = 0.00309406742408, std = 0.0050451096846, runs = 3, provider = "daytona" }
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean over 24 proposal-suite ratios of order-specific 25th-percentile complete-call latencies; every proposal case has equal weight."
++description = "Geometric mean over 24 equally weighted cases of exp((m0 + m1)/2), where each m is an execution-order median paired log baseline-to-submission latency ratio."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+ name = "latency_ms"
+-description = "Arithmetic mean of order-balanced 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
++description = "Arithmetic mean over 24 primary cases of the geometric mean of the two order-specific log-space median candidate complete-call latencies."
+ direction = "lower_better"
+ 
+ [[metadata.metrics]]
+ name = "payload_gbps"
+-description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by order-balanced 25th-percentile candidate complete-call time, in decimal GB/s."
++description = "Arithmetic mean over 24 primary cases of payload bytes divided by the corresponding order-balanced log-space median candidate complete-call latency, in decimal GB/s."
+ direction = "higher_better"
+ 
+ [agent]
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -124,11 +124,11 @@
+ Denied topology queries remain explicit. Per-call payload bandwidth and
+ per-order median ratios are retained. Every raw sample and correctness result
+ is retained, including both tails of the latency distribution.
+-Timing is representative on a Gen5 x16 PCIe link. On a different or
+-unverifiable link, local validation records a warning and continues. Memory
+-isolation admission remains required before candidate execution.
+-
+-Full validation reports the approved proposal's 24 performance workloads and
++Timing requires a verified Gen5 x16 PCIe link. A different or unverifiable
++link is refused before submission tests and produces no performance result.
++Memory isolation admission remains required before candidate execution.
++
++Full validation reports 24 performance workloads and
+ four correctness edge cases. All 24 performance cases, including the fifteen
+ large transfers, contribute equally to the aggregate. There is no advisory-only
+ subset. Each has two checked warm-up pairs. Fixed timed-pair counts are 192
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
+@@ -8,7 +8,7 @@
+ 
+ TOKENS = 8192
+ PAGE = 64
+-# Approved proposal, section 04: all eight geometries and all three mapping
++# Performance workload matrix: all eight geometries and all three mapping
+ # classes contribute equally to performance. Large cases are not advisory.
+ GEOMETRIES = ((16, 256, 4), (16, 1024, 4), (32, 256, 8),
+               (32, 1024, 16), (64, 512, 16), (16, 2048, 64),
+--- a/tasks/hicache-page-writeback/tests/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/tests/runtime/fixtures.py
+@@ -8,7 +8,7 @@
+ 
+ TOKENS = 8192
+ PAGE = 64
+-# Approved proposal, section 04: all eight geometries and all three mapping
++# Performance workload matrix: all eight geometries and all three mapping
+ # classes contribute equally to performance. Large cases are not advisory.
+ GEOMETRIES = ((16, 256, 4), (16, 1024, 4), (32, 256, 8),
+               (32, 1024, 16), (64, 512, 16), (16, 2048, 64),

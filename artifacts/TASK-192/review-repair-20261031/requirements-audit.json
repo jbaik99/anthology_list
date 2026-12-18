@@ -1,0 +1,87 @@
+{
+  "checked_at_utc": "2026-10-31 04:10",
+  "authority": "User instructions and the approved execution scope control actions. Attached instructions are project requirements to reconcile, not independent authorization.",
+  "sources": {
+    "proposal": "/home/ubuntu/.codex/attachments/41ccb178-9111-4b66-9a27-d058572f74fc/hicache_page_writeback_proposal_qa_revision.md",
+    "guide_pdf": "50 pages, last updated 2026-10-21; extracted and read relevant acceptance/lifecycle/command sections",
+    "current_repo_guide": "docs/TASK_REQUIREMENTS.md",
+    "human_review_threads": [
+      "4416472708",
+      "4416472713"
+    ],
+    "latest_qa": "6536609292",
+    "earlier_qa_attachments": [
+      "548dddf2-21b6-4b6f-91f0-a079246bf7b9",
+      "8df9d85c-1692-4a45-98aa-4c79522475a3"
+    ]
+  },
+  "requirements": [
+    {
+      "item": "Original operation and scope",
+      "implementation": "BF16 bit-exact SGLang indexed K/V GPU-to-host write-back; original eight geometries x three mappings; all 24 equally weighted including 15 large; no advisory performance subset",
+      "evidence": "fixtures.py, instruction.md, restored (32,256,8); five completed vector evaluations each contain all 28 cases",
+      "status": "implemented; hosted vector coverage verified"
+    },
+    {
+      "item": "Strong credible baseline",
+      "implementation": "SGLang source and 32x128 global launch preserved; solve.sh invokes baseline-only packaging",
+      "evidence": "Upstream .text.writeback SHA256 0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80 identical in four native SM90 packages",
+      "status": "preserved; final identity collection outstanding"
+    },
+    {
+      "item": "Per-call correctness and anti-cheat",
+      "implementation": "Fresh non-answer destination before every warm/timed call; full source/destination/maps/guards; no-copy/already-there controls; separate CPU supervisor refs/timing; unprivileged worker and UVM/ATS restrictions",
+      "evidence": "Human review explicitly praises these; CPU regression suite 126 PASS; no safeguard removed",
+      "status": "preserved"
+    },
+    {
+      "item": "Timing Major",
+      "implementation": "Dedicated wake module and independent buffers; no reuse of baseline/candidate function; balanced 12/24 pairs; symmetric trimmed logs; raw calls retained",
+      "evidence": "All five vector reports share hosted receipt 781204b9f62557e0a64a8fcf696e330263371b2dc1d3e3bee466b63ca998a517",
+      "status": "final signed identity/order measurements still required"
+    },
+    {
+      "item": "Headroom Major",
+      "implementation": "Fixed generic vector control then one fixed layer-parallel TMA/shared-transpose implementation; same original scope and timed sources",
+      "evidence": "Vector five-GPU speedup range 1.0110187836..1.0227054424; TMA submission e22e37a45210d24206d55970e953b84dd87d73a7a9eb70af0ce0ae8ff7bd37b3",
+      "status": "TMA official measurement running; no fabricated tier separation"
+    },
+    {
+      "item": "Baseline and reference acceptance",
+      "implementation": "Need all six valid final baseline evaluations, near-zero identity reward with signed speedups checked; a real reference that attains a defensible target",
+      "evidence": "Old 1.20 was a prior; current 1.10 remains provisional; not a guaranteed optimization result",
+      "status": "anchor and performance evidence pending TMA, then approved final baseline"
+    },
+    {
+      "item": "Agent feedback compatibility",
+      "implementation": "Public Gen5 mismatch warns and continues; protected timing retains Gen5 admission; memory isolation is mandatory. Exact observed 580.126.09 source audited and adapter added",
+      "evidence": "Official package SHA256 4cac53e48f8adff661d47c8788ed24059a248c9fd8098ceafd088a498986ec26; 245 bundled-open files equal upstream, seven guard ABI files equal proprietary/open",
+      "status": "observed driver compatibility implemented and native-tested; unknown drivers fail closed"
+    },
+    {
+      "item": "Agent instruction template and secrecy",
+      "implementation": "Background/Task/Constraints/Success Criteria; numeric engineering target; no reward-shape or hidden-input mechanics; protected-asset and offline constraints",
+      "evidence": "Current repo guide explicitly rejects old generic Do-not-cheat sentence; helper outside workspace but root inspection is not claimed impossible",
+      "status": "static checks pass; helper visibility Note needs reviewer disposition"
+    },
+    {
+      "item": "Procedure",
+      "implementation": "Static/no-op -> full baseline -> advisory QA evidence and human Check-in request; after human approval /calibration then /run agents=grok-latest,astra,opus trials=4,1,1; timer only injected by pipeline",
+      "evidence": "Current repo guide supersedes old /calibrate and mode=probe syntax; Grok mean <0.7 and population variance >0.02; reference reward 1 and rollout validity required",
+      "status": "Current TMA is author qualification, not completed agent calibration/final sign-off"
+    },
+    {
+      "item": "User limits and reporting",
+      "implementation": "Only approved vector/TMA three-pair collections and one final baseline batch; no new probe ZIP or unapproved GPU runs; preserve current PR Ready state; report changes and evidence; no automatic human-thread resolution",
+      "evidence": "User explicitly approved commit/push/measure/report and explicitly excluded Draft conversion",
+      "status": "vector complete with one infrastructure missing result, TMA posted once, final baseline not posted"
+    }
+  ],
+  "remaining_document_cleanup_before_final_baseline": [
+    "Record TMA results without assigning historical row-owned measurements to TMA",
+    "Label AUTHOR_NOTES older alignment/disposition headings explicitly historical",
+    "Use stricter current-guide mean <0.7 wording",
+    "Choose a target only with real tier separation and attainable performance, then keep actual historical rewards unchanged",
+    "Freeze all solution documentation and source before final baseline; publish baseline evidence in PR afterward"
+  ]
+}

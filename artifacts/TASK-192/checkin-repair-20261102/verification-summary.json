@@ -1,0 +1,47 @@
+{
+  "cpu_tests": 185,
+  "cpu_failures": 0,
+  "cpu_skips": 0,
+  "static": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "static_blocking_failures": 0,
+  "sm90_compile": "passed; 56 registers; 32784 shared bytes; zero stack/spills",
+  "protected_files_unchanged": 61,
+  "changed_files": 19,
+  "patch_reverse_check": "passed",
+  "baseline_machine_code": "unchanged",
+  "current_candidate_gpu_measurement": true,
+  "commit_push_performed": true,
+  "pr_body_edited": false,
+  "platform_checkin_submitted": false,
+  "published_head": "07b45221b9736d92b4ed04b423fc5e3773042618",
+  "manual_gpu_dispatch_performed": false,
+  "github_static": {
+    "state": "success",
+    "run": 41335905523
+  },
+  "github_noop": {
+    "state": "success",
+    "dispatch_run": 41336006866,
+    "result_run": 41336291142,
+    "reward": 0.0,
+    "invalid": 1,
+    "verifier_minutes": 0.6
+  },
+  "reference": {
+    "state": "failure",
+    "result_run": 41347146352,
+    "valid": 3,
+    "missing": 3,
+    "speedups": [
+      1.0218750477539433,
+      1.0329291038888089,
+      1.025261904388789
+    ],
+    "all_24_improved_in_each_completed_evaluation": true,
+    "baseline_started": false,
+    "review_started": false
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "task_base_head": "f80c096bc0c49bd0d75fb7cbdc232286142ddd7d",
+  "runner_base_release": "526d0e871b5cb2d2e35612f71123754c50f134ef",
+  "patches": {
+    "task-startup-admission.patch": {
+      "files": [
+        "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md",
+        "tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py",
+        "tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py",
+        "tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py",
+        "tasks/hicache-page-writeback/task.toml",
+        "tasks/hicache-page-writeback/tests/runtime/fixtures.py",
+        "tasks/hicache-page-writeback/tests/runtime/setup_check.py"
+      ],
+      "sha256": "0cd7834b53507ef9ba47efdf0fb6d6434c69387ba7e38f8cab25015309c5a8a8"
+    },
+    "runner-healthcheck-retry.patch": {
+      "files": [
+        "tools/trial-runner/trial_retry.py",
+        "tools/trial-runner/test_trial_retry.py"
+      ],
+      "sha256": "cd70b1e9b0b1a388fa2c42b83af71a02e06d34236cd800d7c1a71fcfed836880"
+    }
+  },
+  "cpu_task_tests": {
+    "tests": 19,
+    "failures": 0,
+    "errors": 0
+  },
+  "cpu_runner_policy_tests": {
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "scope": "FlagsTest and BackoffTest from the actual staged test module"
+  },
+  "harbor_queue_tests": "Prepared, not run: private pinned Harbor dependency is not available locally.",
+  "fresh_sandbox_gpu_test": "Not run; no authorization for an added GPU run or runner deployment.",
+  "static": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "performance_sources_and_estimator_unchanged": true,
+  "old_allocator_and_gen4_quick_patch_included": false,
+  "candidate_host_consistency_major_closed": false,
+  "headroom_major_closed": false,
+  "production_edits": 0,
+  "commits": 0,
+  "pushes": 0,
+  "deployments": 0,
+  "new_gpu_jobs": 0,
+  "external_messages": 0,
+  "authorization": "User explicitly rejected a separate Draft PR and runner changes. Retained as research only; do not apply, push or publish."
+}

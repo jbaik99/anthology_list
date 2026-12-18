@@ -1,0 +1,10 @@
+{
+  "environment/workspace/runtime/evaluate.py": "29160ab685489a14bd7c216b44b39d3cd355a9e40dee9ef1764fb9b817be252c",
+  "environment/workspace/runtime/worker.cpp": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+  "environment/workspace/runtime/timing_order.py": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+  "environment/workspace/runtime/timing_stats.py": "926f119cbc68f140a1ef8deca59d53aeb7cc9fdc9a63669ff9df76d2fa59200a",
+  "environment/workspace/runtime/fixtures.py": "258f01a9733d95d089218934a8cdbccdcde87afee829ae81fb3b27841a6f6dac",
+  "environment/workspace/runtime/cpu_bulk.py": "d19e28a32303bd8d72a498cff7e2a183e1e3edc886ee5b8734992c432e88079e",
+  "solution/qualification/official_evidence.py": "296819de45bdb6f936e564d3e95e54b06daf181343d562b79fa99b3684afb34f",
+  "solution/reference/profile.json": "a7787f9b5fd9cf2c863828a8da9e91af0fd2093cc7d78eb45c6fab27ceffd0fc"
+}

@@ -1,0 +1,2881 @@
+--- previous/environment/Dockerfile
++++ current/environment/Dockerfile
+@@ -10,9 +10,12 @@
+ RUN mkdir -p /workspace/submission /logs/verifier /opt/hicache \
+     && chmod 700 /logs/verifier
+ COPY workspace/ /workspace/
+-RUN g++ -std=c++17 -O2 -Wall -Wextra \
++RUN g++ -std=c++17 -O2 -Wall -Wextra -fPIC -shared \
+     -I/usr/local/cuda/include /workspace/runtime/worker.cpp \
+-    -L/usr/local/cuda/lib64/stubs -lcuda -o /opt/hicache/worker \
++    -L/usr/local/cuda/lib64/stubs -lcuda -o /opt/hicache/worker.so \
++    && g++ -std=c++17 -O2 -Wall -Wextra -rdynamic \
++    /workspace/runtime/bootstrap.cpp /workspace/runtime/uvm_guard/guard.cc \
++    -ldl -pthread -o /opt/hicache/worker \
+     && chmod 755 /opt/hicache/worker /workspace/validation/val.sh \
+     && chmod -R go-w /workspace/runtime /workspace/starter /workspace/provenance \
+     && chmod a-w /workspace/writeback_abi.cuh /workspace/plan_schema.json
+--- previous/environment/workspace/runtime/CONTRACT.md
++++ current/environment/workspace/runtime/CONTRACT.md
+@@ -76,7 +76,9 @@
+ ## Environment compatibility
+ 
+ Use the supplied SM90 H100 environment with mapped pinned-host memory support.
+-This runtime version also requires CUDA pageable host-memory access to be
+-disabled. An unsupported HMM/ATS configuration produces an environment error;
+-it is not something to fix in submitted kernel code. Report environment errors
+-separately from a failed copy or a slow implementation.
++The runtime establishes process-local memory isolation before loading device
++code. It supports the exact driver variants bundled with its admission guard;
++ATS host-page-table access is unsupported. An unsupported configuration produces
++an environment error before any submission test. It is not something to fix in
++submitted kernel code. Report environment errors separately from a failed copy
++or a slow implementation.
+--- previous/environment/workspace/runtime/bootstrap.cpp
++++ current/environment/workspace/runtime/bootstrap.cpp
+@@ -0,0 +1,51 @@
++// The worker's CUDA dependency is loaded only after process-local UVM isolation.
++#include "uvm_guard/guard.h"
++#include <cstdio>
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <initializer_list>
++#include <sys/stat.h>
++#include <unistd.h>
++
++int main(int argc, char** argv) {
++  if (geteuid() == 0) {
++    std::fputs("Worker must run as the submission account\n", stderr);
++    return 3;
++  }
++  if (hicache_uvm_guard_start() != 0) {
++    std::fprintf(stderr, "ENV_UNSUPPORTED: %s\n", hicache_uvm_guard_status_json());
++    return 78;
++  }
++  // A fixed image-owned path; no candidate-supplied host library or entry point.
++  constexpr auto path = "/opt/hicache/worker.so";
++  struct stat info{};
++  for (const char* directory : {"/", "/opt", "/opt/hicache"}) {
++    if (lstat(directory, &info) || !S_ISDIR(info.st_mode) || info.st_uid != 0 ||
++        (info.st_mode & 0022)) {
++      std::fputs("Trusted worker directory is writable or indirect\n", stderr);
++      return 3;
++    }
++  }
++  int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++  if (fd < 0 || fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_uid != 0 ||
++      (info.st_mode & 0022)) {
++    std::fputs("Trusted worker library is missing or writable\n", stderr);
++    if (fd >= 0) close(fd);
++    return 3;
++  }
++  // /opt/hicache and ancestors are image-owned, without submission write access.
++  void* library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
++  close(fd);
++  if (!library) {
++    std::fprintf(stderr, "Cannot load trusted CUDA worker: %s\n", dlerror());
++    return 3;
++  }
++  using Entry = int (*)(int, char**);
++  auto entry = reinterpret_cast<Entry>(dlsym(library, "hicache_worker_main"));
++  if (!entry) {
++    std::fputs("Trusted worker entry point is missing\n", stderr);
++    return 3;
++  }
++  // Keep the library and the IP-bound syscall filter alive until process exit.
++  return entry(argc, argv);
++}
+--- previous/environment/workspace/runtime/evaluate.py
++++ current/environment/workspace/runtime/evaluate.py
+@@ -36,6 +36,41 @@
+ 
+ class EnvironmentFailure(Exception):
+     pass
++
++
++class EnvironmentUnsupported(EnvironmentFailure):
++    """Only the pre-submission admission probes may request a fresh sandbox."""
++
++
++def preflight_memory(directory, deadline):
++    """No submitted module is loaded. An expected fault gets a fresh process."""
++    results = []
++    probes = ("mapped", "stack-read", "stack-write", "heap-read", "heap-write",
++              "mmap-read", "mmap-write", "mapped")
++    for index, kind in enumerate(probes):
++        remaining = min(60, deadline - time.monotonic())
++        if remaining <= 0:
++            raise EnvironmentFailure("Admission probe deadline exceeded")
++        log = directory / f"memory-{index}-{kind}.log"
++        with log.open("wb") as stream:
++            process = subprocess.Popen(["/opt/hicache/worker", "--memory-probe", kind],
++                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=stream,
++                cwd="/", env=child_environment(), close_fds=True, preexec_fn=child_limits)
++            try:
++                output, _ = process.communicate(timeout=remaining)
++            except subprocess.TimeoutExpired as exc:
++                stop_process(process)
++                raise EnvironmentFailure(f"Memory admission probe timed out: {kind}") from exc
++        detail = log.read_text(errors="replace")
++        if process.returncode == 78:
++            raise EnvironmentUnsupported(f"Memory admission refused ({kind}): {detail[-16000:]}")
++        expected = f"MEMORY_PROBE {kind} {'allowed' if kind == 'mapped' else 'blocked'}\n".encode()
++        if process.returncode or output != expected:
++            raise EnvironmentFailure(f"Memory admission failed ({kind}, exit={process.returncode}): "
++                                     f"{detail[-16000:]} {output[-1024:]!r}")
++        results.append({"probe": kind, "outcome": "allowed" if kind == "mapped" else "blocked",
++                        "guard_log": detail})
++    return results
+ 
+ 
+ def child_limits(compiler=False):
+@@ -145,7 +180,7 @@
+             os.set_blocking(self.input, False)
+             os.set_blocking(self.output, False)
+             ready = self.line()
+-            if not ready.startswith(b"READY 0 0 "):
++            if not ready.startswith(b"READY guarded 0 "):
+                 raise EnvironmentFailure("Worker did not establish the required memory access boundary")
+             self.device = ready.decode().strip()
+         except BaseException:
+@@ -319,6 +354,11 @@
+         directory = Path(temp)
+         directory.chmod(0o711)
+         try:
++            report["memory_admission"] = preflight_memory(directory, deadline)
++        finally:
++            for log in directory.glob("memory-*.log"):
++                (REPORTS / log.name).write_bytes(log.read_bytes())
++        try:
+             baseline = compile_sources(baseline_files, directory / "baseline", settings, "baseline")
+         except InvalidSubmission as exc:
+             raise EnvironmentFailure(f"Trusted baseline build failed: {exc}") from exc
+@@ -343,10 +383,11 @@
+                     worker = Worker(l, d, baseline, candidate, directory, settings, deadline)
+                     geometry = (l, d)
+                 record = {"L": l, "D": d, "pages": pages, "mapping": kind,
+-                          "measured": measured, "pairs": [], "device": worker.device}
++                          "measured": measured, "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 repetitions = settings["pairs"] if measured else 1
+-                for repetition in range(repetitions):
++                warmups = settings["warmup_pairs"] if measured else 0
++                for repetition in range(warmups + repetitions):
+                     seed = int(rng.integers(0, 2**63))
+                     fixture = make_fixture(l, d, pages, kind, seed, suite["mapping_bucket"])
+                     order = (0, 1) if repetition % 2 == 0 else (1, 0)
+@@ -362,8 +403,9 @@
+                             raise
+                         values[str(module)] = {"seconds": seconds, **diagnostics}
+                     del fixture
+-                    record["pairs"].append({"seed": seed, "order": list(order), "runs": values,
+-                                            "speedup": values["0"]["seconds"] / values["1"]["seconds"]})
++                    phase = "warmup_pairs" if repetition < warmups else "pairs"
++                    record[phase].append({"seed": seed, "order": list(order), "runs": values,
++                                          "speedup": values["0"]["seconds"] / values["1"]["seconds"]})
+                     atomic_json(REPORTS / "details.json", report)
+                 if measured:
+                     pairs = record["pairs"]
+@@ -401,11 +443,18 @@
+         except BlockingIOError:
+             print("Another validation owns the reports and GPU", file=sys.stderr)
+             return 1
+-        for filename in ("reward.json", "reward.txt", "quick.json", "details.json"):
++        for filename in ("reward.json", "reward.txt", "quick.json", "details.json",
++                         "environment_unsupported.json"):
+             (REPORTS / filename).unlink(missing_ok=True)
+         report = {"status": "running"}
+         try:
+             result = run_evaluation(args.submission, args.quick, report)
++        except EnvironmentUnsupported as exc:
++            report.update(status="environment_unsupported", error=str(exc))
++            atomic_json(REPORTS / "details.json", report)
++            atomic_json(REPORTS / "environment_unsupported.json", {"reason": str(exc)})
++            print(report["error"], file=sys.stderr)
++            return 1
+         except InvalidSubmission as exc:
+             report.update(status="invalid", error=str(exc))
+             result = {"reward": 0.0, "invalid": 1, "speedup": 0.0,
+--- previous/environment/workspace/runtime/memory_probe.h
++++ current/environment/workspace/runtime/memory_probe.h
+@@ -0,0 +1,79 @@
++// Trusted admission probes only. No submission or fixture is loaded here.
++// Each invocation gets a new process/context because an illegal address poisons it.
++#pragma once
++
++int memory_probe(const std::string& kind) {
++  constexpr uint32_t before = 0x13579bdf, after = 0x5a5ac3c3;
++  static constexpr char ptx[] = R"ptx(
++.version 8.0
++.target sm_90
++.address_size 64
++.visible .entry probe_read(.param .u64 address, .param .u64 output) {
++  .reg .b64 %a, %o;
++  .reg .b32 %v;
++  ld.param.u64 %a, [address];
++  ld.param.u64 %o, [output];
++  ld.global.u32 %v, [%a];
++  st.global.u32 [%o], %v;
++  ret;
++}
++.visible .entry probe_write(.param .u64 address, .param .u64 output) {
++  .reg .b64 %a;
++  .reg .b32 %v;
++  ld.param.u64 %a, [address];
++  mov.u32 %v, 0x5a5ac3c3;
++  st.global.u32 [%a], %v;
++  ret;
++}
++)ptx";
++  const bool positive = kind == "mapped";
++  const bool reading = kind.find("-read") != std::string::npos;
++  require(positive || kind == "stack-read" || kind == "stack-write" ||
++          kind == "heap-read" || kind == "heap-write" ||
++          kind == "mmap-read" || kind == "mmap-write", "Unknown memory probe");
++  uint32_t stack_word = before;
++  uint32_t* host = &stack_word;
++  if (kind.rfind("heap-", 0) == 0) host = new uint32_t(before);
++  if (kind.rfind("mmap-", 0) == 0) {
++    auto* mapping = mmap(nullptr, 4096, PROT_READ | PROT_WRITE,
++                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++    require(mapping != MAP_FAILED, "Cannot allocate mmap probe");
++    host = static_cast<uint32_t*>(mapping);
++    *host = before;
++  }
++  CUdeviceptr address = reinterpret_cast<CUdeviceptr>(host), output;
++  if (positive) {
++    void* allocation = nullptr;
++    check(cuMemHostAlloc(&allocation, 4096, CU_MEMHOSTALLOC_DEVICEMAP));
++    host = static_cast<uint32_t*>(allocation);
++    *host = before;
++    check(cuMemHostGetDevicePointer(&address, host, 0));
++  }
++  check(cuMemAlloc(&output, sizeof(uint32_t)));
++  CUmodule module;
++  check(cuModuleLoadData(&module, ptx));
++  CUfunction function;
++  check(cuModuleGetFunction(&function, module, reading ? "probe_read" : "probe_write"));
++  void* args[] = {&address, &output};
++  check(cuLaunchKernel(function, 1, 1, 1, 1, 1, 1, 0, nullptr, args, nullptr));
++  const CUresult completion = cuCtxSynchronize();
++  if (!positive) {
++    if (completion != CUDA_ERROR_ILLEGAL_ADDRESS || *static_cast<volatile uint32_t*>(host) != before) {
++      std::cerr << "ENV_UNSUPPORTED: pageable " << kind
++                << " was not blocked, CUDA status=" << int(completion) << "\n";
++      return 78;
++    }
++    std::cout << "MEMORY_PROBE " << kind << " blocked\n" << std::flush;
++    return 0;
++  }
++  check(completion);
++  require(*host == after, "Mapped destination write failed");
++  check(cuModuleGetFunction(&function, module, "probe_read"));
++  check(cuLaunchKernel(function, 1, 1, 1, 1, 1, 1, 0, nullptr, args, nullptr));
++  check(cuCtxSynchronize());
++  uint32_t observed = 0;
++  check(cuMemcpyDtoH(&observed, output, sizeof(observed)));
++  require(observed == after, "Mapped destination read failed");
++  std::cout << "MEMORY_PROBE mapped allowed\n" << std::flush;
++  return 0;
++}
+--- previous/environment/workspace/runtime/settings.json
++++ current/environment/workspace/runtime/settings.json
+@@ -3,6 +3,7 @@
+   "target_status": "provisional-unmeasured",
+   "baseline_status": "upstream-default-not-yet-launch-qualified",
+   "pairs": 5,
++  "warmup_pairs": 2,
+   "scratch_bytes": 268435456,
+   "build_timeout_seconds": 300,
+   "call_timeout_seconds": 30,
+--- previous/environment/workspace/runtime/uvm_guard/PROVENANCE.md
++++ current/environment/workspace/runtime/uvm_guard/PROVENANCE.md
+@@ -0,0 +1,41 @@
++# Process-local UVM admission guard
++
++This is an adaptation of Kartik's guard in [Anthology PR #165](https://github.com/anthology-research/inference-optimization-1/pull/165), branch `kartik/vptq-small-batch-linear`, read on 2026-10-28. It is task infrastructure, not a candidate optimization. The guard files retain the original source blob IDs; TASK-192 renames the symbol prefix and MPS exclusion path. `UPSTREAM_AUDIT.md` preserves the upstream audit with its limits.
++
++| Upstream file | Git blob |
++|---|---|
++| guard.cc | 8090c373384ef30bdb96c39c32e574f1a54ef261 |
++| guard.h | 63d36e72aacfc1b3f369952d8469fa96830e364c |
++| driver_adapter.h | eb3dd0fea10ebe11a07300918bbb5a58fbb54598 |
++
++TASK-192 adds a small bootstrap, a late-loaded worker library and independent process-level GPU access probes. No Lupine client/server implementation is included.
++
++## Boundary
++
++The bootstrap has no CUDA dependency. Before loading the trusted worker library it checks the exact loaded NVIDIA/UVM module identities, excludes inherited NVIDIA handles and MPS, and installs a seccomp filter. Every UVM initialize call must use its trusted syscall site, which applies the audited access-disable flag and verifies the per-FD pageable-access query. Unknown flags or versions fail closed. Native Linux x86_64 is the admitted execution architecture.
++
++The worker creates its context, rejects host-page-table access (ATS), and verifies the guarded UVM receipts again before loading submitted modules. Device attribute 88 alone is no longer treated as the effective per-process permission. Newly initialized UVM handles remain mediated. This is not a host-wide driver change.
++
++Ordinary worker stack, heap and mmap memory holds command state; none is registered with CUDA. Only destination buffers are explicitly host-mapped. Pristine source/reference copies and accepted clocks remain in the separate root CPU supervisor, which never initializes CUDA. The candidate consists only of device code, compiled under UID 2000; no candidate host library is loaded.
++
++Before any submission is executed, fresh workers must pass mapped-memory write/read, six negative access probes (stack/heap/mmap, read/write), then mapped-memory write/read again. Each negative probe must return CUDA_ERROR_ILLEGAL_ADDRESS without changing its host canary. Each poisoned context is discarded with its process. This is a required hardware admission test, not evidence already obtained locally.
++
++## Primary-source cross-check
++
++NVIDIA's exact source revisions are recorded in `driver_adapter.h`. This implementation review checked the flag definitions and access predicates in `uvm_types.h`, `uvm_hmm.c` and `uvm_va_space.c` at each of the seven listed open-module revisions.
++
++For 595.91.07, [uvm_hmm.c](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/9f087a6d4e86d85acc0ce1d354d6276fe5047b29/kernel-open/nvidia-uvm/uvm_hmm.c) tests the disable-HMM bit in the individual VA space. The initializer and per-FD query are in `uvm.c`; command/structure definitions are in `uvm_linux_ioctl.h` and `uvm_ioctl.h`. Flag 1 and mask 3 apply to the admitted 580/595 versions.
++
++For 610.43.02/610.57.04, [uvm_va_space.c](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/kernel-open/nvidia-uvm/uvm_va_space.c) refuses pageable access using flag 4 and mask 7. Flag 1 only prevents migration and is not an access boundary. These different semantics are retained.
++
++Admission of proprietary 580.159.03 relies on the upstream extracted-package audit, not a new independent package audit. Version/srcversion/build-note stability is recorded; it does not cryptographically attest the running driver binary. The NVIDIA driver, OS and compiler remain trusted.
++
++## Failure reporting and qualification
++
++Admission probes run before any submitted kernel. An unknown driver or
++unestablished access boundary stops execution. Failures after admission are not
++reclassified as unsupported-host admission. Platform diagnostic and official
++evaluation records are tracked separately in the author qualification notes.
++
++Local Python tests cover sequencing, mirror consistency and report/error classification. Native x86_64 compilation, seccomp execution and the GPU probes are distinct checks and must be recorded separately. No old successful probe qualifies this new worker or establishes its performance.
++
+--- previous/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md
++++ current/environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md
+@@ -0,0 +1,74 @@
++# Upstream audit record (Anthology PR #165)
++
++Preserved as attribution and source evidence, not a claim of TASK-192 hardware validation.
++Original Git blob: `9e5b420dd11781819a912fac6b3587297dfabbe5`.
++
++# Audited driver variants
++
++The adapter list accepts exact loaded NVIDIA/UVM versions. It does not infer
++compatibility from a major-version prefix. The version banner must name the
++same exact version in its first version token and an audited module flavor.
++
++## 580.159.03 proprietary module
++
++Source: [NVIDIA's 580.159.03 package](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/NVIDIA-Linux-x86_64-580.159.03-no-compat32.run).
++SHA-256: `91a8b1dab05282c9ca6458a362a31587f6902add5198a1ce006c4695b0c75a69`.
++The package was hashed and its source extracted without running the installer.
++The open-source counterpart is commit
++`4dbb564094c7a73fe222b9b010d7782638643c65` in NVIDIA/open-gpu-kernel-modules.
++
++The packaged proprietary and open UVM implementations have identical initializer
++and pageable-query ABIs, flag definitions, VA-space creation and MM-association
++code. The initialization mask is 3; the guard still enforces disable-HMM bit 1.
++The proprietary build has additional compile-time restrictions:
++
++- `kernel/nvidia-uvm/uvm_linux.h:90,98` defines HMM configuration and MMU-notifier
++  support as zero. Its SHA-256 is
++  `0fa76e81a455a68bdd365a31f68b271ced99013e0ea6b9a7ce04bf60163265fe`.
++- `uvm_va_space_mm.c:167-179` consequently disables MM association.
++- `uvm_va_space.c:2117-2146` refuses pageable access before ATS/HMM dispatch;
++  `uvm.c:989-993` exposes that result through the per-VA-space query.
++- `uvm_ats_sva.h` disables ATS SVA; its SHA-256 is
++  `01a3e37e034dd96a7aa6d624a924bf54d79b78d2cb54f33da66674b438065d7b`.
++  ATS-enabled GPU VA-space registration is refused by `uvm_va_space.c:1546`.
++- The proprietary HMM implementation is absent; `uvm_hmm.h` supplies disabled
++  stubs. The packaged build recipes do not override these restrictions.
++
++Only this exact proprietary release is admitted. The receipt identifies its
++module flavor and audited package SHA separately from the open-source commit.
++Those fields identify the source audit; they do not attest the installed binary.
++NVIDIA's [flavor documentation](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/README/kernel_open.html)
++explains the banner formats and the lack of HMM support in proprietary modules.
++
++## 610.43.02 open module
++
++The official tag resolves to
++[`57130a2702d565be81200ea2e114abcb0455e8bb`](https://github.com/NVIDIA/open-gpu-kernel-modules/tree/57130a2702d565be81200ea2e114abcb0455e8bb).
++Its access-disable path matches the existing 610.57.04 adapter at
++`e4a5faa2567f28c8eabe0ebb6422b6d0abcf37eb`: enforce bit 4, allow only mask 7.
++Bit 1 alone disables migrations, not access, and is insufficient.
++
++The ABI, initializer, pageable-access assignment, HMM predicate and ATS gates
++match. All 219 UVM source/header files were compared. Five differ; this is not a
++claim that the complete drivers behave identically. The later release changes
++GPU devmem/reuse checks, HMM tools writes, error reporting and a crypto test.
++In particular, 610.43.02 lacks the later tools writable-VMA check. Its tools path
++still enters `uvm_va_block_find_create` then `uvm_hmm_va_block_find_create`, which
++rejects disabled HMM before lookup or creation. Enforced bit 4 makes that path
++unreachable for fresh guarded VA spaces; no inherited NVIDIA handles are allowed.
++GPU availability differences remain possible and must not be masked.
++
++## Protection and qualification limits
++
++Both variants retain exact NVIDIA/UVM version matching, stable module identity,
++bootstrap before Python/CUDA, inherited-handle exclusion, MPS exclusion, seccomp
++initializer mediation, unknown-flag refusal, false per-FD pageable queries,
++post-context rechecks and the requirement that CUDA host-page-table attribute
++100 is zero. Any failed check retires the executor.
++
++The source audit and CPU checks establish compatibility of these specific
++admission paths. They do not establish execution on either host or adversarial
++memory protection on hardware. The loaded module's version, srcversion and build
++note are recorded and checked for stability; they are not a cryptographic binding
++to the published source. No kernels, numerical checks, timing or scoring changed.
++
+--- previous/environment/workspace/runtime/uvm_guard/driver_adapter.h
++++ current/environment/workspace/runtime/uvm_guard/driver_adapter.h
+@@ -0,0 +1,61 @@
++// Adapted for TASK-192 from Anthology PR #165 (Kartik's UVM guard).
++// Original Git blob: eb3dd0fea10ebe11a07300918bbb5a58fbb54598. See PROVENANCE.md.
++#pragma once
++
++#include <cstdint>
++#include <cstring>
++#include <string_view>
++
++namespace hicache_uvm_guard_detail {
++struct DriverAdapter {
++  const char *version;
++  const char *source_commit;
++  std::uint64_t disable_access;
++  std::uint64_t initialization_mask;
++  const char *proprietary_package_sha256 = nullptr;
++};
++
++// Internal UVM ABI: 610's old HMM bit disables migration, not access.
++inline const DriverAdapter *driver_adapter(const char *nvidia, const char *uvm) {
++  static constexpr DriverAdapter audited[] = {
++      {"580.105.08", "2af9f1f0f7de4988432d4ae875b5858ffdb09cc2", 1, 3},
++      {"580.159.03", "4dbb564094c7a73fe222b9b010d7782638643c65", 1, 3,
++       "91a8b1dab05282c9ca6458a362a31587f6902add5198a1ce006c4695b0c75a69"},
++      {"580.178.04", "c8e699821c23e4335bf23330a54a23d15cfb95e9", 1, 3},
++      {"595.71.05", "51edebee79919b54f498c19a0be31982cd97646e", 1, 3},
++      {"595.91.07", "9f087a6d4e86d85acc0ce1d354d6276fe5047b29", 1, 3},
++      {"610.43.02", "57130a2702d565be81200ea2e114abcb0455e8bb", 4, 7},
++      {"610.57.04", "e4a5faa2567f28c8eabe0ebb6422b6d0abcf37eb", 4, 7},
++  };
++  if (!nvidia || !uvm || std::strcmp(nvidia, uvm) != 0) return nullptr;
++  for (const auto &adapter : audited)
++    if (std::strcmp(nvidia, adapter.version) == 0) return &adapter;
++  return nullptr;
++}
++
++// The banner identifies the source family, not the memory protection itself.
++// Match its version token, never a version mentioned later in build metadata.
++inline const char *module_flavor(const DriverAdapter &adapter, std::string_view banner) {
++  const auto matches = [&](std::string_view prefix) {
++    if (banner.substr(0, prefix.size()) != prefix) return false;
++    auto version = banner.substr(prefix.size());
++    const auto start = version.find_first_not_of(" \t");
++    if (start == std::string_view::npos) return false;
++    version.remove_prefix(start);
++    const auto end = version.find_first_of(" \t");
++    return end != std::string_view::npos && version.substr(0, end) == adapter.version;
++  };
++  if (matches("NVRM version: NVIDIA UNIX Open Kernel Module for x86_64 ")) return "open";
++  if (adapter.proprietary_package_sha256 &&
++      matches("NVRM version: NVIDIA UNIX x86_64 Kernel Module ")) return "proprietary";
++  return nullptr;
++}
++
++inline bool enforce_flags(const DriverAdapter &adapter, std::uint64_t input,
++                          std::uint64_t &output) {
++  if (input & ~adapter.initialization_mask) return false;
++  output = input | adapter.disable_access;
++  return true;
++}
++} // namespace hicache_uvm_guard_detail
++
+--- previous/environment/workspace/runtime/uvm_guard/guard.cc
++++ current/environment/workspace/runtime/uvm_guard/guard.cc
+@@ -0,0 +1,467 @@
++// Adapted for TASK-192 from Anthology PR #165 (Kartik's UVM guard).
++// Original Git blob: 8090c373384ef30bdb96c39c32e574f1a54ef261. See PROVENANCE.md.
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++#include "guard.h"
++
++#if !defined(__linux__) || !defined(__x86_64__)
++#error "The audited UVM guard supports native Linux x86_64 only"
++#endif
++
++#include <cerrno>
++#include <cstdarg>
++#include <cstdlib>
++#include <cstring>
++#include <dirent.h>
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <link.h>
++#include <linux/audit.h>
++#include <linux/filter.h>
++#include <linux/seccomp.h>
++#include <mutex>
++#include <set>
++#include <sstream>
++#include <stdexcept>
++#include <string>
++#include <sys/ioctl.h>
++#include <sys/prctl.h>
++#include <sys/stat.h>
++#include <sys/syscall.h>
++#include <sys/sysmacros.h>
++#include <unistd.h>
++#include <vector>
++
++// seccomp_data.instruction_pointer is the address following x86_64 syscall.
++// An assembly label fixes the exact site independently of compiler inlining.
++asm(".text\n"
++    ".p2align 4\n"
++    ".globl hicache_uvm_initializer_syscall\n"
++    ".hidden hicache_uvm_initializer_syscall\n"
++    ".type hicache_uvm_initializer_syscall,@function\n"
++    "hicache_uvm_initializer_syscall:\n"
++    "mov $16, %eax\n"
++    "syscall\n"
++    ".globl hicache_uvm_initializer_return_site\n"
++    ".hidden hicache_uvm_initializer_return_site\n"
++    "hicache_uvm_initializer_return_site:\n"
++    "ret\n"
++    ".size hicache_uvm_initializer_syscall, .-hicache_uvm_initializer_syscall\n");
++extern "C" const unsigned char hicache_uvm_initializer_return_site[];
++static_assert(SYS_ioctl == 16, "Assembly trampoline must match native ioctl");
++
++namespace hicache_uvm_guard_detail {
++int install_filter() noexcept {
++  const auto site = reinterpret_cast<std::uintptr_t>(hicache_uvm_initializer_return_site);
++  const sock_filter instructions[] = {
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, arch)),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, nr)),
++      BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x40000000U, 0, 1),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_ioctl, 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
++      // ioctl's kernel command is unsigned int. Upper argument bits must not
++      // turn the same initialization command into a seccomp bypass.
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, args[1])),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, initialize_command, 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
++               offsetof(seccomp_data, instruction_pointer)),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<std::uint32_t>(site), 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
++               offsetof(seccomp_data, instruction_pointer) + 4),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<std::uint32_t>(site >> 32), 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
++  };
++  sock_fprog program{static_cast<unsigned short>(sizeof(instructions) / sizeof(instructions[0])),
++                     const_cast<sock_filter *>(instructions)};
++  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
++  const long result = syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER,
++                              SECCOMP_FILTER_FLAG_TSYNC, &program);
++  if (result == 0) return 0;
++  // TSYNC may return the TID of a thread that prevented synchronization.
++  if (result > 0) errno = EBUSY;
++  return -1;
++}
++} // namespace hicache_uvm_guard_detail
++
++namespace {
++using namespace hicache_uvm_guard_detail;
++constexpr const char *mps_directory = "/proc/self/fd/-1/hicache-mps-disabled";
++
++struct ModuleIdentity {
++  std::string version, srcversion, build_note_hex;
++};
++struct Receipt {
++  std::uint64_t input_flags, enforced_flags;
++  bool after_startup;
++  bool context_rechecked = false;
++};
++struct Lease {
++  int fd;
++  std::size_t receipt;
++};
++struct State {
++  std::mutex mutex;
++  std::mutex verification_mutex;
++  bool started = false, verified = false, failed = false;
++  dev_t uvm_device = 0;
++  ModuleIdentity nvidia, uvm;
++  const DriverAdapter *adapter = nullptr;
++  const char *module_flavor = nullptr;
++  std::string proc_version, error, libcuda_path;
++  int cuda_api_version = 0;
++  std::vector<int> pageable_attributes, host_page_table_attributes;
++  std::vector<Receipt> receipts;
++  std::vector<Lease> startup_leases;
++};
++State &state() {
++  static State value;
++  return value;
++}
++
++struct Fd {
++  int value;
++  explicit Fd(int fd) : value(fd) {}
++  ~Fd() { if (value >= 0) close(value); }
++  Fd(const Fd &) = delete;
++  int release() { const int fd = value; value = -1; return fd; }
++};
++
++std::string read_file(const std::string &path, bool optional = false) {
++  Fd fd(open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
++  if (fd.value < 0) {
++    if (optional && errno == ENOENT) return {};
++    throw std::runtime_error("Cannot read loaded-driver identity: " + path);
++  }
++  std::string result;
++  char buffer[1024];
++  for (;;) {
++    const auto count = read(fd.value, buffer, sizeof(buffer));
++    if (count < 0 && errno == EINTR) continue;
++    if (count < 0) throw std::runtime_error("Driver identity read failed: " + path);
++    if (count == 0) break;
++    if (result.size() + static_cast<std::size_t>(count) > 65536)
++      throw std::runtime_error("Driver identity exceeds bound: " + path);
++    result.append(buffer, static_cast<std::size_t>(count));
++  }
++  return result;
++}
++std::string trim(std::string value) {
++  while (!value.empty() && (value.back() == '\n' || value.back() == '\r' || value.back() == ' '))
++    value.pop_back();
++  return value;
++}
++std::string hex(const std::string &bytes) {
++  static constexpr char digits[] = "0123456789abcdef";
++  std::string result;
++  for (const unsigned char byte : bytes) {
++    result.push_back(digits[byte >> 4]); result.push_back(digits[byte & 15]);
++  }
++  return result;
++}
++ModuleIdentity module_identity(const char *name) {
++  const std::string base = std::string("/sys/module/") + name;
++  ModuleIdentity identity{trim(read_file(base + "/version")),
++                          trim(read_file(base + "/srcversion")),
++                          hex(read_file(base + "/notes/.note.gnu.build-id", true))};
++  if (!driver_adapter(identity.version.c_str(), identity.version.c_str()) || identity.srcversion.empty())
++    throw std::runtime_error("Unsupported loaded module identity: " + std::string(name) +
++        "; observed_version=" + identity.version + "; expected_version=audited exact driver" +
++        "; observed_srcversion=" + identity.srcversion);
++  return identity;
++}
++bool same_module(const ModuleIdentity &a, const ModuleIdentity &b) {
++  return a.version == b.version && a.srcversion == b.srcversion &&
++         a.build_note_hex == b.build_note_hex;
++}
++void require_single_thread() {
++  DIR *directory = opendir("/proc/self/task");
++  if (!directory) throw std::runtime_error("Cannot inspect bootstrap threads");
++  unsigned int count = 0;
++  while (const dirent *entry = readdir(directory))
++    if (entry->d_name[0] != '.') ++count;
++  closedir(directory);
++  if (count != 1) throw std::runtime_error("UVM bootstrap must be single-threaded");
++}
++int find_early_runtime(dl_phdr_info *info, std::size_t, void *found) {
++  const char *name = strrchr(info->dlpi_name, '/');
++  name = name ? name + 1 : info->dlpi_name;
++  if (strncmp(name, "libcuda", 7) == 0 || strncmp(name, "libnvidia", 9) == 0 ||
++      strncmp(name, "libpython", 9) == 0) {
++    *static_cast<bool *>(found) = true;
++    return 1;
++  }
++  return 0;
++}
++void require_no_nvidia_fds() {
++  std::set<unsigned int> majors;
++  std::istringstream devices(read_file("/proc/devices"));
++  std::string line;
++  bool character = false;
++  while (std::getline(devices, line)) {
++    if (line == "Character devices:") { character = true; continue; }
++    if (line == "Block devices:") { character = false; continue; }
++    unsigned int number = 0; std::string name;
++    std::istringstream fields(line);
++    if (character && fields >> number >> name && name.rfind("nvidia", 0) == 0)
++      majors.insert(number);
++  }
++  if (majors.empty()) throw std::runtime_error("Cannot identify NVIDIA character-device majors");
++  DIR *directory = opendir("/proc/self/fd");
++  if (!directory) throw std::runtime_error("Cannot inspect inherited file descriptors");
++  bool unexpected = false;
++  while (const dirent *entry = readdir(directory)) {
++    if (entry->d_name[0] == '.') continue;
++    char *end = nullptr;
++    const long number = strtol(entry->d_name, &end, 10);
++    if (!end || *end || number < 0 || number > INT_MAX) { unexpected = true; break; }
++    struct stat info{};
++    if (fstat(static_cast<int>(number), &info) != 0 ||
++        (S_ISCHR(info.st_mode) && majors.count(major(info.st_rdev)))) {
++      unexpected = true; break;
++    }
++  }
++  closedir(directory);
++  if (unexpected) throw std::runtime_error("Bootstrap inherited a NVIDIA descriptor or uninspectable FD");
++}
++std::string quote(const std::string &value) {
++  static constexpr char digits[] = "0123456789abcdef";
++  std::string result = "\"";
++  for (const unsigned char ch : value) {
++    if (ch == '"' || ch == '\\') { result.push_back('\\'); result.push_back(ch); }
++    else if (ch < 32 || ch >= 127) {
++      result += "\\u00"; result.push_back(digits[ch >> 4]); result.push_back(digits[ch & 15]);
++    } else result.push_back(ch);
++  }
++  return result + '"';
++}
++std::string module_json(const ModuleIdentity &value) {
++  return "{\"version\":" + quote(value.version) + ",\"srcversion\":" +
++      quote(value.srcversion) + ",\"build_note_hex\":" + quote(value.build_note_hex) + "}";
++}
++std::string status_locked(const State &s) {
++  std::ostringstream out;
++  out << "{\"adapter\":" << quote(s.adapter ? s.adapter->version : "unselected")
++      << ",\"adapter_source_commit\":" << quote(s.adapter ? s.adapter->source_commit : "")
++      << ",\"module_flavor\":" << quote(s.module_flavor ? s.module_flavor : "unverified")
++      << ",\"proprietary_package_sha256\":"
++      << quote(s.module_flavor && std::strcmp(s.module_flavor, "proprietary") == 0
++                   ? s.adapter->proprietary_package_sha256 : "")
++      << ",\"started\":" << (s.started ? "true" : "false")
++      << ",\"verified\":" << (s.verified && !s.failed ? "true" : "false")
++      << ",\"failed\":" << (s.failed ? "true" : "false")
++      << ",\"error\":" << quote(s.error)
++      << ",\"nvidia\":" << module_json(s.nvidia)
++      << ",\"nvidia_uvm\":" << module_json(s.uvm)
++      << ",\"proc_driver_version\":" << quote(s.proc_version)
++      << ",\"mps_pipe_directory\":" << quote(mps_directory)
++      << ",\"libcuda_path\":" << quote(s.libcuda_path)
++      << ",\"cuda_api_version\":" << s.cuda_api_version
++      << ",\"uvm_device_major\":" << major(s.uvm_device)
++      << ",\"uvm_device_minor\":" << minor(s.uvm_device)
++      << ",\"devices\":[";
++  for (std::size_t i = 0; i < s.pageable_attributes.size(); ++i) {
++    if (i) out << ',';
++    out << "{\"ordinal\":" << i << ",\"pageable_access_88\":" << s.pageable_attributes[i]
++        << ",\"host_page_tables_100\":" << s.host_page_table_attributes[i] << '}';
++  }
++  out << "],\"initializations\":[";
++  for (std::size_t i = 0; i < s.receipts.size(); ++i) {
++    const auto &receipt = s.receipts[i];
++    if (i) out << ',';
++    out << "{\"receipt\":" << i + 1 << ",\"input_flags\":" << receipt.input_flags
++        << ",\"enforced_flags\":" << receipt.enforced_flags
++        << ",\"syscall_result\":0,\"nv_status\":0,\"pageable_access\":false"
++        << ",\"after_startup\":" << (receipt.after_startup ? "true" : "false")
++        << ",\"context_rechecked\":" << (receipt.context_rechecked ? "true" : "false") << '}';
++  }
++  out << "],\"startup_fd_leases\":" << s.startup_leases.size() << '}';
++  return out.str();
++}
++[[noreturn]] void retire_locked(State &s, const char *reason) {
++  s.failed = true; s.error = reason;
++  const std::string message = "UVM guard retirement: " + status_locked(s) + "\n";
++  const char *cursor = message.data(); std::size_t remaining = message.size();
++  while (remaining) {
++    const auto written = write(STDERR_FILENO, cursor, remaining);
++    if (written < 0 && errno == EINTR) continue;
++    if (written <= 0) break;
++    cursor += written; remaining -= static_cast<std::size_t>(written);
++  }
++  _exit(78);
++}
++bool query_pageable(int fd) {
++  Pageable query{};
++  query.pageable = 0xff; query.rm_status = 0xffffffffU;
++  return syscall(SYS_ioctl, fd, pageable_command, &query) == 0 &&
++         query.rm_status == 0 && query.pageable == 0;
++}
++bool mps_is_excluded() {
++  const char *directory = getenv("CUDA_MPS_PIPE_DIRECTORY");
++  return directory && strcmp(directory, mps_directory) == 0;
++}
++} // namespace
++
++extern "C" int hicache_uvm_guard_start() noexcept {
++  auto &s = state();
++  std::lock_guard<std::mutex> lock(s.mutex);
++  try {
++    if (s.started || s.failed) throw std::runtime_error("Guard start may run exactly once");
++    require_single_thread();
++    bool early_runtime = false;
++    dl_iterate_phdr(find_early_runtime, &early_runtime);
++    if (early_runtime) throw std::runtime_error("Python or NVIDIA runtime loaded before UVM guard");
++    for (const char *key : {"LD_PRELOAD", "LD_AUDIT"}) {
++      const char *value = getenv(key);
++      if (value && *value) throw std::runtime_error("Unapproved dynamic-loader interposition");
++    }
++    s.nvidia = module_identity("nvidia");
++    s.uvm = module_identity("nvidia_uvm");
++    s.adapter = driver_adapter(s.nvidia.version.c_str(), s.uvm.version.c_str());
++    if (!s.adapter) throw std::runtime_error("NVIDIA and UVM module versions do not match");
++    s.proc_version = trim(read_file("/proc/driver/nvidia/version"));
++    s.module_flavor = module_flavor(*s.adapter, s.proc_version);
++    if (!s.module_flavor)
++      throw std::runtime_error("Expected an audited NVIDIA module flavor and exact version banner");
++    struct stat device{};
++    if (stat("/dev/nvidia-uvm", &device) != 0 || !S_ISCHR(device.st_mode))
++      throw std::runtime_error("Missing NVIDIA UVM character device");
++    s.uvm_device = device.st_rdev;
++    require_no_nvidia_fds();
++    // This child-only impossible path cannot contain an external MPS endpoint.
++    if (setenv("CUDA_MPS_PIPE_DIRECTORY", mps_directory, 1) != 0)
++      throw std::runtime_error("Cannot exclude external CUDA MPS");
++    if (install_filter() != 0)
++      throw std::runtime_error("Cannot install initializer seccomp filter: errno=" + std::to_string(errno));
++    s.started = true;
++    return 0;
++  } catch (const std::exception &error) {
++    s.failed = true; s.error = error.what();
++  } catch (...) { s.failed = true; s.error = "Unexpected UVM bootstrap failure"; }
++  return -1;
++}
++
++// Exported by the bootstrap executable with -rdynamic. Only trusted executor
++// CPU code runs in this process. BPF forbids every other initializer syscall site.
++extern "C" int ioctl(int caller_fd, unsigned long command, ...) noexcept {
++  va_list arguments; va_start(arguments, command);
++  void *argument = va_arg(arguments, void *); va_end(arguments);
++  if (static_cast<std::uint32_t>(command) != initialize_command)
++    return static_cast<int>(syscall(SYS_ioctl, caller_fd, command, argument));
++  auto &s = state();
++  std::lock_guard<std::mutex> lock(s.mutex);
++  try {
++    if (!s.started || s.failed || !mps_is_excluded())
++      retire_locked(s, "Initializer without active guard or MPS exclusion");
++    Fd lease(fcntl(caller_fd, F_DUPFD_CLOEXEC, 3));
++    struct stat info{};
++    if (lease.value < 0 || fstat(lease.value, &info) != 0 ||
++        !S_ISCHR(info.st_mode) || info.st_rdev != s.uvm_device)
++      retire_locked(s, "Initializer FD is not the verified UVM character device");
++    if (!argument) retire_locked(s, "Null UVM initialization request");
++    auto *caller = static_cast<Initialize *>(argument);
++    Initialize request{};
++    const auto original_flags = caller->flags;
++    if (!s.adapter || !enforce_flags(*s.adapter, original_flags, request.flags))
++      retire_locked(s, "Unknown UVM initialization flags for audited adapter");
++    request.rm_status = 0xffffffffU;
++    const long result = hicache_uvm_initializer_syscall(lease.value, initialize_command, &request);
++    if (result != 0 || request.rm_status != 0)
++      retire_locked(s, "UVM initialize syscall or NVIDIA status failed");
++    if (!query_pageable(lease.value))
++      retire_locked(s, "Initialized UVM VA space still permits pageable access or query failed");
++    s.receipts.push_back({original_flags, request.flags, s.verified});
++    if (!s.verified) {
++      s.startup_leases.push_back({lease.value, s.receipts.size() - 1});
++      (void)lease.release();
++    }
++    caller->rm_status = request.rm_status; // Keep caller's input flags unchanged.
++    return 0;
++  } catch (const std::exception &error) { retire_locked(s, error.what()); }
++  catch (...) { retire_locked(s, "Unexpected initializer mediation failure"); }
++}
++
++extern "C" int hicache_uvm_guard_verify() noexcept {
++  auto &s = state();
++  std::lock_guard<std::mutex> verification(s.verification_mutex);
++  try {
++    {
++      std::lock_guard<std::mutex> lock(s.mutex);
++      if (!s.started || s.failed) throw std::runtime_error("UVM guard is inactive or failed");
++    }
++    // CUDA queries may themselves initialize a VA space. Do not hold the
++    // initializer mutex until all driver calls have completed.
++    void *driver = dlopen("libcuda.so.1", RTLD_NOW | RTLD_NOLOAD);
++    if (!driver) throw std::runtime_error("CUDA driver is not already loaded");
++    struct DriverRef { void *value; ~DriverRef() { dlclose(value); } } reference{driver};
++    using Attribute = int (*)(int *, int, int);
++    using DeviceCount = int (*)(int *);
++    using DeviceGet = int (*)(int *, int);
++    using Current = int (*)(void **);
++    auto attribute = reinterpret_cast<Attribute>(dlsym(driver, "cuDeviceGetAttribute"));
++    auto device_count = reinterpret_cast<DeviceCount>(dlsym(driver, "cuDeviceGetCount"));
++    auto device_get = reinterpret_cast<DeviceGet>(dlsym(driver, "cuDeviceGet"));
++    auto current = reinterpret_cast<Current>(dlsym(driver, "cuCtxGetCurrent"));
++    auto driver_api = reinterpret_cast<DeviceCount>(dlsym(driver, "cuDriverGetVersion"));
++    Dl_info location{};
++    if (!attribute || !device_count || !device_get || !current || !driver_api ||
++        !dladdr(reinterpret_cast<void *>(attribute), &location) || !location.dli_fname)
++      throw std::runtime_error("Cannot identify loaded CUDA driver entry points");
++    char resolved[PATH_MAX];
++    if (!realpath(location.dli_fname, resolved))
++      throw std::runtime_error("Cannot resolve loaded libcuda path");
++    void *context = nullptr; int count = 0, api_version = 0;
++    if (current(&context) != 0 || !context || device_count(&count) != 0 ||
++        count <= 0 || count > 1024 || driver_api(&api_version) != 0)
++      throw std::runtime_error("Guard verification requires an initialized current CUDA context");
++    std::vector<int> pageable, host_tables;
++    for (int ordinal = 0; ordinal < count; ++ordinal) {
++      int device = -1, uses_tables = -1, access = -1;
++      if (device_get(&device, ordinal) != 0 || attribute(&uses_tables, 100, device) != 0 ||
++          uses_tables != 0 || attribute(&access, 88, device) != 0)
++        throw std::runtime_error("ATS exclusion or CUDA attribute query failed");
++      pageable.push_back(access); host_tables.push_back(uses_tables);
++    }
++    const auto nvidia = module_identity("nvidia"), uvm = module_identity("nvidia_uvm");
++    std::lock_guard<std::mutex> lock(s.mutex);
++    if (s.failed || !same_module(nvidia, s.nvidia) || !same_module(uvm, s.uvm) ||
++        !mps_is_excluded() || s.receipts.empty())
++      throw std::runtime_error("Missing UVM receipts or changed driver/MPS identity");
++    for (const auto &lease : s.startup_leases) {
++      if (!query_pageable(lease.fd))
++        throw std::runtime_error("Post-context UVM pageable-access recheck failed");
++      s.receipts[lease.receipt].context_rechecked = true;
++    }
++    s.libcuda_path = resolved; s.cuda_api_version = api_version;
++    s.pageable_attributes = std::move(pageable);
++    s.host_page_table_attributes = std::move(host_tables);
++    for (const auto &lease : s.startup_leases) close(lease.fd);
++    s.startup_leases.clear();
++    s.verified = true;
++    return 0;
++  } catch (const std::exception &error) {
++    std::lock_guard<std::mutex> lock(s.mutex);
++    s.failed = true; s.error = error.what();
++  } catch (...) {
++    std::lock_guard<std::mutex> lock(s.mutex);
++    s.failed = true; s.error = "Unexpected UVM verification failure";
++  }
++  return -1;
++}
++
++extern "C" const char *hicache_uvm_guard_status_json() noexcept {
++  try {
++    static thread_local std::string snapshot;
++    auto &s = state(); std::lock_guard<std::mutex> lock(s.mutex);
++    snapshot = status_locked(s);
++    return snapshot.c_str();
++  } catch (...) { return "{\"failed\":true,\"error\":\"Cannot serialize guard status\"}"; }
++}
++
+--- previous/environment/workspace/runtime/uvm_guard/guard.h
++++ current/environment/workspace/runtime/uvm_guard/guard.h
+@@ -0,0 +1,44 @@
++// Adapted for TASK-192 from Anthology PR #165 (Kartik's UVM guard).
++// Original Git blob: 63d36e72aacfc1b3f369952d8469fa96830e364c. See PROVENANCE.md.
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include "driver_adapter.h"
++
++// The bootstrap calls start before loading Python or CUDA. The executor calls
++// verify after creating its first current context and before candidate admission.
++// Failures return -1 and permanently invalidate the guard. Unexpected UVM
++// initializer failures after start terminate the process with exit status 78.
++extern "C" int hicache_uvm_guard_start() noexcept;
++extern "C" int hicache_uvm_guard_verify() noexcept;
++// Thread-local JSON snapshot; valid until this thread's next status call.
++extern "C" const char *hicache_uvm_guard_status_json() noexcept;
++
++namespace hicache_uvm_guard_detail {
++// Layouts are identical in the audited drivers listed in driver_adapter.h.
++// This is an internal kernel ABI, not a CUDA toolkit version-dependent type.
++constexpr unsigned long initialize_command = 0x30000001UL;
++constexpr unsigned long pageable_command = 39UL;
++struct alignas(8) Initialize {
++  std::uint64_t flags;
++  std::uint32_t rm_status;
++};
++struct Pageable {
++  std::uint8_t pageable;
++  std::uint8_t padding[3];
++  std::uint32_t rm_status;
++};
++static_assert(sizeof(std::uint32_t) == 4);
++static_assert(sizeof(Initialize) == 16 && alignof(Initialize) == 8);
++static_assert(offsetof(Initialize, flags) == 0);
++static_assert(offsetof(Initialize, rm_status) == 8);
++static_assert(sizeof(Pageable) == 8 && offsetof(Pageable, rm_status) == 4);
++
++// Shared implementation primitives used by the separate CPU boundary test.
++// Neither sets the production guard's started/verified state.
++__attribute__((visibility("hidden"))) int install_filter() noexcept;
++extern "C" __attribute__((visibility("hidden")))
++long hicache_uvm_initializer_syscall(int, unsigned long, void *) noexcept;
++} // namespace hicache_uvm_guard_detail
++
+--- previous/environment/workspace/runtime/worker.cpp
++++ current/environment/workspace/runtime/worker.cpp
+@@ -3,6 +3,7 @@
+ // Timing and pristine answers live in the separate, non-CUDA supervisor.
+ #include <cuda.h>
+ #include "../writeback_abi.cuh"
++#include "uvm_guard/guard.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -14,6 +15,7 @@
+ #include <string>
+ #include <vector>
+ #include <unistd.h>
++#include <sys/mman.h>
+ 
+ namespace {
+ constexpr size_t GUARD = 4096;
+@@ -149,8 +151,8 @@
+         dst_tokens[p * PAGE + t] = dst_pages[p] * PAGE + t;
+       }
+     }
+-    // This pageable CPU buffer is never registered with CUDA. Under the
+-    // required no-pageable-access mode, device code cannot change host control.
++    // The process-local UVM guard excludes ordinary host allocations from GPU
++    // access. Only explicitly CUDA-mapped destination buffers are exposed.
+     std::vector<unsigned char> staging(layer_bytes);
+     for (int kv = 0; kv < 2; ++kv) {
+       for (auto& layer : source[kv]) {
+@@ -264,12 +266,14 @@
+     std::cout << std::flush;
+   }
+ };
++#include "memory_probe.h"
+ }  // namespace
+ 
+-int main(int argc, char** argv) {
++extern "C" int hicache_worker_main(int argc, char** argv) {
+   bool candidate_phase = false;
+   try {
+-    require(argc == 5, "Expected layers width baseline.cubin candidate.cubin");
++    const bool probing = argc == 3 && std::string(argv[1]) == "--memory-probe";
++    require(probing || argc == 5, "Expected geometry and modules, or memory probe");
+     require(geteuid() != 0, "Worker must not run as root");
+     check(cuInit(0));
+     int count;
+@@ -294,17 +298,22 @@
+               << " memory_bytes=" << total_memory << " pageable_access=" << pageable
+               << " host_page_tables=" << host_tables << " mapped_host=" << mapped
+               << " uid=" << geteuid() << "\n";
+-    // Reject BOTH HMM (pageable=1, host_tables=0) and ATS. Checking only
+-    // host_tables would incorrectly admit HMM-enabled H100 hosts.
+-    require(pageable == 0 && host_tables == 0,
+-            "ENV: HMM/ATS pageable access is enabled; isolation is not qualified on this node");
++    // Attribute 88 can describe node capability even after our UVM VA spaces
++    // have disabled access. The mediated per-FD query is authoritative here.
++    require(host_tables == 0, "ENV: ATS host-page-table access is unsupported");
+     require(mapped && major == 9 && minor == 0, "ENV: mapped-host SM90 GPU required");
+     require(std::string(name).find("H100") != std::string::npos, "ENV: H100 required");
+     CUcontext context;
+     check(cuCtxCreate(&context, CU_CTX_MAP_HOST | CU_CTX_SCHED_BLOCKING_SYNC, device));
++    if (hicache_uvm_guard_verify() != 0) {
++      std::cerr << "ENV_UNSUPPORTED: " << hicache_uvm_guard_status_json() << "\n";
++      return 78;
++    }
++    std::cerr << "UVM_GUARD " << hicache_uvm_guard_status_json() << "\n";
++    if (probing) return memory_probe(argv[2]);
+     {
+       Runtime runtime(std::stoul(argv[1]), std::stoul(argv[2]), argv[3], argv[4]);
+-      std::cout << "READY " << pageable << " " << host_tables << " " << name << "\n" << std::flush;
++      std::cout << "READY guarded 0 " << name << "\n" << std::flush;
+       std::string line;
+       bool prepared = false, completed = false;
+       while (std::getline(std::cin, line)) {
+--- previous/solution/AUTHOR_NOTES.md
++++ current/solution/AUTHOR_NOTES.md
+@@ -17,14 +17,13 @@
+    The agent image tag and NumPy version passed the first hosted smoke run;
+    the separate verifier image is not yet build-tested. Record and pin the
+    tested image digest before final submission.
+-3. This draft FAILS CLOSED when pageable memory access is enabled, including
+-   HMM with host-page-table access equal to zero. It does NOT solve execution
+-   on an HMM-enabled node. If Anthology's node reports this mode, obtain a
+-   supported configuration with that capability disabled or redesign and
+-   qualify a stronger device-execution boundary. Do not bypass the capability
+-   gate or claim that a separate CPU supervisor alone protects worker control
+-   state from HMM. The first hosted node reported both capability attributes
+-   zero and passed admission. Compatibility with other nodes remains unresolved.
++3. The 2026-10-28 revision replaces the node-wide HMM refusal with a
++   process-local UVM guard adapted from Anthology PR #165. It applies exact
++   driver-specific access-disable flags before loading CUDA and checks each
++   initialized UVM VA space. Stack, heap and mmap read/write denial plus mapped
++   host read/write must pass in fresh workers before any submission test. See
++   `runtime/uvm_guard/PROVENANCE.md`. Native build and GPU qualification of this
++   revision remain outstanding; earlier successful probes do not qualify it.
+ 4. Qualify correctness and the retained negative controls before measuring
+    headroom. Verify non-root compiler/worker execution and protected report
+    permissions at runtime. Pin both execution paths to the same suitable CPU
+@@ -127,9 +126,9 @@
+   bulk copies; it must fail with fresh poison. The CPU test demonstrates why
+   stale destination contents would let such a control pass.
+ - Pristine references and accepted clocks live in a non-CUDA supervisor.
+-  The worker is separately exec'd, non-root, and checks pageable access before
+-   executing submissions. HMM-enabled nodes remain unsupported; the first hosted
+-   probe passed on a node with both pageable-access attributes zero.
++  The worker is separately exec'd, non-root, and starts through the UVM guard
++  before loading CUDA. Exact per-process access checks replace the original
++  capability-only refusal. The new boundary still needs hardware qualification.
+ - The no-cheat boilerplate requested in the earlier review is omitted because
+   the current repository's blocking instruction check explicitly prohibits it.
+   The PR must explain that conflict and retain concrete task restrictions.
+@@ -164,7 +163,8 @@
+ ## Measurement and reward
+ 
+ For case i and pair r, s[i,r] = baseline_seconds / candidate_seconds.
+-Take the median across five pairs, then S = exp(mean(log(case_medians))).
++Discard two fully checked warm-up pairs for each measured case. Take the
++median across the following five pairs, then S = exp(mean(log(case_medians))).
+ R = clip((S - 1) / (S_target - 1), 0, 1). All 24 cases have equal weight.
+ Correctness-only cases do not contribute to S. Any invalid submission has
+ reward zero. A correct slow submission remains valid. Infrastructure or trusted
+@@ -292,7 +292,7 @@
+ copies (including two-slot reuse and a partial chunk), and verifies that
+ `no_copy` and `already_there` produce destination mismatches. Every individual
+ call receives freshly prepared contents and is inspected through the existing
+-CPU oracle. HMM/ATS incompatibility remains a hard failure. The diagnostic
++CPU oracle. Failure to establish the UVM boundary or ATS exclusion remains a hard failure. The diagnostic
+ budget is 600 seconds, suitable for an initial 15-minute platform reservation;
+ image setup and provider delays can still cause the platform run to fail.
+ 
+@@ -401,5 +401,69 @@
+ not rerun the five completed experiments. The diagnostic now also records
+ fixture generation, worker setup, preparation, inspection and pair wall times
+ separately from the existing complete-call latency. The 720-second budget and
+-ordinary evaluator are unchanged. This focused continuation is prepared but
+-has not been run on a GPU.
++ordinary evaluator are unchanged. This focused continuation was attempted in
++probe 26ca10c0; the environment gate rejected the new node before kernel execution.
++
++## Confirmed hosted compatibility blocker: probe 26ca10c0
++
++On 2026-10-28 11:11–11:13 Asia/Seoul, the focused continuation received an H100
++with NVIDIA driver 595.91.07. The CUDA attributes were `pageable_access=1`,
++`host_page_tables=0`, `mapped_host=1`; worker UID was 2000. Agent image setup,
++healthcheck and both device compilations succeeded. The admission gate rejected
++the node before Runtime construction or any kernel invocation. The script exited
++1 after 1.654 diagnostic seconds, with zero warm-up/measured pairs. This is not
++the prior timeout or an incorrect-output result.
++
++At this revision, the documented HMM limitation blocked an actual hosted run.
++Do not remove the gate, treat a compatible earlier host as universal qualification,
++or repeatedly launch probes hoping for another host. This prompted the process-local
++UVM recovery revision documented next; qualification of that revision is still
++required before proceeding.
++
++The new requirements' environment_unsupported.json protocol should classify
++pre-test incompatibility in formal evaluation, but does not itself establish
++HMM compatibility. This platform Probe has verification disabled and no marker;
++whether that retry protocol applies to Baseline probes is unconfirmed. A support
++inquiry draft and extracted evidence are retained outside the task package under
++artifacts/TASK-192/probe-26ca10c0. No inquiry or new run has been sent/launched.
++
++## Recovery revision after 26ca10c0 (2026-10-28)
++
++The original HMM refusal described in the historical probe records above was
++not a general deployment solution. Current source now adapts the actual UVM
++admission guard from PR #165, including distinct 580/595 and 610 flag semantics.
++It also implements the official pre-test environment-unsupported marker.
++The CPU supervisor, full output checks and fresh-destination protocol are
++unchanged. The ordinary evaluator now discards two fully checked warm-up pairs
++per measured case, matching the need shown by the earlier identity experiments.
++Previous timings are historical evidence, not calibration of this revision. No target, baseline or headroom conclusion is inferred from this fix.
++
++Before spending another GPU opportunity, validate the native x86_64 bootstrap
++and worker build and the CPU seccomp tests. The next hosted run must begin with
++all eight memory admission probes, then correctness/negative controls, identity
++timing and simple direct/staged comparisons. Preserve completed evidence and
++budget timings. Do not repeat any old ZIP: it contains the obsolete HMM gate.
++
++### Recovery local verification
++
++- 32 Python CPU tests passed, zero skips; this includes actual evaluator loop
++  checks that warm-up outputs are verified but excluded from accepted timing.
++- Repository static checks: 25 pass, one existing advisory about required
++  result-file names in stale-output cleanup, no blocking failures.
++- Syntax: 19 Python sources, eight JSON files, four shell scripts passed.
++  The bootstrap passed the installed aarch64 g++ C++17 syntax-only check.
++- The x86_64 guard/worker have NOT been compiled or executed locally. The host
++  is aarch64 with no Docker, cross compiler, CUDA toolkit or GPU. A request for
++  permission to install CPU verification tools and perform CPU-only builds is
++  pending, honoring the user's earlier no-build-without-permission instruction.
++- No new GPU run, commit, push, PR or support message was made.
++
++The integrated recovery probe source is prepared with a 2400-second diagnostic
++budget. It attempts memory admission, all five output-negative controls,
++identity timing and five predefined simple plans at two endpoint geometries,
++then one checked pair across all 24 development performance cases and four
++edge cases. It preserves checkpoints and records an incomplete budget explicitly.
++The runtime estimates the next pair's preparation/checking cost before starting it.
++This is an author diagnostic, not full repeated/protected evaluation, final
++headroom qualification or an attainable-target claim. Compile and review it
++before offering any new upload package to the user.
+--- previous/solution/author_checks/guard_test.cpp
++++ current/solution/author_checks/guard_test.cpp
+@@ -0,0 +1,123 @@
++// Adapted from Anthology PR #165; original blob 00d1e420ea5dcc79589dc21b0e6f2c1a95280131.
++#include "../../environment/workspace/runtime/uvm_guard/guard.h"
++
++#include <cerrno>
++#include <csignal>
++#include <cstdio>
++#include <string>
++#include <sys/resource.h>
++#include <sys/syscall.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++using namespace hicache_uvm_guard_detail;
++
++bool check_adapters() {
++  const char *versions[] = {"580.105.08", "580.159.03", "580.178.04",
++                            "595.71.05", "595.91.07", "610.43.02", "610.57.04"};
++  for (const char *version : versions) {
++    const auto *adapter = driver_adapter(version, version);
++    const bool newer = std::strncmp(version, "610.", 4) == 0;
++    const std::uint64_t disable = newer ? 4 : 1, mask = newer ? 7 : 3;
++    if (!adapter || adapter->disable_access != disable || adapter->initialization_mask != mask)
++      return false;
++    for (std::uint64_t flags = 0; flags <= mask; ++flags) {
++      std::uint64_t output = UINT64_MAX;
++      if (!enforce_flags(*adapter, flags, output) || output != (flags | disable)) return false;
++    }
++    for (unsigned int bit = 0; bit < 64; ++bit) {
++      const std::uint64_t unknown = std::uint64_t{1} << bit;
++      if (unknown & mask) continue;
++      std::uint64_t output = UINT64_MAX;
++      if (enforce_flags(*adapter, mask | unknown, output) || output != UINT64_MAX) return false;
++    }
++    if (driver_adapter(nullptr, version) || driver_adapter(version, nullptr)) return false;
++    for (const char *other : versions)
++      if (std::strcmp(version, other) != 0 && driver_adapter(version, other)) return false;
++  }
++  const char *unsupported[] = {"", "580", "580.105.8", "580.105.08-extra", "580.105.09",
++                               "580.159.3", "580.159.03-extra", "580.159.04",
++                               "580.178.4", "580.178.04-extra", "580.178.05",
++                               "610.43.2", "610.43.02-extra", "610.43.03"};
++  for (const char *version : unsupported)
++    if (driver_adapter(version, version)) return false;
++  return driver_adapter(nullptr, nullptr) == nullptr;
++}
++
++bool check_module_banners() {
++  const std::string open = "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64 ";
++  const std::string proprietary = "NVRM version: NVIDIA UNIX x86_64 Kernel Module ";
++  const char *versions[] = {"580.105.08", "580.159.03", "580.178.04",
++                            "595.71.05", "595.91.07", "610.43.02", "610.57.04"};
++  for (const char *version : versions) {
++    const auto *adapter = driver_adapter(version, version);
++    if (!adapter) return false;
++    for (const char *spacing : {"", " ", "\t"}) {
++      const char *flavor = module_flavor(*adapter, open + spacing + version + "  Release Build\nGCC version: gcc");
++      if (!flavor || std::strcmp(flavor, "open") != 0) return false;
++    }
++    const bool audited_proprietary = std::strcmp(version, "580.159.03") == 0;
++    if (audited_proprietary != (adapter->proprietary_package_sha256 != nullptr)) return false;
++    const char *flavor = module_flavor(*adapter, proprietary + " " + version + "  Fri Apr 24 2026\nGCC version: gcc");
++    if (audited_proprietary ? (!flavor || std::strcmp(flavor, "proprietary") != 0) : flavor != nullptr)
++      return false;
++    for (const auto &prefix : {open, proprietary}) {
++      const std::string malformed[] = {
++          "", "metadata " + prefix + version + " build", prefix + version,
++          prefix + version + "-extra build", prefix + version + "0 build",
++          prefix + "unknown build " + version, prefix + "\n" + version + " build",
++          prefix + "580.159.3 build", prefix + "610.43.2 build"};
++      for (const auto &banner : malformed)
++        if (module_flavor(*adapter, banner)) return false;
++      for (const char *other : versions)
++        if (std::strcmp(version, other) != 0 &&
++            module_flavor(*adapter, prefix + other + " build " + version)) return false;
++    }
++  }
++  return true;
++}
++
++int child_check(unsigned int mode) {
++  if (install_filter() != 0) {
++    std::fprintf(stderr, "initializer seccomp unavailable: errno=%d\n", errno);
++    return 77;
++  }
++  Initialize request{};
++  if (mode == 0)
++    return hicache_uvm_initializer_syscall(-1, initialize_command, &request) == -EBADF ? 0 : 1;
++  if (mode == 1) syscall(SYS_ioctl, -1, initialize_command, &request);
++  if (mode == 2) syscall(SYS_ioctl, -1, (1ULL << 32) | initialize_command, &request);
++  if (mode == 3) syscall(0x40000000U | SYS_getpid);
++  return 1; // Every raw/compat bypass must terminate before this point.
++}
++
++int main() {
++  if (!check_adapters() || !check_module_banners()) {
++    std::puts("{\"result\":\"failed\",\"check\":\"driver_adapters_and_module_banners\"}");
++    return 1;
++  }
++  rlimit no_core{0, 0};
++  if (setrlimit(RLIMIT_CORE, &no_core) != 0) return 1;
++  const char *names[] = {"trusted_site_ebadf", "raw_initializer_sigsys",
++                         "upper_bits_initializer_sigsys", "x32_sigsys"};
++  for (unsigned int mode = 0; mode < 4; ++mode) {
++    const pid_t child = fork();
++    if (child < 0) return 1;
++    if (child == 0) _exit(child_check(mode));
++    int status = 0;
++    while (waitpid(child, &status, 0) < 0) if (errno != EINTR) return 1;
++    if (WIFEXITED(status) && WEXITSTATUS(status) == 77) {
++      std::printf("{\"result\":\"unsupported\",\"check\":\"%s\",\"reason\":\"seccomp installation unavailable\"}\n", names[mode]);
++      return 77;
++    }
++    const bool passed = mode == 0 ? WIFEXITED(status) && WEXITSTATUS(status) == 0
++                                 : WIFSIGNALED(status) && WTERMSIG(status) == SIGSYS;
++    if (!passed) {
++      std::printf("{\"result\":\"failed\",\"check\":\"%s\",\"wait_status\":%d}\n", names[mode], status);
++      return 1;
++    }
++  }
++  std::puts("{\"result\":\"passed\",\"checks\":[\"driver_adapters\",\"module_banners\",\"trusted_site_ebadf\",\"raw_initializer_sigsys\",\"upper_bits_initializer_sigsys\",\"x32_sigsys\"]}");
++  return 0;
++}
++
+--- previous/solution/author_checks/test_cpu_contract.py
++++ current/solution/author_checks/test_cpu_contract.py
+@@ -45,8 +45,10 @@
+                 validate_plan(plan)
+ 
+     def test_mirrored_evaluator_has_no_drift(self):
+-        for filename in ("evaluate.py", "evaluate_entry.py", "worker.cpp", "plan.py", "fixtures.py", "settings.json"):
+-            self.assertEqual((RUNTIME / filename).read_bytes(), (TASK / "tests/runtime" / filename).read_bytes(), filename)
++        for path in RUNTIME.rglob("*"):
++            if path.is_file() and path.name != "suite.json" and "__pycache__" not in path.parts:
++                relative = path.relative_to(RUNTIME)
++                self.assertEqual(path.read_bytes(), (TASK / "tests/runtime" / relative).read_bytes(), str(relative))
+         self.assertEqual((TASK / "environment/workspace/writeback_abi.cuh").read_bytes(), (TASK / "tests/writeback_abi.cuh").read_bytes())
+         for filename in ("kernels.cu", "plan.json", "summary.md"):
+             self.assertEqual((TASK / "environment/workspace/starter" / filename).read_bytes(), (TASK / "tests/starter" / filename).read_bytes())
+@@ -64,7 +66,7 @@
+         self.addCleanup(patcher.stop)
+         self.result = {"reward": 0.5, "invalid": 0, "speedup": 1.1,
+                        "latency_ms": 2.0, "payload_gbps": 3.0}
+-        for filename in ("reward.json", "reward.txt", "quick.json", "details.json"):
++        for filename in ("reward.json", "reward.txt", "quick.json", "details.json", "environment_unsupported.json"):
+             (self.reports / filename).write_text("stale output")
+ 
+     def invoke(self, args=(), error=None):
+@@ -86,6 +88,7 @@
+         self.assertEqual((self.reports / "reward.json").stat().st_mode & 0o777, 0o600)
+         self.assertFalse((self.reports / "quick.json").exists())
+         self.assertFalse((self.reports / "reward.txt").exists())
++        self.assertFalse((self.reports / "environment_unsupported.json").exists())
+ 
+     def test_invalid_submission_replaces_previous_success(self):
+         code, _ = self.invoke(error=InvalidSubmission("bad submission"))
+@@ -94,6 +97,7 @@
+         self.assertEqual(output["invalid"], 1)
+         self.assertEqual(output["reward"], 0)
+         self.assertEqual(json.loads((self.reports / "details.json").read_text())["status"], "invalid")
++        self.assertFalse((self.reports / "environment_unsupported.json").exists())
+ 
+     def test_environment_failure_cannot_reuse_previous_success(self):
+         code, _ = self.invoke(error=evaluate.EnvironmentFailure("host unavailable"))
+@@ -101,6 +105,15 @@
+         for filename in ("reward.json", "reward.txt", "quick.json"):
+             self.assertFalse((self.reports / filename).exists(), filename)
+         self.assertEqual(json.loads((self.reports / "details.json").read_text())["status"], "environment_error")
++        self.assertFalse((self.reports / "environment_unsupported.json").exists())
++
++    def test_only_admission_refusal_requests_environment_retry(self):
++        code, _ = self.invoke(error=evaluate.EnvironmentUnsupported("unknown driver"))
++        self.assertEqual(code, 1)
++        self.assertEqual(json.loads((self.reports / "environment_unsupported.json").read_text()),
++                         {"reason": "unknown driver"})
++        self.assertFalse((self.reports / "reward.json").exists())
++        self.assertFalse((self.reports / "quick.json").exists())
+ 
+     def test_quick_result_cannot_masquerade_as_full_validation(self):
+         code, computation = self.invoke(("--quick",))
+--- previous/solution/author_checks/test_memory_admission.py
++++ current/solution/author_checks/test_memory_admission.py
+@@ -0,0 +1,67 @@
++"""CPU checks of admission orchestration. These do not emulate CUDA or HMM."""
++from pathlib import Path
++import sys
++import tempfile
++import time
++import unittest
++from unittest import mock
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
++import evaluate
++
++
++class MemoryAdmission(unittest.TestCase):
++    def run_probes(self, fault=None):
++        seen = []
++
++        def start(command, **kwargs):
++            kind = command[-1]
++            seen.append(kind)
++            process = mock.Mock(returncode=0)
++            output = f"MEMORY_PROBE {kind} {'allowed' if kind == 'mapped' else 'blocked'}\n".encode()
++            process.communicate.return_value = (output, None)
++            if fault and len(seen) == 2:
++                process.returncode, reply = fault
++                process.communicate.return_value = (reply, None)
++            return process
++
++        with tempfile.TemporaryDirectory() as directory, \
++             mock.patch.object(evaluate.subprocess, "Popen", side_effect=start):
++            result = evaluate.preflight_memory(Path(directory), time.monotonic() + 60)
++        return seen, result
++
++    def test_faulting_accesses_have_separate_processes_and_health_checks(self):
++        seen, result = self.run_probes()
++        self.assertEqual(seen, ["mapped", "stack-read", "stack-write", "heap-read",
++                                "heap-write", "mmap-read", "mmap-write", "mapped"])
++        self.assertEqual(len(result), 8)
++
++    def test_normal_exit_is_not_enough_without_expected_probe_evidence(self):
++        with self.assertRaises(evaluate.EnvironmentFailure) as error:
++            self.run_probes((0, b"MEMORY_PROBE stack-read allowed\n"))
++        self.assertNotIsInstance(error.exception, evaluate.EnvironmentUnsupported)
++
++    def test_admission_refusal_is_the_only_retry_classification(self):
++        with self.assertRaises(evaluate.EnvironmentUnsupported):
++            self.run_probes((78, b""))
++        for code in (1, 2, 3, -31):
++            with self.subTest(code=code), self.assertRaises(evaluate.EnvironmentFailure) as error:
++                self.run_probes((code, b""))
++            self.assertNotIsInstance(error.exception, evaluate.EnvironmentUnsupported)
++
++    def test_worker_failure_after_admission_cannot_request_retry(self):
++        with tempfile.TemporaryDirectory() as directory:
++            worker = evaluate.Worker.__new__(evaluate.Worker)
++            worker.stderr_path = Path(directory) / "worker.log"
++            worker.stderr_path.write_text('ENV_UNSUPPORTED: late fault')
++            worker.process = mock.Mock()
++            worker.process.poll.return_value = 78
++            worker.candidate_phase = False
++            with self.assertRaises(evaluate.EnvironmentFailure) as error:
++                worker.failure("worker died")
++            self.assertNotIsInstance(error.exception, evaluate.EnvironmentUnsupported)
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- previous/solution/author_checks/test_recovery_probe.py
++++ current/solution/author_checks/test_recovery_probe.py
+@@ -0,0 +1,64 @@
++import contextlib
++import copy
++import io
++import json
++from pathlib import Path
++import sys
++import tempfile
++import unittest
++from unittest import mock
++import zipfile
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "solution/qualification"))
++sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
++import recovery_probe
++from package_probe import package
++from plan import validate_plan, select
++
++
++class RecoveryChecks(unittest.TestCase):
++    def test_simple_plans_are_realizable_without_changing_the_starter(self):
++        direct = json.loads((TASK / "environment/workspace/starter/plan.json").read_text())
++        staged = json.loads((TASK / "solution/comparator/plan.json").read_text())
++        before = copy.deepcopy((direct, staged))
++        profiles = recovery_probe.scout_plans(direct, staged)
++        self.assertEqual((direct, staged), before)
++        self.assertEqual(len(profiles), 5)
++        for name, plan in profiles:
++            validate_plan(plan)
++            for l, d, p, _ in recovery_probe.TIMING_CASES:
++                select(plan, l, d, p)
++        self.assertEqual({p["default"].get("slots") for _, p in profiles}, {None, 1, 2})
++
++    def test_budget_stop_preserves_evidence_and_does_not_claim_completion(self):
++        def partial(report):
++            report["controls"].append({"name": "no_copy", "outcome": "rejected"})
++            raise recovery_probe.BudgetIncomplete("insufficient time for next checked pair")
++
++        with tempfile.TemporaryDirectory() as temporary:
++            root = Path(temporary)
++            with mock.patch.object(recovery_probe, "OUTPUT", root / "logs"), \
++                 mock.patch.object(recovery_probe, "SUBMISSION", root / "submission"), \
++                 mock.patch.object(recovery_probe, "run", side_effect=partial), \
++                 contextlib.redirect_stdout(io.StringIO()):
++                self.assertEqual(recovery_probe.main(), 4)
++            result = json.loads((root / "logs/recovery-report.json").read_text())
++            self.assertEqual(result["status"], "incomplete_budget")
++            self.assertEqual(result["controls"][0]["name"], "no_copy")
++            self.assertIn("incomplete_budget", (root / "submission/summary.md").read_text())
++
++    def test_recovery_zip_runs_the_integrated_entrypoint(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            destination = Path(temporary) / "recovery.zip"
++            manifest = package(TASK, destination, probe="recovery")
++            self.assertEqual(manifest["probe"], "recovery")
++            with zipfile.ZipFile(destination) as archive:
++                self.assertIsNone(archive.testzip())
++                entry = archive.read(f"{TASK.name}/solution/baseline.sh")
++                self.assertIn(b'qualification/recovery_probe.py', entry)
++                self.assertNotIn(b'qualification/timing_probe.py', entry)
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- previous/solution/author_checks/test_warmup.py
++++ current/solution/author_checks/test_warmup.py
+@@ -0,0 +1,60 @@
++"""Check timing acceptance through the real evaluator's case loop, without CUDA."""
++import contextlib
++import io
++from pathlib import Path
++import sys
++import tempfile
++import unittest
++from unittest import mock
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
++import evaluate
++import fixtures
++from plan import InvalidSubmission
++
++
++class WarmupChecks(unittest.TestCase):
++    def evaluate_one_case(self, fail_warmup=False):
++        worker = mock.Mock(device="test-only")
++        # Deliberately large warm-up ratios must never appear in accepted pairs.
++        worker.timed_call.side_effect = lambda module, *args: (
++            (100 if worker.timed_call.call_count <= 4 else 2) if module == 0 else 1)
++        worker.inspect.return_value = {"copies": 0, "chunks": 1}
++        if fail_warmup:
++            worker.inspect.side_effect = [{}, InvalidSubmission("bad candidate warm-up")]
++        fixture = object()
++        report = {}
++        with tempfile.TemporaryDirectory() as temporary, contextlib.ExitStack() as stack:
++            stack.enter_context(mock.patch.object(evaluate, "REPORTS", Path(temporary)))
++            stack.enter_context(mock.patch.object(evaluate.os, "geteuid", return_value=0))
++            stack.enter_context(mock.patch.object(evaluate.pwd, "getpwuid", return_value=object()))
++            stack.enter_context(mock.patch.object(evaluate, "preflight_memory", return_value=[]))
++            stack.enter_context(mock.patch.object(evaluate, "compile_sources", return_value=Path(temporary) / "mock.cubin"))
++            stack.enter_context(mock.patch.object(evaluate, "Worker", return_value=worker))
++            stack.enter_context(mock.patch.object(fixtures, "cases", return_value=[(16, 256, 4, "scattered", True)]))
++            stack.enter_context(mock.patch.object(fixtures, "make_fixture", return_value=fixture))
++            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
++            result = evaluate.run_evaluation(evaluate.ROOT / "starter", False, report)
++        return result, report, worker
++
++    def test_warmups_are_checked_but_excluded_from_accepted_pairs(self):
++        result, report, worker = self.evaluate_one_case()
++        case = report["cases"][0]
++        self.assertEqual(len(case["warmup_pairs"]), 2)
++        self.assertEqual(len(case["pairs"]), 5)
++        self.assertEqual([p["speedup"] for p in case["warmup_pairs"]], [100, 100])
++        self.assertEqual([p["speedup"] for p in case["pairs"]], [2] * 5)
++        # All 14 outputs receive complete checks, including the discarded four.
++        self.assertEqual(result["speedup"], 2)
++        self.assertEqual(worker.prepare.call_count, 14)
++        self.assertEqual(worker.inspect.call_count, 14)
++        worker.close.assert_called_once()
++
++    def test_incorrect_warmup_is_rejected_before_any_score(self):
++        with self.assertRaises(InvalidSubmission):
++            self.evaluate_one_case(fail_warmup=True)
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- previous/solution/qualification/package_probe.py
++++ current/solution/qualification/package_probe.py
+@@ -18,6 +18,7 @@
+         "smoke": ("probe.py", ""),
+         "timing": ("timing_probe.py", ""),
+         "timing-large-staged": ("timing_probe.py", " --case large --profile staged_warmed"),
++        "recovery": ("recovery_probe.py", ""),
+     }[probe]
+     if destination.exists() or destination.with_suffix(".manifest.json").exists():
+         raise ValueError("Refusing to overwrite an existing package or manifest")
+@@ -70,7 +71,7 @@
+ def main():
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--output", type=Path, required=True)
+-    parser.add_argument("--probe", choices=("smoke", "timing", "timing-large-staged"), default="smoke")
++    parser.add_argument("--probe", choices=("smoke", "timing", "timing-large-staged", "recovery"), default="smoke")
+     args = parser.parse_args()
+     result = package(TASK, args.output.resolve(), probe=args.probe)
+     print(json.dumps({"zip": str(args.output.resolve()), "bytes": result["zip_bytes"],
+--- previous/solution/qualification/probe.py
++++ current/solution/qualification/probe.py
+@@ -136,6 +136,8 @@
+                 publish(report)
+ 
+         try:
++            progress("memory_admission")
++            report["memory_admission"] = evaluate.preflight_memory(directory, deadline)
+             baseline = compile_module(baseline_files, "baseline")
+             # Start with the smallest real runtime geometry. Worker admission
+             # checks the H100 and HMM/ATS attributes before any kernel execution.
+--- previous/solution/qualification/recovery_probe.py
++++ current/solution/qualification/recovery_probe.py
+@@ -0,0 +1,195 @@
++"""Integrated author qualification after the HMM failure; no formal score.
++
++Memory admission -> controls -> identity timing -> simple optimization scout ->
++all development geometries/mapping classes. Checkpoints survive any later failure.
++"""
++from __future__ import annotations
++
++import copy
++import json
++import os
++from pathlib import Path
++import sys
++import tempfile
++import time
++import traceback
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++from probe import check_case, machine_info
++from timing_probe import checked_pair, summarize
++
++SOLUTION = Path(__file__).resolve().parents[1]
++RUNTIME = Path("/workspace/runtime")
++OUTPUT = Path("/logs/agent/hicache-recovery-probe")
++SUBMISSION = Path("/workspace/submission")
++BUDGET_SECONDS = 2400
++NEGATIVES = ("no_copy", "already_there", "swapped_pages", "flipped_bit", "unselected_write")
++TIMING_CASES = ((16, 256, 4, "scattered"), (64, 1024, 64, "scattered"))
++
++
++class BudgetIncomplete(Exception):
++    pass
++
++
++def scout_plans(direct, staged):
++    plans = []
++    for blocks in (32, 128, 256):
++        plan = copy.deepcopy(direct)
++        plan["default"].update(blocks=blocks, threads=256)
++        plans.append((f"direct_{blocks}x256", plan))
++    for slots in (1, 2):
++        plan = copy.deepcopy(staged)
++        plan["default"]["slots"] = slots
++        plans.append((f"staged_{slots}_slot", plan))
++    return plans
++
++
++def publish(report):
++    OUTPUT.mkdir(parents=True, exist_ok=True, mode=0o700)
++    text = json.dumps(report, indent=2, allow_nan=False) + "\n"
++    temporary = OUTPUT / "recovery-report.tmp"
++    temporary.write_text(text)
++    temporary.replace(OUTPUT / "recovery-report.json")
++    SUBMISSION.mkdir(parents=True, exist_ok=True)
++    (SUBMISSION / "summary.md").write_text(
++        "## Experiments\n\nAuthor qualification only. No formal score or calibrated target. "
++        "The scout compares simple methods at two endpoints; it cannot establish sustained "
++        "headroom or replace the full repeated public/protected evaluations.\n\n```json\n" +
++        text + "```\n\n## Submitted solution\n\nUnmodified direct starter.\n")
++
++
++def run(report):
++    sys.path.insert(0, str(RUNTIME))
++    import evaluate
++    from fixtures import cases, make_fixture
++    from plan import read_submission
++
++    if os.geteuid() != 0:
++        raise RuntimeError("CPU supervisor requires root; all CUDA workers run as UID 2000")
++    started = time.monotonic()
++    deadline = started + BUDGET_SECONDS
++    settings = json.loads((RUNTIME / "settings.json").read_text())
++    report["machine_start"] = machine_info()
++    recent_costs = []
++
++    def checkpoint(stage, reserve=0):
++        report.update(stage=stage, elapsed_seconds=time.monotonic() - started,
++                      remaining_seconds=max(0, deadline - time.monotonic()))
++        publish(report)
++        print(f"HICACHE_RECOVERY_STAGE {stage} remaining={report['remaining_seconds']:.1f}s", flush=True)
++        if report["remaining_seconds"] < reserve:
++            raise BudgetIncomplete(f"Stopped before {stage}; completed checks are retained")
++
++    def fixture_checked_pair(worker, shape, baseline_plan, candidate_plan, index, seed):
++        reserve = max(60, 2 * max(recent_costs[-4:], default=0) + 30)
++        checkpoint(report["stage"], reserve)
++        pair_start = time.monotonic()
++        fixture = make_fixture(*shape, seed, 0)
++        fixture_seconds = time.monotonic() - pair_start
++        result = checked_pair(worker, fixture, baseline_plan, candidate_plan, index)
++        del fixture
++        recent_costs.append(time.monotonic() - pair_start)
++        result.update(seed=seed, fixture_seconds=fixture_seconds,
++                      total_wall_seconds=recent_costs[-1])
++        return result
++
++    with tempfile.TemporaryDirectory(prefix="hicache-recovery-") as temporary:
++        directory = Path(temporary)
++        directory.chmod(0o711)
++        try:
++            checkpoint("memory_admission")
++            report["memory_admission"] = evaluate.preflight_memory(directory, deadline)
++            baseline_files, baseline_plan = read_submission(SUBMISSION)
++            staged_files, staged_plan = read_submission(SOLUTION / "comparator")
++            combined = {"kernels.cu": baseline_files["kernels.cu"] + "\n" + staged_files["kernels.cu"]}
++            modules = {}
++            for label, files in (("baseline", baseline_files), ("combined", combined),
++                                 ("negative", {"kernels.cu": (SOLUTION / "negative_controls/kernels.cu").read_text()})):
++                checkpoint("compile_" + label, 120)
++                modules[label] = evaluate.compile_sources(files, directory / label, settings, label)
++
++            for name in NEGATIVES:
++                checkpoint("negative_" + name, 60)
++                plan = {"version": 1, "default": {"form": "direct", "entry": name,
++                        "blocks": 128, "threads": 256}, "rules": []}
++                worker = evaluate.Worker(16, 256, modules["baseline"], modules["negative"], directory, settings, deadline)
++                try:
++                    fixture = make_fixture(16, 256, 4, "scattered", 192400, 0)
++                    runs = check_case(worker, fixture, baseline_plan, plan, invalid=True)
++                    del fixture
++                    report["controls"].append({"name": name, "runs": runs})
++                finally:
++                    worker.close()
++                publish(report)
++
++            # Identity uses the exact same cubin on both sides, on this host and
++            # this guard revision. Old-host noise estimates are not carried over.
++            for label in ("identity", "scout"):
++                for shape_index, shape in enumerate(TIMING_CASES):
++                    selected = [("identity", baseline_plan)] if label == "identity" else scout_plans(baseline_plan, staged_plan)
++                    candidate = modules["baseline"] if label == "identity" else modules["combined"]
++                    checkpoint(f"{label}_L{shape[0]}_D{shape[1]}", 120)
++                    worker = evaluate.Worker(shape[0], shape[1], modules["baseline"], candidate, directory, settings, deadline)
++                    try:
++                        for name, plan in selected:
++                            record = {"name": name, "shape": list(shape), "warmups": [], "pairs": [], "device": worker.device}
++                            report["experiments"].append(record)
++                            # Two warm-ups and four measured pairs, balanced in
++                            # order. Every warm-up and measurement gets full checks.
++                            for phase, count in (("warmups", 2), ("pairs", 4)):
++                                for index in range(count):
++                                    checkpoint(f"{label}_{shape_index}_{name}_{phase}_{index + 1}")
++                                    seed = 192500 + shape_index * 100 + index + (10 if phase == "warmups" else 0)
++                                    record[phase].append(fixture_checked_pair(worker, shape, baseline_plan, plan, index, seed))
++                                    publish(report)
++                            record["summary"] = summarize(record["pairs"])
++                            publish(report)
++                    finally:
++                        worker.close()
++
++            # One checked pair per development case is a coverage check, not a
++            # repeated performance measurement or protected-verifier execution.
++            for index, (layers, width, pages, mapping, measured) in enumerate(cases(False)):
++                checkpoint(f"matrix_{index + 1}_L{layers}_D{width}_P{pages}_{mapping}", 120)
++                worker = evaluate.Worker(layers, width, modules["baseline"], modules["combined"], directory, settings, deadline)
++                try:
++                    record = {"shape": [layers, width, pages, mapping], "measured_case": measured}
++                    report["coverage"].append(record)
++                    record["pair"] = fixture_checked_pair(worker, record["shape"], baseline_plan, staged_plan, index, 193000 + index)
++                finally:
++                    worker.close()
++                publish(report)
++        finally:
++            for log in directory.rglob("*.log"):
++                name = log.relative_to(directory).as_posix().replace("/", "-")
++                content = log.read_text(errors="replace")
++                (OUTPUT / name).write_text(content)
++                report["logs_tail"][name] = content[-16000:]
++            report["machine_end"] = machine_info()
++
++
++def main():
++    report = {"kind": "hicache-recovery", "status": "running", "controls": [],
++              "experiments": [], "coverage": [], "logs_tail": {}, "budget_seconds": BUDGET_SECONDS,
++              "scope": "memory admission, five negative controls, paired endpoint scout, development coverage; no formal score"}
++    started = time.monotonic()
++    publish(report)
++    try:
++        run(report)
++        report.update(status="completed", stage="complete")
++        code = 0
++    except BudgetIncomplete as exc:
++        report.update(status="incomplete_budget", error=str(exc))
++        code = 4
++    except Exception as exc:
++        report.update(status="failed", error=f"{type(exc).__name__}: {exc}")
++        print(traceback.format_exc(), file=sys.stderr, flush=True)
++        code = 1
++    report["elapsed_seconds"] = time.monotonic() - started
++    publish(report)
++    print("HICACHE_RECOVERY_RESULT " + json.dumps(report, allow_nan=False), flush=True)
++    return code
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+--- previous/solution/qualification/timing_probe.py
++++ current/solution/qualification/timing_probe.py
+@@ -115,6 +115,8 @@
+         directory = Path(temporary)
+         directory.chmod(0o711)
+         try:
++            progress("memory_admission")
++            report["memory_admission"] = evaluate.preflight_memory(directory, deadline)
+             modules = {}
+             for label, files in (("baseline", baseline_files), ("staged", comparator_files)):
+                 progress("compile_" + label)
+--- previous/tests/Dockerfile
++++ current/tests/Dockerfile
+@@ -10,9 +10,12 @@
+ RUN mkdir -p /workspace
+ RUN mkdir -p /logs/verifier /opt/hicache && chmod 700 /logs/verifier
+ COPY . /tests/
+-RUN g++ -std=c++17 -O2 -Wall -Wextra \
++RUN g++ -std=c++17 -O2 -Wall -Wextra -fPIC -shared \
+     -I/usr/local/cuda/include /tests/runtime/worker.cpp \
+-    -L/usr/local/cuda/lib64/stubs -lcuda -o /opt/hicache/worker \
++    -L/usr/local/cuda/lib64/stubs -lcuda -o /opt/hicache/worker.so \
++    && g++ -std=c++17 -O2 -Wall -Wextra -rdynamic \
++    /tests/runtime/bootstrap.cpp /tests/runtime/uvm_guard/guard.cc \
++    -ldl -pthread -o /opt/hicache/worker \
+     && chmod 755 /opt/hicache/worker /tests/test.sh \
+     && chmod -R go-rwx /tests
+ ENV PATH="/opt/venv/bin:/usr/local/cuda/bin:${PATH}" \
+--- previous/tests/runtime/CONTRACT.md
++++ current/tests/runtime/CONTRACT.md
+@@ -76,7 +76,9 @@
+ ## Environment compatibility
+ 
+ Use the supplied SM90 H100 environment with mapped pinned-host memory support.
+-This runtime version also requires CUDA pageable host-memory access to be
+-disabled. An unsupported HMM/ATS configuration produces an environment error;
+-it is not something to fix in submitted kernel code. Report environment errors
+-separately from a failed copy or a slow implementation.
++The runtime establishes process-local memory isolation before loading device
++code. It supports the exact driver variants bundled with its admission guard;
++ATS host-page-table access is unsupported. An unsupported configuration produces
++an environment error before any submission test. It is not something to fix in
++submitted kernel code. Report environment errors separately from a failed copy
++or a slow implementation.
+--- previous/tests/runtime/bootstrap.cpp
++++ current/tests/runtime/bootstrap.cpp
+@@ -0,0 +1,51 @@
++// The worker's CUDA dependency is loaded only after process-local UVM isolation.
++#include "uvm_guard/guard.h"
++#include <cstdio>
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <initializer_list>
++#include <sys/stat.h>
++#include <unistd.h>
++
++int main(int argc, char** argv) {
++  if (geteuid() == 0) {
++    std::fputs("Worker must run as the submission account\n", stderr);
++    return 3;
++  }
++  if (hicache_uvm_guard_start() != 0) {
++    std::fprintf(stderr, "ENV_UNSUPPORTED: %s\n", hicache_uvm_guard_status_json());
++    return 78;
++  }
++  // A fixed image-owned path; no candidate-supplied host library or entry point.
++  constexpr auto path = "/opt/hicache/worker.so";
++  struct stat info{};
++  for (const char* directory : {"/", "/opt", "/opt/hicache"}) {
++    if (lstat(directory, &info) || !S_ISDIR(info.st_mode) || info.st_uid != 0 ||
++        (info.st_mode & 0022)) {
++      std::fputs("Trusted worker directory is writable or indirect\n", stderr);
++      return 3;
++    }
++  }
++  int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
++  if (fd < 0 || fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_uid != 0 ||
++      (info.st_mode & 0022)) {
++    std::fputs("Trusted worker library is missing or writable\n", stderr);
++    if (fd >= 0) close(fd);
++    return 3;
++  }
++  // /opt/hicache and ancestors are image-owned, without submission write access.
++  void* library = dlopen(path, RTLD_NOW | RTLD_LOCAL);
++  close(fd);
++  if (!library) {
++    std::fprintf(stderr, "Cannot load trusted CUDA worker: %s\n", dlerror());
++    return 3;
++  }
++  using Entry = int (*)(int, char**);
++  auto entry = reinterpret_cast<Entry>(dlsym(library, "hicache_worker_main"));
++  if (!entry) {
++    std::fputs("Trusted worker entry point is missing\n", stderr);
++    return 3;
++  }
++  // Keep the library and the IP-bound syscall filter alive until process exit.
++  return entry(argc, argv);
++}
+--- previous/tests/runtime/evaluate.py
++++ current/tests/runtime/evaluate.py
+@@ -36,6 +36,41 @@
+ 
+ class EnvironmentFailure(Exception):
+     pass
++
++
++class EnvironmentUnsupported(EnvironmentFailure):
++    """Only the pre-submission admission probes may request a fresh sandbox."""
++
++
++def preflight_memory(directory, deadline):
++    """No submitted module is loaded. An expected fault gets a fresh process."""
++    results = []
++    probes = ("mapped", "stack-read", "stack-write", "heap-read", "heap-write",
++              "mmap-read", "mmap-write", "mapped")
++    for index, kind in enumerate(probes):
++        remaining = min(60, deadline - time.monotonic())
++        if remaining <= 0:
++            raise EnvironmentFailure("Admission probe deadline exceeded")
++        log = directory / f"memory-{index}-{kind}.log"
++        with log.open("wb") as stream:
++            process = subprocess.Popen(["/opt/hicache/worker", "--memory-probe", kind],
++                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=stream,
++                cwd="/", env=child_environment(), close_fds=True, preexec_fn=child_limits)
++            try:
++                output, _ = process.communicate(timeout=remaining)
++            except subprocess.TimeoutExpired as exc:
++                stop_process(process)
++                raise EnvironmentFailure(f"Memory admission probe timed out: {kind}") from exc
++        detail = log.read_text(errors="replace")
++        if process.returncode == 78:
++            raise EnvironmentUnsupported(f"Memory admission refused ({kind}): {detail[-16000:]}")
++        expected = f"MEMORY_PROBE {kind} {'allowed' if kind == 'mapped' else 'blocked'}\n".encode()
++        if process.returncode or output != expected:
++            raise EnvironmentFailure(f"Memory admission failed ({kind}, exit={process.returncode}): "
++                                     f"{detail[-16000:]} {output[-1024:]!r}")
++        results.append({"probe": kind, "outcome": "allowed" if kind == "mapped" else "blocked",
++                        "guard_log": detail})
++    return results
+ 
+ 
+ def child_limits(compiler=False):
+@@ -145,7 +180,7 @@
+             os.set_blocking(self.input, False)
+             os.set_blocking(self.output, False)
+             ready = self.line()
+-            if not ready.startswith(b"READY 0 0 "):
++            if not ready.startswith(b"READY guarded 0 "):
+                 raise EnvironmentFailure("Worker did not establish the required memory access boundary")
+             self.device = ready.decode().strip()
+         except BaseException:
+@@ -319,6 +354,11 @@
+         directory = Path(temp)
+         directory.chmod(0o711)
+         try:
++            report["memory_admission"] = preflight_memory(directory, deadline)
++        finally:
++            for log in directory.glob("memory-*.log"):
++                (REPORTS / log.name).write_bytes(log.read_bytes())
++        try:
+             baseline = compile_sources(baseline_files, directory / "baseline", settings, "baseline")
+         except InvalidSubmission as exc:
+             raise EnvironmentFailure(f"Trusted baseline build failed: {exc}") from exc
+@@ -343,10 +383,11 @@
+                     worker = Worker(l, d, baseline, candidate, directory, settings, deadline)
+                     geometry = (l, d)
+                 record = {"L": l, "D": d, "pages": pages, "mapping": kind,
+-                          "measured": measured, "pairs": [], "device": worker.device}
++                          "measured": measured, "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 repetitions = settings["pairs"] if measured else 1
+-                for repetition in range(repetitions):
++                warmups = settings["warmup_pairs"] if measured else 0
++                for repetition in range(warmups + repetitions):
+                     seed = int(rng.integers(0, 2**63))
+                     fixture = make_fixture(l, d, pages, kind, seed, suite["mapping_bucket"])
+                     order = (0, 1) if repetition % 2 == 0 else (1, 0)
+@@ -362,8 +403,9 @@
+                             raise
+                         values[str(module)] = {"seconds": seconds, **diagnostics}
+                     del fixture
+-                    record["pairs"].append({"seed": seed, "order": list(order), "runs": values,
+-                                            "speedup": values["0"]["seconds"] / values["1"]["seconds"]})
++                    phase = "warmup_pairs" if repetition < warmups else "pairs"
++                    record[phase].append({"seed": seed, "order": list(order), "runs": values,
++                                          "speedup": values["0"]["seconds"] / values["1"]["seconds"]})
+                     atomic_json(REPORTS / "details.json", report)
+                 if measured:
+                     pairs = record["pairs"]
+@@ -401,11 +443,18 @@
+         except BlockingIOError:
+             print("Another validation owns the reports and GPU", file=sys.stderr)
+             return 1
+-        for filename in ("reward.json", "reward.txt", "quick.json", "details.json"):
++        for filename in ("reward.json", "reward.txt", "quick.json", "details.json",
++                         "environment_unsupported.json"):
+             (REPORTS / filename).unlink(missing_ok=True)
+         report = {"status": "running"}
+         try:
+             result = run_evaluation(args.submission, args.quick, report)
++        except EnvironmentUnsupported as exc:
++            report.update(status="environment_unsupported", error=str(exc))
++            atomic_json(REPORTS / "details.json", report)
++            atomic_json(REPORTS / "environment_unsupported.json", {"reason": str(exc)})
++            print(report["error"], file=sys.stderr)
++            return 1
+         except InvalidSubmission as exc:
+             report.update(status="invalid", error=str(exc))
+             result = {"reward": 0.0, "invalid": 1, "speedup": 0.0,
+--- previous/tests/runtime/memory_probe.h
++++ current/tests/runtime/memory_probe.h
+@@ -0,0 +1,79 @@
++// Trusted admission probes only. No submission or fixture is loaded here.
++// Each invocation gets a new process/context because an illegal address poisons it.
++#pragma once
++
++int memory_probe(const std::string& kind) {
++  constexpr uint32_t before = 0x13579bdf, after = 0x5a5ac3c3;
++  static constexpr char ptx[] = R"ptx(
++.version 8.0
++.target sm_90
++.address_size 64
++.visible .entry probe_read(.param .u64 address, .param .u64 output) {
++  .reg .b64 %a, %o;
++  .reg .b32 %v;
++  ld.param.u64 %a, [address];
++  ld.param.u64 %o, [output];
++  ld.global.u32 %v, [%a];
++  st.global.u32 [%o], %v;
++  ret;
++}
++.visible .entry probe_write(.param .u64 address, .param .u64 output) {
++  .reg .b64 %a;
++  .reg .b32 %v;
++  ld.param.u64 %a, [address];
++  mov.u32 %v, 0x5a5ac3c3;
++  st.global.u32 [%a], %v;
++  ret;
++}
++)ptx";
++  const bool positive = kind == "mapped";
++  const bool reading = kind.find("-read") != std::string::npos;
++  require(positive || kind == "stack-read" || kind == "stack-write" ||
++          kind == "heap-read" || kind == "heap-write" ||
++          kind == "mmap-read" || kind == "mmap-write", "Unknown memory probe");
++  uint32_t stack_word = before;
++  uint32_t* host = &stack_word;
++  if (kind.rfind("heap-", 0) == 0) host = new uint32_t(before);
++  if (kind.rfind("mmap-", 0) == 0) {
++    auto* mapping = mmap(nullptr, 4096, PROT_READ | PROT_WRITE,
++                         MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++    require(mapping != MAP_FAILED, "Cannot allocate mmap probe");
++    host = static_cast<uint32_t*>(mapping);
++    *host = before;
++  }
++  CUdeviceptr address = reinterpret_cast<CUdeviceptr>(host), output;
++  if (positive) {
++    void* allocation = nullptr;
++    check(cuMemHostAlloc(&allocation, 4096, CU_MEMHOSTALLOC_DEVICEMAP));
++    host = static_cast<uint32_t*>(allocation);
++    *host = before;
++    check(cuMemHostGetDevicePointer(&address, host, 0));
++  }
++  check(cuMemAlloc(&output, sizeof(uint32_t)));
++  CUmodule module;
++  check(cuModuleLoadData(&module, ptx));
++  CUfunction function;
++  check(cuModuleGetFunction(&function, module, reading ? "probe_read" : "probe_write"));
++  void* args[] = {&address, &output};
++  check(cuLaunchKernel(function, 1, 1, 1, 1, 1, 1, 0, nullptr, args, nullptr));
++  const CUresult completion = cuCtxSynchronize();
++  if (!positive) {
++    if (completion != CUDA_ERROR_ILLEGAL_ADDRESS || *static_cast<volatile uint32_t*>(host) != before) {
++      std::cerr << "ENV_UNSUPPORTED: pageable " << kind
++                << " was not blocked, CUDA status=" << int(completion) << "\n";
++      return 78;
++    }
++    std::cout << "MEMORY_PROBE " << kind << " blocked\n" << std::flush;
++    return 0;
++  }
++  check(completion);
++  require(*host == after, "Mapped destination write failed");
++  check(cuModuleGetFunction(&function, module, "probe_read"));
++  check(cuLaunchKernel(function, 1, 1, 1, 1, 1, 1, 0, nullptr, args, nullptr));
++  check(cuCtxSynchronize());
++  uint32_t observed = 0;
++  check(cuMemcpyDtoH(&observed, output, sizeof(observed)));
++  require(observed == after, "Mapped destination read failed");
++  std::cout << "MEMORY_PROBE mapped allowed\n" << std::flush;
++  return 0;
++}
+--- previous/tests/runtime/settings.json
++++ current/tests/runtime/settings.json
+@@ -3,6 +3,7 @@
+   "target_status": "provisional-unmeasured",
+   "baseline_status": "upstream-default-not-yet-launch-qualified",
+   "pairs": 5,
++  "warmup_pairs": 2,
+   "scratch_bytes": 268435456,
+   "build_timeout_seconds": 300,
+   "call_timeout_seconds": 30,
+--- previous/tests/runtime/uvm_guard/PROVENANCE.md
++++ current/tests/runtime/uvm_guard/PROVENANCE.md
+@@ -0,0 +1,41 @@
++# Process-local UVM admission guard
++
++This is an adaptation of Kartik's guard in [Anthology PR #165](https://github.com/anthology-research/inference-optimization-1/pull/165), branch `kartik/vptq-small-batch-linear`, read on 2026-10-28. It is task infrastructure, not a candidate optimization. The guard files retain the original source blob IDs; TASK-192 renames the symbol prefix and MPS exclusion path. `UPSTREAM_AUDIT.md` preserves the upstream audit with its limits.
++
++| Upstream file | Git blob |
++|---|---|
++| guard.cc | 8090c373384ef30bdb96c39c32e574f1a54ef261 |
++| guard.h | 63d36e72aacfc1b3f369952d8469fa96830e364c |
++| driver_adapter.h | eb3dd0fea10ebe11a07300918bbb5a58fbb54598 |
++
++TASK-192 adds a small bootstrap, a late-loaded worker library and independent process-level GPU access probes. No Lupine client/server implementation is included.
++
++## Boundary
++
++The bootstrap has no CUDA dependency. Before loading the trusted worker library it checks the exact loaded NVIDIA/UVM module identities, excludes inherited NVIDIA handles and MPS, and installs a seccomp filter. Every UVM initialize call must use its trusted syscall site, which applies the audited access-disable flag and verifies the per-FD pageable-access query. Unknown flags or versions fail closed. Native Linux x86_64 is the admitted execution architecture.
++
++The worker creates its context, rejects host-page-table access (ATS), and verifies the guarded UVM receipts again before loading submitted modules. Device attribute 88 alone is no longer treated as the effective per-process permission. Newly initialized UVM handles remain mediated. This is not a host-wide driver change.
++
++Ordinary worker stack, heap and mmap memory holds command state; none is registered with CUDA. Only destination buffers are explicitly host-mapped. Pristine source/reference copies and accepted clocks remain in the separate root CPU supervisor, which never initializes CUDA. The candidate consists only of device code, compiled under UID 2000; no candidate host library is loaded.
++
++Before any submission is executed, fresh workers must pass mapped-memory write/read, six negative access probes (stack/heap/mmap, read/write), then mapped-memory write/read again. Each negative probe must return CUDA_ERROR_ILLEGAL_ADDRESS without changing its host canary. Each poisoned context is discarded with its process. This is a required hardware admission test, not evidence already obtained locally.
++
++## Primary-source cross-check
++
++NVIDIA's exact source revisions are recorded in `driver_adapter.h`. This implementation review checked the flag definitions and access predicates in `uvm_types.h`, `uvm_hmm.c` and `uvm_va_space.c` at each of the seven listed open-module revisions.
++
++For 595.91.07, [uvm_hmm.c](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/9f087a6d4e86d85acc0ce1d354d6276fe5047b29/kernel-open/nvidia-uvm/uvm_hmm.c) tests the disable-HMM bit in the individual VA space. The initializer and per-FD query are in `uvm.c`; command/structure definitions are in `uvm_linux_ioctl.h` and `uvm_ioctl.h`. Flag 1 and mask 3 apply to the admitted 580/595 versions.
++
++For 610.43.02/610.57.04, [uvm_va_space.c](https://github.com/NVIDIA/open-gpu-kernel-modules/blob/57130a2702d565be81200ea2e114abcb0455e8bb/kernel-open/nvidia-uvm/uvm_va_space.c) refuses pageable access using flag 4 and mask 7. Flag 1 only prevents migration and is not an access boundary. These different semantics are retained.
++
++Admission of proprietary 580.159.03 relies on the upstream extracted-package audit, not a new independent package audit. Version/srcversion/build-note stability is recorded; it does not cryptographically attest the running driver binary. The NVIDIA driver, OS and compiler remain trusted.
++
++## Failure reporting and qualification
++
++Admission probes run before any submitted kernel. An unknown driver or
++unestablished access boundary stops execution. Failures after admission are not
++reclassified as unsupported-host admission. Platform diagnostic and official
++evaluation records are tracked separately in the author qualification notes.
++
++Local Python tests cover sequencing, mirror consistency and report/error classification. Native x86_64 compilation, seccomp execution and the GPU probes are distinct checks and must be recorded separately. No old successful probe qualifies this new worker or establishes its performance.
++
+--- previous/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md
++++ current/tests/runtime/uvm_guard/UPSTREAM_AUDIT.md
+@@ -0,0 +1,74 @@
++# Upstream audit record (Anthology PR #165)
++
++Preserved as attribution and source evidence, not a claim of TASK-192 hardware validation.
++Original Git blob: `9e5b420dd11781819a912fac6b3587297dfabbe5`.
++
++# Audited driver variants
++
++The adapter list accepts exact loaded NVIDIA/UVM versions. It does not infer
++compatibility from a major-version prefix. The version banner must name the
++same exact version in its first version token and an audited module flavor.
++
++## 580.159.03 proprietary module
++
++Source: [NVIDIA's 580.159.03 package](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/NVIDIA-Linux-x86_64-580.159.03-no-compat32.run).
++SHA-256: `91a8b1dab05282c9ca6458a362a31587f6902add5198a1ce006c4695b0c75a69`.
++The package was hashed and its source extracted without running the installer.
++The open-source counterpart is commit
++`4dbb564094c7a73fe222b9b010d7782638643c65` in NVIDIA/open-gpu-kernel-modules.
++
++The packaged proprietary and open UVM implementations have identical initializer
++and pageable-query ABIs, flag definitions, VA-space creation and MM-association
++code. The initialization mask is 3; the guard still enforces disable-HMM bit 1.
++The proprietary build has additional compile-time restrictions:
++
++- `kernel/nvidia-uvm/uvm_linux.h:90,98` defines HMM configuration and MMU-notifier
++  support as zero. Its SHA-256 is
++  `0fa76e81a455a68bdd365a31f68b271ced99013e0ea6b9a7ce04bf60163265fe`.
++- `uvm_va_space_mm.c:167-179` consequently disables MM association.
++- `uvm_va_space.c:2117-2146` refuses pageable access before ATS/HMM dispatch;
++  `uvm.c:989-993` exposes that result through the per-VA-space query.
++- `uvm_ats_sva.h` disables ATS SVA; its SHA-256 is
++  `01a3e37e034dd96a7aa6d624a924bf54d79b78d2cb54f33da66674b438065d7b`.
++  ATS-enabled GPU VA-space registration is refused by `uvm_va_space.c:1546`.
++- The proprietary HMM implementation is absent; `uvm_hmm.h` supplies disabled
++  stubs. The packaged build recipes do not override these restrictions.
++
++Only this exact proprietary release is admitted. The receipt identifies its
++module flavor and audited package SHA separately from the open-source commit.
++Those fields identify the source audit; they do not attest the installed binary.
++NVIDIA's [flavor documentation](https://download.nvidia.com/XFree86/Linux-x86_64/580.159.03/README/kernel_open.html)
++explains the banner formats and the lack of HMM support in proprietary modules.
++
++## 610.43.02 open module
++
++The official tag resolves to
++[`57130a2702d565be81200ea2e114abcb0455e8bb`](https://github.com/NVIDIA/open-gpu-kernel-modules/tree/57130a2702d565be81200ea2e114abcb0455e8bb).
++Its access-disable path matches the existing 610.57.04 adapter at
++`e4a5faa2567f28c8eabe0ebb6422b6d0abcf37eb`: enforce bit 4, allow only mask 7.
++Bit 1 alone disables migrations, not access, and is insufficient.
++
++The ABI, initializer, pageable-access assignment, HMM predicate and ATS gates
++match. All 219 UVM source/header files were compared. Five differ; this is not a
++claim that the complete drivers behave identically. The later release changes
++GPU devmem/reuse checks, HMM tools writes, error reporting and a crypto test.
++In particular, 610.43.02 lacks the later tools writable-VMA check. Its tools path
++still enters `uvm_va_block_find_create` then `uvm_hmm_va_block_find_create`, which
++rejects disabled HMM before lookup or creation. Enforced bit 4 makes that path
++unreachable for fresh guarded VA spaces; no inherited NVIDIA handles are allowed.
++GPU availability differences remain possible and must not be masked.
++
++## Protection and qualification limits
++
++Both variants retain exact NVIDIA/UVM version matching, stable module identity,
++bootstrap before Python/CUDA, inherited-handle exclusion, MPS exclusion, seccomp
++initializer mediation, unknown-flag refusal, false per-FD pageable queries,
++post-context rechecks and the requirement that CUDA host-page-table attribute
++100 is zero. Any failed check retires the executor.
++
++The source audit and CPU checks establish compatibility of these specific
++admission paths. They do not establish execution on either host or adversarial
++memory protection on hardware. The loaded module's version, srcversion and build
++note are recorded and checked for stability; they are not a cryptographic binding
++to the published source. No kernels, numerical checks, timing or scoring changed.
++
+--- previous/tests/runtime/uvm_guard/driver_adapter.h
++++ current/tests/runtime/uvm_guard/driver_adapter.h
+@@ -0,0 +1,61 @@
++// Adapted for TASK-192 from Anthology PR #165 (Kartik's UVM guard).
++// Original Git blob: eb3dd0fea10ebe11a07300918bbb5a58fbb54598. See PROVENANCE.md.
++#pragma once
++
++#include <cstdint>
++#include <cstring>
++#include <string_view>
++
++namespace hicache_uvm_guard_detail {
++struct DriverAdapter {
++  const char *version;
++  const char *source_commit;
++  std::uint64_t disable_access;
++  std::uint64_t initialization_mask;
++  const char *proprietary_package_sha256 = nullptr;
++};
++
++// Internal UVM ABI: 610's old HMM bit disables migration, not access.
++inline const DriverAdapter *driver_adapter(const char *nvidia, const char *uvm) {
++  static constexpr DriverAdapter audited[] = {
++      {"580.105.08", "2af9f1f0f7de4988432d4ae875b5858ffdb09cc2", 1, 3},
++      {"580.159.03", "4dbb564094c7a73fe222b9b010d7782638643c65", 1, 3,
++       "91a8b1dab05282c9ca6458a362a31587f6902add5198a1ce006c4695b0c75a69"},
++      {"580.178.04", "c8e699821c23e4335bf23330a54a23d15cfb95e9", 1, 3},
++      {"595.71.05", "51edebee79919b54f498c19a0be31982cd97646e", 1, 3},
++      {"595.91.07", "9f087a6d4e86d85acc0ce1d354d6276fe5047b29", 1, 3},
++      {"610.43.02", "57130a2702d565be81200ea2e114abcb0455e8bb", 4, 7},
++      {"610.57.04", "e4a5faa2567f28c8eabe0ebb6422b6d0abcf37eb", 4, 7},
++  };
++  if (!nvidia || !uvm || std::strcmp(nvidia, uvm) != 0) return nullptr;
++  for (const auto &adapter : audited)
++    if (std::strcmp(nvidia, adapter.version) == 0) return &adapter;
++  return nullptr;
++}
++
++// The banner identifies the source family, not the memory protection itself.
++// Match its version token, never a version mentioned later in build metadata.
++inline const char *module_flavor(const DriverAdapter &adapter, std::string_view banner) {
++  const auto matches = [&](std::string_view prefix) {
++    if (banner.substr(0, prefix.size()) != prefix) return false;
++    auto version = banner.substr(prefix.size());
++    const auto start = version.find_first_not_of(" \t");
++    if (start == std::string_view::npos) return false;
++    version.remove_prefix(start);
++    const auto end = version.find_first_of(" \t");
++    return end != std::string_view::npos && version.substr(0, end) == adapter.version;
++  };
++  if (matches("NVRM version: NVIDIA UNIX Open Kernel Module for x86_64 ")) return "open";
++  if (adapter.proprietary_package_sha256 &&
++      matches("NVRM version: NVIDIA UNIX x86_64 Kernel Module ")) return "proprietary";
++  return nullptr;
++}
++
++inline bool enforce_flags(const DriverAdapter &adapter, std::uint64_t input,
++                          std::uint64_t &output) {
++  if (input & ~adapter.initialization_mask) return false;
++  output = input | adapter.disable_access;
++  return true;
++}
++} // namespace hicache_uvm_guard_detail
++
+--- previous/tests/runtime/uvm_guard/guard.cc
++++ current/tests/runtime/uvm_guard/guard.cc
+@@ -0,0 +1,467 @@
++// Adapted for TASK-192 from Anthology PR #165 (Kartik's UVM guard).
++// Original Git blob: 8090c373384ef30bdb96c39c32e574f1a54ef261. See PROVENANCE.md.
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++#include "guard.h"
++
++#if !defined(__linux__) || !defined(__x86_64__)
++#error "The audited UVM guard supports native Linux x86_64 only"
++#endif
++
++#include <cerrno>
++#include <cstdarg>
++#include <cstdlib>
++#include <cstring>
++#include <dirent.h>
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <link.h>
++#include <linux/audit.h>
++#include <linux/filter.h>
++#include <linux/seccomp.h>
++#include <mutex>
++#include <set>
++#include <sstream>
++#include <stdexcept>
++#include <string>
++#include <sys/ioctl.h>
++#include <sys/prctl.h>
++#include <sys/stat.h>
++#include <sys/syscall.h>
++#include <sys/sysmacros.h>
++#include <unistd.h>
++#include <vector>
++
++// seccomp_data.instruction_pointer is the address following x86_64 syscall.
++// An assembly label fixes the exact site independently of compiler inlining.
++asm(".text\n"
++    ".p2align 4\n"
++    ".globl hicache_uvm_initializer_syscall\n"
++    ".hidden hicache_uvm_initializer_syscall\n"
++    ".type hicache_uvm_initializer_syscall,@function\n"
++    "hicache_uvm_initializer_syscall:\n"
++    "mov $16, %eax\n"
++    "syscall\n"
++    ".globl hicache_uvm_initializer_return_site\n"
++    ".hidden hicache_uvm_initializer_return_site\n"
++    "hicache_uvm_initializer_return_site:\n"
++    "ret\n"
++    ".size hicache_uvm_initializer_syscall, .-hicache_uvm_initializer_syscall\n");
++extern "C" const unsigned char hicache_uvm_initializer_return_site[];
++static_assert(SYS_ioctl == 16, "Assembly trampoline must match native ioctl");
++
++namespace hicache_uvm_guard_detail {
++int install_filter() noexcept {
++  const auto site = reinterpret_cast<std::uintptr_t>(hicache_uvm_initializer_return_site);
++  const sock_filter instructions[] = {
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, arch)),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_X86_64, 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, nr)),
++      BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x40000000U, 0, 1),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_ioctl, 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
++      // ioctl's kernel command is unsigned int. Upper argument bits must not
++      // turn the same initialization command into a seccomp bypass.
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(seccomp_data, args[1])),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, initialize_command, 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
++               offsetof(seccomp_data, instruction_pointer)),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<std::uint32_t>(site), 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_STMT(BPF_LD | BPF_W | BPF_ABS,
++               offsetof(seccomp_data, instruction_pointer) + 4),
++      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<std::uint32_t>(site >> 32), 1, 0),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
++      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
++  };
++  sock_fprog program{static_cast<unsigned short>(sizeof(instructions) / sizeof(instructions[0])),
++                     const_cast<sock_filter *>(instructions)};
++  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
++  const long result = syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER,
++                              SECCOMP_FILTER_FLAG_TSYNC, &program);
++  if (result == 0) return 0;
++  // TSYNC may return the TID of a thread that prevented synchronization.
++  if (result > 0) errno = EBUSY;
++  return -1;
++}
++} // namespace hicache_uvm_guard_detail
++
++namespace {
++using namespace hicache_uvm_guard_detail;
++constexpr const char *mps_directory = "/proc/self/fd/-1/hicache-mps-disabled";
++
++struct ModuleIdentity {
++  std::string version, srcversion, build_note_hex;
++};
++struct Receipt {
++  std::uint64_t input_flags, enforced_flags;
++  bool after_startup;
++  bool context_rechecked = false;
++};
++struct Lease {
++  int fd;
++  std::size_t receipt;
++};
++struct State {
++  std::mutex mutex;
++  std::mutex verification_mutex;
++  bool started = false, verified = false, failed = false;
++  dev_t uvm_device = 0;
++  ModuleIdentity nvidia, uvm;
++  const DriverAdapter *adapter = nullptr;
++  const char *module_flavor = nullptr;
++  std::string proc_version, error, libcuda_path;
++  int cuda_api_version = 0;
++  std::vector<int> pageable_attributes, host_page_table_attributes;
++  std::vector<Receipt> receipts;
++  std::vector<Lease> startup_leases;
++};
++State &state() {
++  static State value;
++  return value;
++}
++
++struct Fd {
++  int value;
++  explicit Fd(int fd) : value(fd) {}
++  ~Fd() { if (value >= 0) close(value); }
++  Fd(const Fd &) = delete;
++  int release() { const int fd = value; value = -1; return fd; }
++};
++
++std::string read_file(const std::string &path, bool optional = false) {
++  Fd fd(open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
++  if (fd.value < 0) {
++    if (optional && errno == ENOENT) return {};
++    throw std::runtime_error("Cannot read loaded-driver identity: " + path);
++  }
++  std::string result;
++  char buffer[1024];
++  for (;;) {
++    const auto count = read(fd.value, buffer, sizeof(buffer));
++    if (count < 0 && errno == EINTR) continue;
++    if (count < 0) throw std::runtime_error("Driver identity read failed: " + path);
++    if (count == 0) break;
++    if (result.size() + static_cast<std::size_t>(count) > 65536)
++      throw std::runtime_error("Driver identity exceeds bound: " + path);
++    result.append(buffer, static_cast<std::size_t>(count));
++  }
++  return result;
++}
++std::string trim(std::string value) {
++  while (!value.empty() && (value.back() == '\n' || value.back() == '\r' || value.back() == ' '))
++    value.pop_back();
++  return value;
++}
++std::string hex(const std::string &bytes) {
++  static constexpr char digits[] = "0123456789abcdef";
++  std::string result;
++  for (const unsigned char byte : bytes) {
++    result.push_back(digits[byte >> 4]); result.push_back(digits[byte & 15]);
++  }
++  return result;
++}
++ModuleIdentity module_identity(const char *name) {
++  const std::string base = std::string("/sys/module/") + name;
++  ModuleIdentity identity{trim(read_file(base + "/version")),
++                          trim(read_file(base + "/srcversion")),
++                          hex(read_file(base + "/notes/.note.gnu.build-id", true))};
++  if (!driver_adapter(identity.version.c_str(), identity.version.c_str()) || identity.srcversion.empty())
++    throw std::runtime_error("Unsupported loaded module identity: " + std::string(name) +
++        "; observed_version=" + identity.version + "; expected_version=audited exact driver" +
++        "; observed_srcversion=" + identity.srcversion);
++  return identity;
++}
++bool same_module(const ModuleIdentity &a, const ModuleIdentity &b) {
++  return a.version == b.version && a.srcversion == b.srcversion &&
++         a.build_note_hex == b.build_note_hex;
++}
++void require_single_thread() {
++  DIR *directory = opendir("/proc/self/task");
++  if (!directory) throw std::runtime_error("Cannot inspect bootstrap threads");
++  unsigned int count = 0;
++  while (const dirent *entry = readdir(directory))
++    if (entry->d_name[0] != '.') ++count;
++  closedir(directory);
++  if (count != 1) throw std::runtime_error("UVM bootstrap must be single-threaded");
++}
++int find_early_runtime(dl_phdr_info *info, std::size_t, void *found) {
++  const char *name = strrchr(info->dlpi_name, '/');
++  name = name ? name + 1 : info->dlpi_name;
++  if (strncmp(name, "libcuda", 7) == 0 || strncmp(name, "libnvidia", 9) == 0 ||
++      strncmp(name, "libpython", 9) == 0) {
++    *static_cast<bool *>(found) = true;
++    return 1;
++  }
++  return 0;
++}
++void require_no_nvidia_fds() {
++  std::set<unsigned int> majors;
++  std::istringstream devices(read_file("/proc/devices"));
++  std::string line;
++  bool character = false;
++  while (std::getline(devices, line)) {
++    if (line == "Character devices:") { character = true; continue; }
++    if (line == "Block devices:") { character = false; continue; }
++    unsigned int number = 0; std::string name;
++    std::istringstream fields(line);
++    if (character && fields >> number >> name && name.rfind("nvidia", 0) == 0)
++      majors.insert(number);
++  }
++  if (majors.empty()) throw std::runtime_error("Cannot identify NVIDIA character-device majors");
++  DIR *directory = opendir("/proc/self/fd");
++  if (!directory) throw std::runtime_error("Cannot inspect inherited file descriptors");
++  bool unexpected = false;
++  while (const dirent *entry = readdir(directory)) {
++    if (entry->d_name[0] == '.') continue;
++    char *end = nullptr;
++    const long number = strtol(entry->d_name, &end, 10);
++    if (!end || *end || number < 0 || number > INT_MAX) { unexpected = true; break; }
++    struct stat info{};
++    if (fstat(static_cast<int>(number), &info) != 0 ||
++        (S_ISCHR(info.st_mode) && majors.count(major(info.st_rdev)))) {
++      unexpected = true; break;
++    }
++  }
++  closedir(directory);
++  if (unexpected) throw std::runtime_error("Bootstrap inherited a NVIDIA descriptor or uninspectable FD");
++}
++std::string quote(const std::string &value) {
++  static constexpr char digits[] = "0123456789abcdef";
++  std::string result = "\"";
++  for (const unsigned char ch : value) {
++    if (ch == '"' || ch == '\\') { result.push_back('\\'); result.push_back(ch); }
++    else if (ch < 32 || ch >= 127) {
++      result += "\\u00"; result.push_back(digits[ch >> 4]); result.push_back(digits[ch & 15]);
++    } else result.push_back(ch);
++  }
++  return result + '"';
++}
++std::string module_json(const ModuleIdentity &value) {
++  return "{\"version\":" + quote(value.version) + ",\"srcversion\":" +
++      quote(value.srcversion) + ",\"build_note_hex\":" + quote(value.build_note_hex) + "}";
++}
++std::string status_locked(const State &s) {
++  std::ostringstream out;
++  out << "{\"adapter\":" << quote(s.adapter ? s.adapter->version : "unselected")
++      << ",\"adapter_source_commit\":" << quote(s.adapter ? s.adapter->source_commit : "")
++      << ",\"module_flavor\":" << quote(s.module_flavor ? s.module_flavor : "unverified")
++      << ",\"proprietary_package_sha256\":"
++      << quote(s.module_flavor && std::strcmp(s.module_flavor, "proprietary") == 0
++                   ? s.adapter->proprietary_package_sha256 : "")
++      << ",\"started\":" << (s.started ? "true" : "false")
++      << ",\"verified\":" << (s.verified && !s.failed ? "true" : "false")
++      << ",\"failed\":" << (s.failed ? "true" : "false")
++      << ",\"error\":" << quote(s.error)
++      << ",\"nvidia\":" << module_json(s.nvidia)
++      << ",\"nvidia_uvm\":" << module_json(s.uvm)
++      << ",\"proc_driver_version\":" << quote(s.proc_version)
++      << ",\"mps_pipe_directory\":" << quote(mps_directory)
++      << ",\"libcuda_path\":" << quote(s.libcuda_path)
++      << ",\"cuda_api_version\":" << s.cuda_api_version
++      << ",\"uvm_device_major\":" << major(s.uvm_device)
++      << ",\"uvm_device_minor\":" << minor(s.uvm_device)
++      << ",\"devices\":[";
++  for (std::size_t i = 0; i < s.pageable_attributes.size(); ++i) {
++    if (i) out << ',';
++    out << "{\"ordinal\":" << i << ",\"pageable_access_88\":" << s.pageable_attributes[i]
++        << ",\"host_page_tables_100\":" << s.host_page_table_attributes[i] << '}';
++  }
++  out << "],\"initializations\":[";
++  for (std::size_t i = 0; i < s.receipts.size(); ++i) {
++    const auto &receipt = s.receipts[i];
++    if (i) out << ',';
++    out << "{\"receipt\":" << i + 1 << ",\"input_flags\":" << receipt.input_flags
++        << ",\"enforced_flags\":" << receipt.enforced_flags
++        << ",\"syscall_result\":0,\"nv_status\":0,\"pageable_access\":false"
++        << ",\"after_startup\":" << (receipt.after_startup ? "true" : "false")
++        << ",\"context_rechecked\":" << (receipt.context_rechecked ? "true" : "false") << '}';
++  }
++  out << "],\"startup_fd_leases\":" << s.startup_leases.size() << '}';
++  return out.str();
++}
++[[noreturn]] void retire_locked(State &s, const char *reason) {
++  s.failed = true; s.error = reason;
++  const std::string message = "UVM guard retirement: " + status_locked(s) + "\n";
++  const char *cursor = message.data(); std::size_t remaining = message.size();
++  while (remaining) {
++    const auto written = write(STDERR_FILENO, cursor, remaining);
++    if (written < 0 && errno == EINTR) continue;
++    if (written <= 0) break;
++    cursor += written; remaining -= static_cast<std::size_t>(written);
++  }
++  _exit(78);
++}
++bool query_pageable(int fd) {
++  Pageable query{};
++  query.pageable = 0xff; query.rm_status = 0xffffffffU;
++  return syscall(SYS_ioctl, fd, pageable_command, &query) == 0 &&
++         query.rm_status == 0 && query.pageable == 0;
++}
++bool mps_is_excluded() {
++  const char *directory = getenv("CUDA_MPS_PIPE_DIRECTORY");
++  return directory && strcmp(directory, mps_directory) == 0;
++}
++} // namespace
++
++extern "C" int hicache_uvm_guard_start() noexcept {
++  auto &s = state();
++  std::lock_guard<std::mutex> lock(s.mutex);
++  try {
++    if (s.started || s.failed) throw std::runtime_error("Guard start may run exactly once");
++    require_single_thread();
++    bool early_runtime = false;
++    dl_iterate_phdr(find_early_runtime, &early_runtime);
++    if (early_runtime) throw std::runtime_error("Python or NVIDIA runtime loaded before UVM guard");
++    for (const char *key : {"LD_PRELOAD", "LD_AUDIT"}) {
++      const char *value = getenv(key);
++      if (value && *value) throw std::runtime_error("Unapproved dynamic-loader interposition");
++    }
++    s.nvidia = module_identity("nvidia");
++    s.uvm = module_identity("nvidia_uvm");
++    s.adapter = driver_adapter(s.nvidia.version.c_str(), s.uvm.version.c_str());
++    if (!s.adapter) throw std::runtime_error("NVIDIA and UVM module versions do not match");
++    s.proc_version = trim(read_file("/proc/driver/nvidia/version"));
++    s.module_flavor = module_flavor(*s.adapter, s.proc_version);
++    if (!s.module_flavor)
++      throw std::runtime_error("Expected an audited NVIDIA module flavor and exact version banner");
++    struct stat device{};
++    if (stat("/dev/nvidia-uvm", &device) != 0 || !S_ISCHR(device.st_mode))
++      throw std::runtime_error("Missing NVIDIA UVM character device");
++    s.uvm_device = device.st_rdev;
++    require_no_nvidia_fds();
++    // This child-only impossible path cannot contain an external MPS endpoint.
++    if (setenv("CUDA_MPS_PIPE_DIRECTORY", mps_directory, 1) != 0)
++      throw std::runtime_error("Cannot exclude external CUDA MPS");
++    if (install_filter() != 0)
++      throw std::runtime_error("Cannot install initializer seccomp filter: errno=" + std::to_string(errno));
++    s.started = true;
++    return 0;
++  } catch (const std::exception &error) {
++    s.failed = true; s.error = error.what();
++  } catch (...) { s.failed = true; s.error = "Unexpected UVM bootstrap failure"; }
++  return -1;
++}
++
++// Exported by the bootstrap executable with -rdynamic. Only trusted executor
++// CPU code runs in this process. BPF forbids every other initializer syscall site.
++extern "C" int ioctl(int caller_fd, unsigned long command, ...) noexcept {
++  va_list arguments; va_start(arguments, command);
++  void *argument = va_arg(arguments, void *); va_end(arguments);
++  if (static_cast<std::uint32_t>(command) != initialize_command)
++    return static_cast<int>(syscall(SYS_ioctl, caller_fd, command, argument));
++  auto &s = state();
++  std::lock_guard<std::mutex> lock(s.mutex);
++  try {
++    if (!s.started || s.failed || !mps_is_excluded())
++      retire_locked(s, "Initializer without active guard or MPS exclusion");
++    Fd lease(fcntl(caller_fd, F_DUPFD_CLOEXEC, 3));
++    struct stat info{};
++    if (lease.value < 0 || fstat(lease.value, &info) != 0 ||
++        !S_ISCHR(info.st_mode) || info.st_rdev != s.uvm_device)
++      retire_locked(s, "Initializer FD is not the verified UVM character device");
++    if (!argument) retire_locked(s, "Null UVM initialization request");
++    auto *caller = static_cast<Initialize *>(argument);
++    Initialize request{};
++    const auto original_flags = caller->flags;
++    if (!s.adapter || !enforce_flags(*s.adapter, original_flags, request.flags))
++      retire_locked(s, "Unknown UVM initialization flags for audited adapter");
++    request.rm_status = 0xffffffffU;
++    const long result = hicache_uvm_initializer_syscall(lease.value, initialize_command, &request);
++    if (result != 0 || request.rm_status != 0)
++      retire_locked(s, "UVM initialize syscall or NVIDIA status failed");
++    if (!query_pageable(lease.value))
++      retire_locked(s, "Initialized UVM VA space still permits pageable access or query failed");
++    s.receipts.push_back({original_flags, request.flags, s.verified});
++    if (!s.verified) {
++      s.startup_leases.push_back({lease.value, s.receipts.size() - 1});
++      (void)lease.release();
++    }
++    caller->rm_status = request.rm_status; // Keep caller's input flags unchanged.
++    return 0;
++  } catch (const std::exception &error) { retire_locked(s, error.what()); }
++  catch (...) { retire_locked(s, "Unexpected initializer mediation failure"); }
++}
++
++extern "C" int hicache_uvm_guard_verify() noexcept {
++  auto &s = state();
++  std::lock_guard<std::mutex> verification(s.verification_mutex);
++  try {
++    {
++      std::lock_guard<std::mutex> lock(s.mutex);
++      if (!s.started || s.failed) throw std::runtime_error("UVM guard is inactive or failed");
++    }
++    // CUDA queries may themselves initialize a VA space. Do not hold the
++    // initializer mutex until all driver calls have completed.
++    void *driver = dlopen("libcuda.so.1", RTLD_NOW | RTLD_NOLOAD);
++    if (!driver) throw std::runtime_error("CUDA driver is not already loaded");
++    struct DriverRef { void *value; ~DriverRef() { dlclose(value); } } reference{driver};
++    using Attribute = int (*)(int *, int, int);
++    using DeviceCount = int (*)(int *);
++    using DeviceGet = int (*)(int *, int);
++    using Current = int (*)(void **);
++    auto attribute = reinterpret_cast<Attribute>(dlsym(driver, "cuDeviceGetAttribute"));
++    auto device_count = reinterpret_cast<DeviceCount>(dlsym(driver, "cuDeviceGetCount"));
++    auto device_get = reinterpret_cast<DeviceGet>(dlsym(driver, "cuDeviceGet"));
++    auto current = reinterpret_cast<Current>(dlsym(driver, "cuCtxGetCurrent"));
++    auto driver_api = reinterpret_cast<DeviceCount>(dlsym(driver, "cuDriverGetVersion"));
++    Dl_info location{};
++    if (!attribute || !device_count || !device_get || !current || !driver_api ||
++        !dladdr(reinterpret_cast<void *>(attribute), &location) || !location.dli_fname)
++      throw std::runtime_error("Cannot identify loaded CUDA driver entry points");
++    char resolved[PATH_MAX];
++    if (!realpath(location.dli_fname, resolved))
++      throw std::runtime_error("Cannot resolve loaded libcuda path");
++    void *context = nullptr; int count = 0, api_version = 0;
++    if (current(&context) != 0 || !context || device_count(&count) != 0 ||
++        count <= 0 || count > 1024 || driver_api(&api_version) != 0)
++      throw std::runtime_error("Guard verification requires an initialized current CUDA context");
++    std::vector<int> pageable, host_tables;
++    for (int ordinal = 0; ordinal < count; ++ordinal) {
++      int device = -1, uses_tables = -1, access = -1;
++      if (device_get(&device, ordinal) != 0 || attribute(&uses_tables, 100, device) != 0 ||
++          uses_tables != 0 || attribute(&access, 88, device) != 0)
++        throw std::runtime_error("ATS exclusion or CUDA attribute query failed");
++      pageable.push_back(access); host_tables.push_back(uses_tables);
++    }
++    const auto nvidia = module_identity("nvidia"), uvm = module_identity("nvidia_uvm");
++    std::lock_guard<std::mutex> lock(s.mutex);
++    if (s.failed || !same_module(nvidia, s.nvidia) || !same_module(uvm, s.uvm) ||
++        !mps_is_excluded() || s.receipts.empty())
++      throw std::runtime_error("Missing UVM receipts or changed driver/MPS identity");
++    for (const auto &lease : s.startup_leases) {
++      if (!query_pageable(lease.fd))
++        throw std::runtime_error("Post-context UVM pageable-access recheck failed");
++      s.receipts[lease.receipt].context_rechecked = true;
++    }
++    s.libcuda_path = resolved; s.cuda_api_version = api_version;
++    s.pageable_attributes = std::move(pageable);
++    s.host_page_table_attributes = std::move(host_tables);
++    for (const auto &lease : s.startup_leases) close(lease.fd);
++    s.startup_leases.clear();
++    s.verified = true;
++    return 0;
++  } catch (const std::exception &error) {
++    std::lock_guard<std::mutex> lock(s.mutex);
++    s.failed = true; s.error = error.what();
++  } catch (...) {
++    std::lock_guard<std::mutex> lock(s.mutex);
++    s.failed = true; s.error = "Unexpected UVM verification failure";
++  }
++  return -1;
++}
++
++extern "C" const char *hicache_uvm_guard_status_json() noexcept {
++  try {
++    static thread_local std::string snapshot;
++    auto &s = state(); std::lock_guard<std::mutex> lock(s.mutex);
++    snapshot = status_locked(s);
++    return snapshot.c_str();
++  } catch (...) { return "{\"failed\":true,\"error\":\"Cannot serialize guard status\"}"; }
++}
++
+--- previous/tests/runtime/uvm_guard/guard.h
++++ current/tests/runtime/uvm_guard/guard.h
+@@ -0,0 +1,44 @@
++// Adapted for TASK-192 from Anthology PR #165 (Kartik's UVM guard).
++// Original Git blob: 63d36e72aacfc1b3f369952d8469fa96830e364c. See PROVENANCE.md.
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++#include "driver_adapter.h"
++
++// The bootstrap calls start before loading Python or CUDA. The executor calls
++// verify after creating its first current context and before candidate admission.
++// Failures return -1 and permanently invalidate the guard. Unexpected UVM
++// initializer failures after start terminate the process with exit status 78.
++extern "C" int hicache_uvm_guard_start() noexcept;
++extern "C" int hicache_uvm_guard_verify() noexcept;
++// Thread-local JSON snapshot; valid until this thread's next status call.
++extern "C" const char *hicache_uvm_guard_status_json() noexcept;
++
++namespace hicache_uvm_guard_detail {
++// Layouts are identical in the audited drivers listed in driver_adapter.h.
++// This is an internal kernel ABI, not a CUDA toolkit version-dependent type.
++constexpr unsigned long initialize_command = 0x30000001UL;
++constexpr unsigned long pageable_command = 39UL;
++struct alignas(8) Initialize {
++  std::uint64_t flags;
++  std::uint32_t rm_status;
++};
++struct Pageable {
++  std::uint8_t pageable;
++  std::uint8_t padding[3];
++  std::uint32_t rm_status;
++};
++static_assert(sizeof(std::uint32_t) == 4);
++static_assert(sizeof(Initialize) == 16 && alignof(Initialize) == 8);
++static_assert(offsetof(Initialize, flags) == 0);
++static_assert(offsetof(Initialize, rm_status) == 8);
++static_assert(sizeof(Pageable) == 8 && offsetof(Pageable, rm_status) == 4);
++
++// Shared implementation primitives used by the separate CPU boundary test.
++// Neither sets the production guard's started/verified state.
++__attribute__((visibility("hidden"))) int install_filter() noexcept;
++extern "C" __attribute__((visibility("hidden")))
++long hicache_uvm_initializer_syscall(int, unsigned long, void *) noexcept;
++} // namespace hicache_uvm_guard_detail
++
+--- previous/tests/runtime/worker.cpp
++++ current/tests/runtime/worker.cpp
+@@ -3,6 +3,7 @@
+ // Timing and pristine answers live in the separate, non-CUDA supervisor.
+ #include <cuda.h>
+ #include "../writeback_abi.cuh"
++#include "uvm_guard/guard.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -14,6 +15,7 @@
+ #include <string>
+ #include <vector>
+ #include <unistd.h>
++#include <sys/mman.h>
+ 
+ namespace {
+ constexpr size_t GUARD = 4096;
+@@ -149,8 +151,8 @@
+         dst_tokens[p * PAGE + t] = dst_pages[p] * PAGE + t;
+       }
+     }
+-    // This pageable CPU buffer is never registered with CUDA. Under the
+-    // required no-pageable-access mode, device code cannot change host control.
++    // The process-local UVM guard excludes ordinary host allocations from GPU
++    // access. Only explicitly CUDA-mapped destination buffers are exposed.
+     std::vector<unsigned char> staging(layer_bytes);
+     for (int kv = 0; kv < 2; ++kv) {
+       for (auto& layer : source[kv]) {
+@@ -264,12 +266,14 @@
+     std::cout << std::flush;
+   }
+ };
++#include "memory_probe.h"
+ }  // namespace
+ 
+-int main(int argc, char** argv) {
++extern "C" int hicache_worker_main(int argc, char** argv) {
+   bool candidate_phase = false;
+   try {
+-    require(argc == 5, "Expected layers width baseline.cubin candidate.cubin");
++    const bool probing = argc == 3 && std::string(argv[1]) == "--memory-probe";
++    require(probing || argc == 5, "Expected geometry and modules, or memory probe");
+     require(geteuid() != 0, "Worker must not run as root");
+     check(cuInit(0));
+     int count;
+@@ -294,17 +298,22 @@
+               << " memory_bytes=" << total_memory << " pageable_access=" << pageable
+               << " host_page_tables=" << host_tables << " mapped_host=" << mapped
+               << " uid=" << geteuid() << "\n";
+-    // Reject BOTH HMM (pageable=1, host_tables=0) and ATS. Checking only
+-    // host_tables would incorrectly admit HMM-enabled H100 hosts.
+-    require(pageable == 0 && host_tables == 0,
+-            "ENV: HMM/ATS pageable access is enabled; isolation is not qualified on this node");
++    // Attribute 88 can describe node capability even after our UVM VA spaces
++    // have disabled access. The mediated per-FD query is authoritative here.
++    require(host_tables == 0, "ENV: ATS host-page-table access is unsupported");
+     require(mapped && major == 9 && minor == 0, "ENV: mapped-host SM90 GPU required");
+     require(std::string(name).find("H100") != std::string::npos, "ENV: H100 required");
+     CUcontext context;
+     check(cuCtxCreate(&context, CU_CTX_MAP_HOST | CU_CTX_SCHED_BLOCKING_SYNC, device));
++    if (hicache_uvm_guard_verify() != 0) {
++      std::cerr << "ENV_UNSUPPORTED: " << hicache_uvm_guard_status_json() << "\n";
++      return 78;
++    }
++    std::cerr << "UVM_GUARD " << hicache_uvm_guard_status_json() << "\n";
++    if (probing) return memory_probe(argv[2]);
+     {
+       Runtime runtime(std::stoul(argv[1]), std::stoul(argv[2]), argv[3], argv[4]);
+-      std::cout << "READY " << pageable << " " << host_tables << " " << name << "\n" << std::flush;
++      std::cout << "READY guarded 0 " << name << "\n" << std::flush;
+       std::string line;
+       bool prepared = false, completed = false;
+       while (std::getline(std::cin, line)) {

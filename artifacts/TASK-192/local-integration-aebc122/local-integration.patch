@@ -1,0 +1,2779 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/plan_schema.json b/tasks/hicache-page-writeback/environment/workspace/plan_schema.json
+index dfcfec2a..21f4c7e2 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/plan_schema.json
++++ b/tasks/hicache-page-writeback/environment/workspace/plan_schema.json
+@@ -127,23 +127,10 @@
+               "minimum": 1,
+               "maximum": 2
+             },
+-            "copy_mode": {
+-              "enum": [
+-                "individual",
+-                "batch",
+-                "batch_overlap"
+-              ]
+-            },
+             "chunk_bytes": {
+               "type": "integer",
+               "minimum": 1048576,
+               "maximum": 268435456
+-            },
+-            "page_order": {
+-              "enum": [
+-                "request",
+-                "destination"
+-              ]
+             }
+           },
+           "oneOf": [
+@@ -168,18 +155,6 @@
+               }
+             }
+           ]
+-        },
+-        {
+-          "type": "object",
+-          "additionalProperties": false,
+-          "required": [
+-            "form"
+-          ],
+-          "properties": {
+-            "form": {
+-              "const": "copy_2d"
+-            }
+-          }
+         }
+       ]
+     }
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+index ea9dc1db..8661015c 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -16,16 +16,13 @@ An empty request completes without launching a submitted kernel.
+ 
+ ## Staged execution
+ 
+-Each launch receives one chunk of entries in the chosen page order.
+-`first_page` is its offset within that order and `chunk_pages` its actual
+-length, including a shorter final chunk. Each scratch buffer has logical layout
+-`[chunk_pages * 64, layers, width]`. The default `page_order: "request"` packs
+-pages in mapping order. With `page_order: "destination"`, sort the whole request
+-by destination page, then pack the slice starting at `first_page`. The runtime
+-submits matching sorted descriptors. Derive this order from the original, fully
+-accessible index arrays; they remain in request order and must not be modified.
+-Token order within a page and layer/width order are unchanged. Use only that range in
+-the supplied slot. Every staging element must be written before transfer.
++Each launch receives one chunk of entries in request order. `first_page` is
++its offset within that order and `chunk_pages` its actual length, including a
++shorter final chunk. Each scratch buffer has logical layout
++`[chunk_pages * 64, layers, width]`. Pack the selected entries in mapping order;
++token order within each page and layer/width order remain unchanged. Use only
++that range in the supplied slot. Every staging element must be written before
++transfer. Source and destination index arrays remain unchanged.
+ 
+ There are one or two slots. The shared scratch requirement is
+ `2 * slots * chunk_pages_in_plan * 64 * layers * width * 2` bytes, at most
+@@ -45,13 +42,8 @@ The runtime builds maximal contiguous copy runs within each chunk. A run can
+ extend only while both packed scratch addresses and destination addresses are
+ consecutive. K and V are copied separately. A contiguous chunk takes two D2H
+ descriptors; a fully scattered chunk takes up to twice its page count.
+-The optional `copy_mode` selects `individual` (the default, one async D2H API
+-call per descriptor), `batch` (one CUDA 12.8 batch API call per chunk, containing
+-both K and V descriptors), or `batch_overlap` (the same batch with CUDA's
+-prefer-overlap-with-compute hint). This is a hint, not an overlap guarantee.
+-The copies in a batch are independent and disjoint.
+-Source access remains ordered after the gather event. Descriptor construction,
+-batch submission, and final synchronization are included in complete-call time.
++Each descriptor uses an asynchronous D2H copy. Descriptor construction, copy
++submission and final synchronization are included in complete-call time.
+ 
+ A compute stream launches gathers. A copy stream waits for gather completion
+ and issues D2H copies. Reusing a slot requires the compute stream to wait for
+@@ -59,19 +51,6 @@ that slot's prior copies to finish. Final completion synchronizes the owning
+ CUDA context, including both streams. One-slot plans use the same dependencies
+ and cannot overlap a new gather with a previous transfer into that slot.
+ 
+-## Direct strided copies
+-
+-An execution object `{"form": "copy_2d"}` uses the trusted runtime's strided
+-CUDA batch-copy path. It launches no submitted kernel and uses no scratch.
+-Each layer/page run copies rows of `width * 2` bytes from contiguous source
+-tokens into destination rows spaced by `layers * width * 2` bytes. Pages merge
+-only if both source and destination addresses continue consecutively. Sorting,
+-descriptor construction, batch submission and completion are inside timing.
+-All selected bytes are copied; unselected bytes, sources and indices are preserved.
+-There are at most 256 descriptors per API call. Empty requests synchronize and
+-return without issuing copies. CUDA device sources remain required submission
+-files, even for a plan using only this path.
+-
+ ## Build and plan
+ 
+ The fixed compiler emits SM90 device code from `kernels.cu` with C++17 and O3.
+@@ -85,8 +64,8 @@ contents and sizes. Documentation headings never affect validity or performance.
+ 
+ `plan.json` requires `version`, `default`, and `rules`. Rules match exact
+ geometry fields only; the first match wins. Direct entries have `form`, `entry`,
+-`blocks`, `threads`. Staged entries also require `chunk_pages` and `slots`.
+-Only staged entries may additionally specify `copy_mode`.
++`blocks`, `threads`. Staged entries also require `slots` and exactly one of `chunk_pages` or
++`chunk_bytes`.
+ See `/workspace/plan_schema.json` for bounds. Unknown fields, duplicate JSON
+ keys, nonintegral numbers, booleans used as dimensions, and oversized scratch
+ requests are rejected. No user-specified path or host address is accepted.
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+index d2aed5c4..b4d5a464 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -309,15 +309,9 @@ class Worker:
+         # the external clock, request release and all CUDA launch/copy work.
+         execution = select(plan, self.l, self.d, pages)
+         form = int(execution["form"] == "staged")
+-        if form:
+-            form = {"individual": 1, "batch": 2, "batch_overlap": 3}[execution.get("copy_mode", "individual")]
+-            if execution.get("page_order") == "destination":
+-                form += 4
+-        if execution["form"] == "copy_2d":
+-            form = 8
+-        command = (f"RUN {module} {form} {execution.get('blocks', 1)} {execution.get('threads', 32)} "
++        command = (f"RUN {module} {form} {execution['blocks']} {execution['threads']} "
+                    f"{execution.get('chunk_pages', 1)} {execution.get('slots', 1)} "
+-                   f"{execution.get('entry', 'unused')}\n").encode()
++                   f"{execution['entry']}\n").encode()
+         return self.timed_protocol(command, bool(module))
+ 
+     def timed_protocol(self, command, candidate, response=b"DONE\n", armed=None):
+@@ -502,7 +496,7 @@ def run_evaluation(submission, quick, report):
+                   cpu_affinity=sorted(os.sched_getaffinity(0)))
+     report["placement"] = [line for line in Path("/proc/self/status").read_text().splitlines()
+                            if line.startswith(("Cpus_allowed_list:", "Mems_allowed_list:"))]
+-    # No fixed hidden seeds: the report retains each seed for author replay.
++    # Each fixture seed is recorded for replay.
+     # Split mapping domains are disjoint independently of seed collisions.
+     base_seed = int(os.environ.get("SEED", secrets.randbits(64)))
+     domain_seed = int.from_bytes(hashlib.sha256(suite["domain"].encode()).digest()[:8], "little")
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/plan.py b/tasks/hicache-page-writeback/environment/workspace/runtime/plan.py
+index 5e7bb202..eccadb1b 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/plan.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/plan.py
+@@ -31,14 +31,10 @@ def validate_execution(value):
+         raise InvalidSubmission("Execution rule must be an object")
+     common = {"form", "entry", "blocks", "threads"}
+     form = value.get("form")
+-    if form == "copy_2d":
+-        if set(value) != {"form"}:
+-            raise InvalidSubmission("copy_2d requires only form")
+-        return value
+     if form not in ("direct", "staged"):
+-        raise InvalidSubmission("form must be direct, staged or copy_2d")
++        raise InvalidSubmission("form must be direct or staged")
+     required = common | ({"slots"} if form == "staged" else set())
+-    optional = {"chunk_pages", "chunk_bytes", "copy_mode", "page_order"} if form == "staged" else set()
++    optional = {"chunk_pages", "chunk_bytes"} if form == "staged" else set()
+     if not required <= set(value) or not set(value) <= required | optional:
+         raise InvalidSubmission(f"Execution requires {sorted(required)}; optional {sorted(optional)}")
+     if not isinstance(value["entry"], str) or not re.fullmatch(r"[A-Za-z_]\w{0,63}", value["entry"], re.ASCII):
+@@ -55,10 +51,6 @@ def validate_execution(value):
+         else:
+             integer(value["chunk_bytes"], 1 << 20, 256 << 20, "chunk_bytes")
+         integer(value["slots"], 1, 2, "slots")
+-        if value.get("copy_mode", "individual") not in ("individual", "batch", "batch_overlap"):
+-            raise InvalidSubmission("copy_mode must be individual, batch or batch_overlap")
+-        if value.get("page_order", "request") not in ("request", "destination"):
+-            raise InvalidSubmission("page_order must be request or destination")
+     return value
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/transfer_layout.h b/tasks/hicache-page-writeback/environment/workspace/runtime/transfer_layout.h
+deleted file mode 100644
+index 476ccfc2..00000000
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/transfer_layout.h
++++ /dev/null
+@@ -1,45 +0,0 @@
+-#pragma once
+-#include <algorithm>
+-#include <array>
+-#include <cstddef>
+-#include <cstdint>
+-#include <numeric>
+-
+-// Request-local metadata only. Called inside RUN, never during preparation.
+-template<class Pages>
+-std::array<unsigned, 128> destination_order(const Pages& destination, unsigned first, unsigned count) {
+-  std::array<unsigned, 128> order{};
+-  std::iota(order.begin(), order.begin() + count, first);
+-  std::sort(order.begin(), order.begin() + count,
+-            [&](unsigned a, unsigned b) { return destination[a] < destination[b]; });
+-  return order;
+-}
+-
+-struct StridedRegion {
+-  unsigned layer;
+-  size_t source_offset, destination_offset, width, height, source_pitch, destination_pitch;
+-};
+-
+-// A source layer is [token, width]; the host pool is [token, layer, width].
+-// Combine pages only when BOTH their source and destination are consecutive.
+-// Interleaved layers have disjoint actual rows, even though their bounding
+-// address intervals overlap. No padding/unselected byte is part of a copy.
+-template<class Pages, class Emit>
+-void strided_regions(unsigned layers, unsigned width, const Pages& source,
+-                     const Pages& destination, Emit emit) {
+-  const unsigned count = destination.size();
+-  const auto order = destination_order(destination, 0, count);
+-  const size_t row = size_t(width) * sizeof(uint16_t);
+-  for (unsigned first = 0; first < count;) {
+-    unsigned length = 1;
+-    const unsigned index = order[first];
+-    while (first + length < count &&
+-           source[order[first + length]] == source[index] + length &&
+-           destination[order[first + length]] == destination[index] + length) ++length;
+-    for (unsigned layer = 0; layer < layers; ++layer)
+-      emit(StridedRegion{layer, size_t(source[index]) * 64 * row,
+-           (size_t(destination[index]) * 64 * layers + layer) * row,
+-           row, size_t(length) * 64, row, size_t(layers) * row});
+-    first += length;
+-  }
+-}
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+index 108180f1..3248a66f 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -9,7 +9,6 @@
+ #include "placement.h"
+ #include "control.h"
+ #include "copy_runs.h"
+-#include "transfer_layout.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -224,45 +223,11 @@ struct Runtime {
+ 
+   void run(unsigned module, unsigned form, unsigned blocks, unsigned threads,
+            unsigned chunk, unsigned slots, const std::string& entry) {
+-    require(module <= 1 && (form <= 3 || (form >= 5 && form <= 8)) && blocks >= 1 && blocks <= 65535 &&
++    require(module <= 1 && form <= 1 && blocks >= 1 && blocks <= 65535 &&
+             threads >= 32 && threads <= 1024 && threads % 32 == 0, "Bad launch");
+     require(slots >= 1 && slots <= 2 && chunk >= 1 && chunk <= 128, "Bad pipeline");
+-    require(!form || form == 8 || 2ULL * slots * chunk * page_bytes <= SCRATCH, "Scratch limit");
++    require(!form || 2ULL * slots * chunk * page_bytes <= SCRATCH, "Scratch limit");
+     copy_count = chunk_count = 0;
+-    if (form == 8) {
+-      // Direct strided DMA: no scratch gather or submitted kernel. Every
+-      // descriptor is constructed from this call's mapping INSIDE timing.
+-      std::array<CUDA_MEMCPY3D_BATCH_OP, 256> operations{};
+-      size_t count = 0;
+-      auto flush = [&] {
+-        if (!count) return;
+-        size_t failed = 0;
+-        check(cuMemcpy3DBatchAsync(count, operations.data(), &failed, 0, copies));
+-        count = 0;
+-        ++chunk_count;
+-      };
+-      strided_regions(layers, width, src_pages, dst_pages, [&](const StridedRegion& region) {
+-        for (unsigned kv = 0; kv < 2; ++kv) {
+-          auto& op = operations[count++];
+-          op = {};
+-          op.src.type = op.dst.type = CU_MEMCPY_OPERAND_TYPE_POINTER;
+-          op.src.op.ptr.ptr = source[kv][region.layer]->data + region.source_offset;
+-          op.src.op.ptr.rowLength = region.source_pitch;
+-          op.dst.op.ptr.ptr = reinterpret_cast<CUdeviceptr>(destination[kv]->data + region.destination_offset);
+-          op.dst.op.ptr.rowLength = region.destination_pitch;
+-          op.extent = {region.width, region.height, 1};
+-          op.srcAccessOrder = CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
+-          ++copy_count;
+-          if (count == operations.size()) flush();
+-        }
+-      });
+-      flush();
+-      check(cuCtxSynchronize());
+-      std::cout << "DONE\n" << std::flush;
+-      return;
+-    }
+-    const bool sorted = form >= 5;
+-    const unsigned copy_method = form & 3;
+     CUfunction function;
+     check(cuModuleGetFunction(&function, modules[module], entry.c_str()));
+     WritebackArgs a{};
+@@ -285,14 +250,6 @@ struct Runtime {
+     } else if (pages) {
+       size_t slot_bytes = SCRATCH / (2 * slots);
+       bool used[2] = {false, false};
+-      // Order the WHOLE request before chunking. Sorting each small chunk
+-      // alone would miss adjacent destinations split across those chunks.
+-      std::vector<uint32_t> ordered_pages;
+-      if (sorted) {
+-        const auto order = destination_order(dst_pages, 0, pages);
+-        ordered_pages.reserve(pages);
+-        for (unsigned i = 0; i < pages; ++i) ordered_pages.push_back(dst_pages[order[i]]);
+-      }
+       for (unsigned first = 0; first < pages; first += chunk) {
+         unsigned slot = chunk_count % slots;
+         if (used[slot]) check(cuStreamWaitEvent(compute, finished[slot], 0));
+@@ -304,33 +261,15 @@ struct Runtime {
+         check(cuEventRecord(ready[slot], compute));
+         check(cuStreamWaitEvent(copies, ready[slot], 0));
+         // Both descriptor construction and API submission remain INSIDE timing.
+-        std::array<CUdeviceptr, 256> batch_src, batch_dst;
+-        std::array<size_t, 256> batch_bytes;
+-        size_t batch_count = 0;
+-        copy_runs(sorted ? ordered_pages : dst_pages, first, a.chunk_pages,
++        copy_runs(dst_pages, first, a.chunk_pages,
+                   [&](unsigned offset, unsigned destination_page, unsigned length) {
+           for (int kv = 0; kv < 2; ++kv) {
+             auto* dst = destination[kv]->data + size_t(destination_page) * page_bytes;
+             CUdeviceptr src = scratch[kv]->data + slot * slot_bytes + offset * page_bytes;
+-            if (copy_method >= 2) {
+-              batch_dst[batch_count] = reinterpret_cast<CUdeviceptr>(dst);
+-              batch_src[batch_count] = src;
+-              batch_bytes[batch_count++] = length * page_bytes;
+-            } else {
+-              check(cuMemcpyDtoHAsync(dst, src, length * page_bytes, copies));
+-            }
++            check(cuMemcpyDtoHAsync(dst, src, length * page_bytes, copies));
+             ++copy_count;
+           }
+         });
+-        if (batch_count) {
+-          CUmemcpyAttributes attributes{};
+-          // Sources become ready after the gather event, never before it.
+-          attributes.srcAccessOrder = CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
+-          if (copy_method == 3) attributes.flags = CU_MEMCPY_FLAG_PREFER_OVERLAP_WITH_COMPUTE;
+-          size_t start_index = 0, fail_index = 0;
+-          check(cuMemcpyBatchAsync(batch_dst.data(), batch_src.data(), batch_bytes.data(), batch_count,
+-                                  &attributes, &start_index, 1, &fail_index, copies));
+-        }
+         check(cuEventRecord(finished[slot], copies));
+         used[slot] = true;
+         ++chunk_count;
+diff --git a/tasks/hicache-page-writeback/environment/workspace/starter/plan.json b/tasks/hicache-page-writeback/environment/workspace/starter/plan.json
+index 7479e858..1a60c2c5 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/starter/plan.json
++++ b/tasks/hicache-page-writeback/environment/workspace/starter/plan.json
+@@ -1,5 +1,10 @@
+ {
+   "version": 1,
+-  "default": {"form": "direct", "entry": "writeback", "blocks": 2, "threads": 1024},
++  "default": {
++    "form": "direct",
++    "entry": "writeback",
++    "blocks": 32,
++    "threads": 128
++  },
+   "rules": []
+ }
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+index 08d2beee..392b4b3b 100644
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -39,8 +39,8 @@ Start by copying `/workspace/starter/kernels.cu`,
+ `/workspace/submission/`. Edit those copies. Entry points are CUDA kernels with
+ the signature `extern "C" __global__ void name(WritebackArgs args)`.
+ 
+-Plans select direct mapped-host writes, a GPU gather followed by device-to-host
+-copies, or direct strided copies through the runtime. See `/workspace/runtime/CONTRACT.md`
++Plans select direct mapped-host writes or a GPU gather followed by device-to-host
++copies. See `/workspace/runtime/CONTRACT.md`
+ for the execution interface and supported plan options. Upstream attribution
+ and the licence are in `/workspace/provenance/`.
+ 
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index 8e35bcd8..1d27978b 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,209 +1,134 @@
+-# TASK-192 implementation and qualification record
+-
+-## Recorded results and current revision
+-
+-The official baseline request `40635805457` completed on 2026-10-28 for source
+-`90d24e05c7bb9b8d7e521fde2110a40015a35edb`. The completion workflow was
+-`40644561890`; bot commit `7829405796ec594096398c275f8c571289d49804` wrote the
+-measured statistics to task.toml:
+-
+-| Evaluator | Runs | Mean reward | Sample standard deviation |
+-|---|---:|---:|---:|
+-| Validation | 3 | 0.000991294274914 | 0.0017169720494 |
+-| Test | 3 | 0.00766599290104 | 0.010812216676 |
+-
+-Those observations establish successful execution of that revision. They do not
+-establish launch qualification, sustained headroom, or the revised runtime's
+-performance. The metadata preserves them as historical observations, explicitly
+-requiring replacement after the revised baseline is measured. The 1.20 target
+-remains an engineering prior until hosted qualification and later agent calibration.
+-
+-The current changes address Implementation QA on PR #297. Local validation is
+-recorded separately from hosted execution. No measured gain is claimed for the
+-new transport, synchronization policy or vector comparison kernel. The starter
+-plan is deliberately not changed to an unmeasured guess: the author batch exports
+-a measured candidate global plan, and an author must freeze it into both starter
+-copies before requesting the next official baseline.
++# TASK-192 implementation and evidence
++
++## Current state
++
++The starter now uses the measured global upstream launch, 32 blocks × 128 threads,
++in both copies. The source kernel and the fixed 24-case workload are unchanged.
++The original direct and request-order staged execution forms remain. The trusted
++copy_2d, destination sorting and batch-copy extensions have been removed from
++both runtimes, the plan validator/schema and the agent contract.
++
++`solve.sh` only calls `baseline.sh`; no environment flag launches author experiments.
++`task.toml` no longer enables an author diagnostic. The comparison program writes
++only its explicit output directory and does not alter `/workspace/submission`.
++No command in these utilities dispatches a job, commits or pushes.
++
++Two new direct-kernel designs are author candidates, not part of the agent image:
++page-owned register streaming and a shared-memory asynchronous pipeline.
++See [DIRECT_METHODS.md](comparator/DIRECT_METHODS.md). Local CPU validation and
++SM90 assembly do not establish GPU ordering, speedup or the 1.20x target.
++
++## Measured results, with revision boundaries
++
++- The official baseline request 40635805457 measured source 90d24e0. Completion
++  run 40644561890 and bot commit 7829405 recorded validation mean 0.000991294274914,
++  std 0.0017169720494; test mean 0.00766599290104, std 0.010812216676; three runs each.
++  These statistics remain explicitly historical in task.toml. They do not describe
++  this revised starter/runtime. A fresh official both/3 baseline is still required.
++- The eb39995 qualification reached 1.0240665x over the tuned baseline; the simple
++  combination reached 1.0136698x. Their ratio is 1.0102565x (about 1.026% additional
++  gain), not the previously stated 2.57%. Identity deviation reached 6.40%.
++- The aebc122 transfer experiment (request 40726915782, completion 40735478737)
++  completed 809 checked pairs in 2230.1 seconds. All seven transfer candidates
++  lost on every screened case. See [TRANSFER_RESEARCH.md](comparator/TRANSFER_RESEARCH.md).
++  Its 0.9967x confirmation used the unchanged baseline fallback, so it is not
++  evidence for an improved kernel. Its starter reward 0.0041467313 is also not
++  a candidate performance measurement.
++- On that node, a 1 GiB direct copy took about 20.612 ms (52.09 GB/s); the contiguous
++  D2H diagnostic took about 21.901 ms (49.03 GB/s). A measured reference is not a
++  physical link ceiling. Small-call PING was 2.774 us, not the older ~0.3 ms;
++  PING does not represent total request/launch/completion overhead.
++- That node reported PCIe Gen5 ×16. Earlier slower Gen4-node absolute timings are
++  not interchangeable. Placement recording is implemented; repeatability of an
++  improved submission across two host classes remains unproven.
++
++The target remains 1.20x as an engineering hypothesis. No current result establishes
++sustained headroom above the strong simple comparators or readiness for calibration.
+ 
+ ## Review dispositions
+ 
+-1. **Strong baseline and sustained headroom.** `qualification/qualify.py` covers
+-   the 16 predeclared global direct launches, four staged configurations (one/two
+-   slots and two memory budgets), two flat-vector launches, four optimized
+-   warp-row direct profiles and four optimized gather profiles: 30 profiles on
+-   all 24 public performance cases. Survey and confirmation use disjoint seeds.
+-   Selection depends only on L/D/page count; it aggregates all mapping modes.
+-   Confirmation includes the upstream default, the selected global baseline,
+-   geometry-specific launch tuning, one-/two-slot staging, a realizable simple
+-   combination (including flat vectorization) and the optimized combination.
+-   Flat vectorization alone is not counted as sustained optimization headroom.
+-   Every entrypoint also receives direct edge-case coverage, independent of any
+-   geometry rule's fallback. Every call has fresh non-answer
+-   destinations and complete checks. Measurements are still required; script
+-   availability does not resolve this finding by itself.
+-2. **Documentation and file acceptance.** Missing or differently titled summary
+-   text cannot invalidate a submission. Only kernels.cu, plan.json and supported
+-   .cuh headers enter the loader/compiler. Unrelated files are ignored. Source
+-   limits, ABI protection and actual plan validity remain enforced and documented.
+-3. **Placement and host dependence.** Before host-pool allocation, the worker
+-   attempts CPU and memory-policy binding to the GPU-local NUMA node. Diagnostics
+-   include binding errors, effective affinity, PCIe current/max link properties,
+-   sampled pinned-page placement and nvidia-smi topology. Unavailable information
+-   is explicit. The author batch measures contiguous D2H in the same worker/pool
+-   placement. Two distinct host classes must confirm the same baseline and the
+-   same improved plans; this empirical comparison is pending.
+-4. **Agent-facing wording.** Author status and launch-tuning hints were removed
+-   from instructions, settings and starter summary. Detailed historical guard
+-   audits moved under solution/provenance; required original attribution remains.
+-   Normal output, details.json and quick.json contain performance/validity
+-   feedback without reward. The required full reward.json still uses the same
+-   mapping in validation and tests. **Explicit exception:** its mapping remains
+-   inspectable in the supplied validation implementation. The repository requires
+-   the reward artifact in the agent environment, and source visibility cannot be
+-   treated as secrecy. We retain a transparent matching implementation instead
+-   of claiming to hide it behind a file permission or obscured code. This is the
+-   review's stated alternative of documenting unavoidable exposure; reviewer
+-   acceptance of this explanation remains required.
+-5. **Measured metadata.** task.toml now labels the prior measured run/revision,
+-   and these notes distinguish measured baseline observations from the unmeasured
+-   target and the revised implementation.
+-6. **Small-case timing overhead.** Geometry-only selection and command formatting
+-   precede the clock. Completion receives a fixed five-byte message; the context
+-   uses spin synchronization. The external supervisor still owns the accepted
+-   clock. Raw control-message round trips and checked empty transfers quantify
+-   overhead; no noisy overhead estimate is subtracted from candidate time.
+-7. **Validation cost and deadlines.** Multi-GiB payloads use size-sealed CPU memfd
+-   transport, replacing pipe copies. The worker's input descriptor is read-only;
+-   input/snapshot mappings exist only during trusted preparation/inspection and
+-   are never registered with CUDA. Pristine references remain private in the CPU
+-   supervisor. Every output, source, mapping, pointer table and guard is still
+-   checked after every call; no hash-only or sampled correctness check replaces
+-   that contract. The 30-second operation deadline spans partial I/O. An overall
+-   timeout during candidate execution is invalid; trusted-phase timeouts remain
+-   environment failures. Limits are documented. Quick mode omits the large
+-   geometries; full mode retains all 24 cases and four edges. Actual reduced
+-   runtime and small-case noise must be measured on H100.
+-8. **Build reproducibility.** Both images pin CUDA 12.8.1's manifest digest
+-   `sha256:520292dbb4f755fd360766059e62956e9379485d9e073bbd2f6e3c20c270ed66`.
+-   nvcc/ptxas versions are recorded in results. apt versions remain unpinned to
+-   comply with the repository's Dockerfile checks; the base digest alone does not
+-   freeze packages subsequently downloaded by apt. The pinned images must be
+-   built on the hosted platform; a local source build is not that evidence.
+-
+-## Author batch and evidence handling
+-
+-The baseline.sh still only copies the starter. A temporary private
+-`[solution.env] HICACHE_AUTHOR_QUALIFY = "1"` makes solve.sh then run the author
+-comparison batch with a 6000-second budget and one screening pair. After pushing the reviewed changes,
+-request exactly `/run baseline environment=starter trials=1` on the Draft PR.
+-Remove that temporary environment table before full baseline calibration.
+-This is a diagnostic run, not completed official baseline calibration.
+-
+-The latest platform upload failed before measurements because the worker could
+-not open `/sys/module/nvidia/version`. Do not repeat that upload. The GitHub
+-baseline path has previously passed admission, but compatibility of its next
+-host remains to be checked. The batch now records supervisor and worker access
+-errors separately; the native guard still must pass without any bypass.
+-
+-For archive tooling only (not the next requested execution path):
+-
+-```sh
+-python3 solution/qualification/package_probe.py --probe qualification --output /absolute/path/qualification.zip
+-```
+-
+-The archive appends the diagnostic to baseline.sh and normalizes solve.sh to
+-invoke only baseline.sh, preventing a duplicate diagnostic. Never replace normal PR
+-entrypoints with that archive's override. The batch defaults to 6600 seconds,
+-one survey pair and two checked warm-up plus five measured confirmation pairs.
+-Set `--qualification-budget-seconds` when packaging to fit the actual available
+-probe duration, leaving time for setup and artifact collection. This bound is
+-not a measured completion-time estimate. The platform's per-task probe-time
+-quota is separate from the PR's suggested monetary budget; neither guarantees
+-two distinct host classes. Do not issue a second upload without checking the
+-first report's elapsed time, host identity and retained evidence.
+-It retains partial results and exits nonzero if its budget is insufficient; it
+-never labels an incomplete matrix as a successful qualification.
+-
+-The GitHub diagnostic on commit 257ad41 passed memory admission and all five
+-negative controls, then exhausted its old 3300-second allowance after 22 complete
+-survey cases (1323 stored pairs including the partial next case). This is not a
+-successful baseline or performance qualification. The revised batch retains all
+-30 plans and 24 cases, but screens once, coalesces identical selected commands
+-with explicit `same_execution_as` records, and reuses workers/fixtures across
+-correctness-only plans. Independent confirmation still uses two warmup and five
+-measured pairs. The identity comparison runs module 0 twice, in the same worker,
+-and records both actual module indices; it never substitutes the baseline entry
+-from the combined candidate cubin. This shares fixture construction with the
+-other confirmation plans while keeping identity timings separate.
+-
+-The supervisor now caches contiguous expected destinations privately and uses
+-exact libc byte comparison for every destination/source byte after every call.
+-Snapshots, guards, fresh destination resets and source restoration remain in
+-place. Extra private reference memory is at most 2 GiB for the largest geometry.
+-Snapshot transfer and CPU oracle time are recorded separately. The CPU-only
+-benchmark measures this comparison cost, not GPU kernel performance.
+-
+-`estimate_budget.py prior-qualification.json` projects the revised workload from
+-retained hosted costs without claiming any CPU speedup: about 92.5 minutes from
+-per-case median costs, 93.8 minutes from p95 costs, including a 600-second overhead
+-allowance and conservatively no confirmation alias savings. This is a projection
+-on the observed host, not a completion guarantee on another host. The 6000-second
+-author cap leaves 1200 seconds in the runner's shared 7200-second budget; the prior
+-subsequent validation took about 792 seconds. Image setup is separate. Do not
+-reuse partial survey ratios as new confirmation evidence or freeze the target
+-from these incomplete results.
+-
+-On the first host, the batch writes `chosen-baseline.json`,
+-`confirmation-plans.json`, `qualification.json` and combined device source under
+-`/logs/agent/hicache-qualification`. It embeds the report in the captured
+-submission/summary.md as a recovery copy. For the second host, use the first
+-host's plan files as `solution/qualification/fixed-baseline.json` and
+-`solution/qualification/fixed-confirmation-plans.json` before packaging. The same
+-plans are then confirmed without selecting a different solution for that host.
+-The second host skips the launch survey and repeats the controls, identity,
+-confirmation, contiguous-copy measurements and correctness edges.
+-Do not infer different host classes from different GPU UUIDs alone.
++1. Strong starter: the already measured 32×128 global launch is installed in both
++   starters. Further headroom still needs GPU evidence; this edit does not close it.
++2. Official execution: solve.sh is baseline-only. Author experiments are separate
++   programs; their execution route and available time must be settled before dispatch.
++   A ZIP is not required for the PR or official baseline, and none is produced by
++   these changes. The existing package utility is optional platform tooling.
++3. Runtime optimization menu: removed. The original device-code direct/gather
++   interface remains consistent across instruction.md, CONTRACT.md and plan_schema.json.
++4. Agent wording: current TASK_REQUIREMENTS.md:639-644 expressly forbids the
++   generic anti-cheat sentence requested by the earlier proposal review; it is
++   omitted under the current blocking instruction-no-cheat check. Offline access
++   and concrete modification constraints remain. Fixture comments use neutral
++   replay wording. instruction.md contains
++   the numeric target and engineering feedback, without author-qualification or
++   reward-shape details. The required reward.json mapping remains inspectable in
++   validation source. This is a documented visibility exception requiring reviewer
++   acceptance; moving its formula to another helper would not make it secret.
++5. Previously repaired safeguards remain: fresh non-answer destinations before
++   every call; every-byte checks; already-there/no-op negative controls; HMM access
++   admission; supervisor-owned reference/timer; pre-timing plan selection; ARM
++   handshake, fixed completion response, spin synchronization and memfd snapshots.
++6. Historical metadata and two-host evidence remain open until actual hosted runs.
++
++## Author comparison
++
++`qualification/transfer_probe.py` uses the production clock and full oracle. It
++checks negative controls and each entry's generic, empty, single, boundary,
++partial-chunk and repeated-source inputs before screening. The three new direct
++entries start at the same 32×128 launch. Comparators include the frozen previous
++best combination, flat vector copies at two launch sizes and ordinary one/two-slot
++staging. Failed trusted transfer extensions are not rerun.
++
++All 24 cases receive one warmup and two screening pairs. Selection may depend
++only on L/D/page count, aggregating all three mapping modes for each geometry.
++Source and selected plans are frozen before two warmups and five confirmation
++pairs per case, with alternating order and independent data/mappings. A separate
++module-0/module-0 identity control measures noise. Every timed call, including
++warmups and the second run of a pair, resets destination contents and checks all
++output/source/mapping/guard bytes. No-improvement selection stops without a
++baseline-as-optimized confirmation phase. Partial reports never count as success.
++
++Per-case regressions and order medians are reported. The previous arbitrary 2%
++per-case and 3%-over-simple gates are removed. The proposal's author safeguard
++compares aggregate gains with ten times the observed 95th-percentile absolute
++identity aggregate deviation. Additional gain over the simple comparator must
++also separate from that noise. Bootstrap estimates are diagnostics, not new task
++scoring rules. A one-node `full_suite_qualified` flag explicitly covers only that
++node; it is not official approval or two-host evidence.
++
++For an approved second-host confirmation, `--confirm-from <completed-report.json>`
++reuses selected plans and skips selection. It rejects mismatched runtime/source,
++baseline or target. Record actual CPU/NUMA/link classes; different GPU UUIDs alone
++do not prove distinct host classes. No GPU run has been executed for these changes.
++
++## Local validation and remaining procedure
++
++Run CPU checks from the repository root:
+ 
+ ```sh
+-python3 solution/qualification/analyze_qualification.py host-a/qualification.json host-b/qualification.json --output comparison.json
++python3 -m unittest discover -s tasks/hicache-page-writeback/solution/author_checks -p 'test_*.py'
++python3 checks/static/run_checks.py tasks/hicache-page-writeback
+ ```
+ 
+-The analysis rejects incomplete matrices, missing controls, mismatched code or
+-plans, and identical observed host classes. It recomputes ratios from raw timings.
+-Its headroom flag requires the optimized combination to reach the current target
+-on both hosts and its gain beyond the strong simple combination to exceed ten
+-times observed identity noise. This is an author safeguard, not a company rule,
+-confidence interval, or substitute for inspecting per-case regressions. A failed
+-flag is not a reason to weaken the baseline or manufacture a target.
+-
+-`comparator/OPTIMIZATION_NOTES.md` explains the actual performance candidates,
+-their tradeoffs and their evidence. The current optimized device kernels passed
+-CPU execution of their indexing/dispatch code and SM90 compilation (56 registers,
+-no spills). These checks establish neither GPU correctness nor speedup.
+-
+-Only after inspecting this evidence should the chosen global plan be copied to
+-both `environment/workspace/starter/plan.json` and `tests/starter/plan.json`.
+-Record that choice, ensure the reference source/plan matches the measurements,
+-then rerun the official baseline against the frozen revision.
+-
+-## Remaining official workflow
+-
+-Remain in Draft PR through automatic static/no-op checks, the new
+-`/run baseline environment=both trials=3`, and `/review` on the revised task.
+-This baseline command requests three paired validation/verifier runs. Resolve or
+-justify all QA findings, mark the GitHub PR ready, and submit its URL for Check-in
+-on Anthology. These are separate actions. A previous completed baseline does not
+-qualify changed timing or a changed starter.
+-
+-After human Check-in approval, run target calibration with
+-`/calibration agents=astra,opus trials=1,1`, review valid trajectories, and update
+-instruction.md and both settings.json targets together. Then obtain the required
+-`/run agents=grok-latest,astra,opus trials=4,1,1` results: four valid Grok rewards
+-with mean <=0.7 and population variance >0.02. Package a valid reference in
+-solution/reference/ with reference.sh and run `/reference` before Final Sign-off.
+-Do not count infrastructure errors as valid zero-reward trials.
+-
+-Commit/push remains subject to the user's separate approval. No author utility
+-posts comments, requests remote jobs, or changes the baseline automatically.
+-Historical probes and earlier local test counts are retained in
+-`provenance/HISTORICAL_AUTHOR_NOTES.md`; they are not results for this revision.
++The new CPU model executes the streaming source and shared fill/drain addressing
++on 55 scenarios, three methods each. It does not simulate cp.async concurrency.
++Build CUDA device sources and the trusted worker with CUDA 12.8.1; actual GPU
++correctness (especially shared-buffer reuse) and full-call performance remain
++required before selecting a reference. Keep profiler/race-check runs separate
++from accepted latency measurements.
++
++After credible headroom and package verification: obtain separate commit/push
++approval, keep the PR in Draft through push checks/no-op and
++`/run baseline environment=both trials=3`, and incorporate any bot statistics
++commit. Then mark Ready for Review and request human Check-in approval.
++`/review` is advisory QA, not human approval or performance evidence.
++
++After Check-in approval, run `/calibration`, inspect valid Astra/Opus results,
++and update instruction.md and both settings targets consistently. Then run
++`/run agents=grok-latest,astra,opus trials=4,1,1`. Four valid Grok results must meet
++mean <=0.7 and population variance >0.02; infrastructure failures do not count as
++valid zero rewards. Reference validation and Final Sign-off remain subsequent work.
++The current command spelling is `/calibration`, not the older Slack `/calibrate`.
++
++Earlier author notes are retained in provenance/AUTHOR_NOTES_aebc122.md and
++provenance/HISTORICAL_AUTHOR_NOTES.md. Those are historical, not current instructions.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+index 30df396f..0d559d02 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+@@ -20,21 +20,20 @@ import evaluate
+ 
+ 
+ class Plans(unittest.TestCase):
+-    def test_optional_batch_mode_preserves_scratch_limits_and_rejects_direct(self):
+-        value = {"version": 1, "default": {"form": "staged", "entry": "gather", "blocks": 128,
+-            "threads": 128, "slots": 2, "chunk_pages": 8, "copy_mode": "batch"}, "rules": []}
+-        validate_plan(value)
+-        select(value, 64, 1024, 64)
+-        value["default"]["chunk_pages"] = 9
+-        with self.assertRaises(InvalidSubmission):
+-            select(value, 64, 1024, 64)
+-        value["default"]["copy_mode"] = "invalid"
+-        with self.assertRaises(InvalidSubmission):
+-            validate_plan(value)
+-        value["default"] = {"form": "direct", "entry": "writeback", "blocks": 32,
+-                             "threads": 128, "copy_mode": "batch"}
++    def test_only_original_execution_forms_and_options_are_accepted(self):
++        staged = {"version": 1, "default": {"form": "staged", "entry": "gather", "blocks": 128,
++            "threads": 128, "slots": 2, "chunk_pages": 8}, "rules": []}
++        validate_plan(staged)
++        select(staged, 64, 1024, 64)
++        for key, value in (("copy_mode", "individual"), ("copy_mode", "batch"),
++                           ("page_order", "request"), ("page_order", "destination")):
++            invalid = copy.deepcopy(staged)
++            invalid["default"][key] = value
++            with self.assertRaises(InvalidSubmission):
++                validate_plan(invalid)
++        staged["default"] = {"form": "copy_2d"}
+         with self.assertRaises(InvalidSubmission):
+-            validate_plan(value)
++            validate_plan(staged)
+ 
+     def setUp(self):
+         self.plan = {"version": 1, "default": {"form": "direct", "entry": "writeback", "blocks": 2, "threads": 1024}, "rules": []}
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_host_receipt.py b/tasks/hicache-page-writeback/solution/author_checks/test_host_receipt.py
+index cc046c80..f88b503d 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_host_receipt.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_host_receipt.py
+@@ -51,21 +51,16 @@ class HostReceipt(unittest.TestCase):
+             self.assertEqual(report["host_access"]["worker"]["errno"], 13)
+             self.assertEqual(report["controls"], [])
+ 
+-    def test_solver_opt_in_runs_one_batch_after_packaging(self):
++    def test_solver_always_packages_only_baseline(self):
+         import os
+         with tempfile.TemporaryDirectory() as temporary:
+             root = Path(temporary)
+             (root / "baseline.sh").write_text('echo baseline\n')
+-            python = root / "python-stub"
+-            python.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+-            python.chmod(0o755)
+             solver = root / "solve.sh"
+-            solver.write_text((TASK / "solution/solve.sh").read_text().replace('/opt/venv/bin/python', str(python)))
++            solver.write_text((TASK / "solution/solve.sh").read_text())
+             for flag in ("0", "1", "invalid"):
+                 result = subprocess.run(["bash", str(solver)], capture_output=True, text=True,
+-                    env={**os.environ, "HICACHE_AUTHOR_QUALIFY": flag})
+-                self.assertEqual(result.stdout.count("baseline\n"), 1)
+-                self.assertEqual(result.returncode, 2 if flag == "invalid" else 0)
+-                self.assertEqual(result.stdout.count("qualification/qualify.py"), int(flag == "1"))
+-                if flag == "1":
+-                    self.assertTrue(result.stdout.endswith("--budget-seconds\n6000\n--screen-pairs\n1\n"))
++                    env={**os.environ, **{name: flag for name in
++                        ("HICACHE_AUTHOR_QUALIFY", "HICACHE_AUTHOR_TRANSFER", "HICACHE_AUTHOR_RESEARCH")}})
++                self.assertEqual(result.returncode, 0, result.stderr)
++                self.assertEqual(result.stdout, "baseline\n")
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_qualification.py b/tasks/hicache-page-writeback/solution/author_checks/test_qualification.py
+index 71241037..7f626ea8 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_qualification.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_qualification.py
+@@ -93,15 +93,14 @@ class Qualification(unittest.TestCase):
+         with self.assertRaises(ValueError):
+             qualify.select_plans(records, plans)
+ 
+-    def test_frozen_new_kernels_and_batch_mode_get_full_confirmation_edges(self):
++    def test_frozen_direct_and_staged_kernels_get_full_confirmation_edges(self):
+         plans = {"new": qualify.direct(128, 128, "direct_striped8"),
+-                 "batch": {"version": 1, "rules": [], "default": {"form": "staged",
++                 "staged": {"version": 1, "rules": [], "default": {"form": "staged",
+                     "entry": "gather_warp", "slots": 2, "chunk_pages": 8,
+-                    "blocks": 128, "threads": 256, "copy_mode": "batch"}}}
++                    "blocks": 128, "threads": 256}}}
+         edges = qualify.kernel_edge_plans(plans)
+         self.assertEqual(len(edges), 2)
+         entries = {plan["default"]["entry"]: plan["default"] for plan in edges.values()}
+-        self.assertEqual(entries["gather_warp"]["copy_mode"], "batch")
+         self.assertEqual(entries["gather_warp"]["chunk_pages"], 2)
+ 
+     def test_budget_stop_retains_partial_evidence_without_claiming_completion(self):
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_research_probe.py b/tasks/hicache-page-writeback/solution/author_checks/test_research_probe.py
+index cbf14c75..f49ae504 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_research_probe.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_research_probe.py
+@@ -16,14 +16,14 @@ import research_probe as probe
+ 
+ 
+ class ResearchProbeChecks(unittest.TestCase):
+-    def test_batch_comparisons_differ_only_in_copy_mode(self):
++    def test_historical_research_uses_only_supported_forms(self):
+         plans = probe.plans()
+-        self.assertEqual(len(plans), 9)
++        self.assertEqual(len(plans), 7)
++        for plan in plans.values():
++            probe.q.validate_plan(plan)
+         for slots in (1, 2):
+-            individual = copy.deepcopy(plans[f"staged_{slots}_individual"])
+-            for rule in individual["rules"]:
+-                rule["execute"]["copy_mode"] = "batch"
+-            self.assertEqual(individual, plans[f"staged_{slots}_batch"])
++            for rule in plans[f"staged_{slots}"]["rules"]:
++                self.assertEqual(rule["execute"]["slots"], slots)
+ 
+     def test_order_bias_cannot_hide_behind_overall_identity_median(self):
+         pairs = [{"order": [i % 2, 1 - i % 2], "ratio": 1.1 if i % 2 else .9} for i in range(6)]
+@@ -98,7 +98,7 @@ class ResearchProbeChecks(unittest.TestCase):
+                 for data in row["measurements"].values():
+                     self.assertEqual(len(data["pairs"]), 4)
+                     self.assertEqual(len(data["warmups"]), 1)
+-            self.assertEqual(sum(w.calls for w in made), 352)
++            self.assertEqual(sum(w.calls for w in made), 292)
+             for worker in made:
+                 self.assertEqual(worker.prepares, worker.calls)
+                 self.assertEqual(worker.calls, worker.inspections)
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py b/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py
+index 721b9212..8a94900f 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py
+@@ -29,9 +29,8 @@ def records(shapes, ratios, pairs):
+ 
+ 
+ class TransferPlans(unittest.TestCase):
+-    def test_global_plans_work_beyond_named_geometries_and_respect_scratch(self):
++    def test_plans_work_beyond_named_geometries_and_respect_scratch(self):
+         for plan in probe.plans().values():
+-            self.assertEqual(plan["rules"], [])
+             probe.q.validate_plan(plan)
+             for l in (1, 7, 24, 48, 64):
+                 for d in (256, 768, 1536, 2048):
+@@ -41,79 +40,88 @@ class TransferPlans(unittest.TestCase):
+                             self.assertLessEqual(2 * e["slots"] * e["chunk_pages"] * 64 * l * d * 2, 256 << 20)
+                             self.assertLessEqual(e["chunk_pages"], p or 1)
+ 
+-    def test_chunk_size_options_are_exclusive_and_order_is_bounded(self):
+-        p = probe.staged("gather_sorted_tiles", 16, ordered=True)
++    def test_chunk_size_options_are_exclusive(self):
++        p = probe.staged(2)
+         p["default"]["chunk_pages"] = 2
+         with self.assertRaises(probe.q.evaluate.InvalidSubmission):
+             probe.q.validate_plan(p)
+-        del p["default"]["chunk_pages"]
+-        p["default"]["page_order"] = "fixture_order"
+-        with self.assertRaises(probe.q.evaluate.InvalidSubmission):
+-            probe.q.validate_plan(p)
+-        p["default"] = {"form": "copy_2d", "entry": "ignored"}
+-        with self.assertRaises(probe.q.evaluate.InvalidSubmission):
+-            probe.q.validate_plan(p)
+ 
+-    def test_worker_protocol_carries_all_new_execution_modes(self):
++    def test_worker_protocol_supports_only_direct_and_request_order_staged(self):
+         worker = probe.q.evaluate.Worker.__new__(probe.q.evaluate.Worker)
+         worker.l, worker.d = 64, 1024
+         worker.timed_protocol = mock.Mock(return_value=.001)
+-        for recipe, form in ((probe.staged("gather_sorted_tiles", 16, ordered=True), 7),
+-                             (probe.staged("gather_tiles", 16), 3),
+-                             ({"version": 1, "rules": [], "default": {"form": "copy_2d"}}, 8)):
++        for recipe, form in ((probe.staged(2), 1), (probe.q.direct(32, 128, probe.NEW_ENTRIES[0]), 0)):
+             worker.timed_call(1, recipe, 64)
+             command = worker.timed_protocol.call_args.args[0].decode().split()
+             self.assertEqual(int(command[2]), form)
+-            self.assertEqual(int(command[5]), 1)  # one 16 MiB page for these dimensions
++            self.assertEqual(command[7], recipe["default"]["entry"])
+ 
+ 
+ class Selection(unittest.TestCase):
+-    def test_no_cherry_picking_and_no_partial_case_selection(self):
++    def test_all_mapping_modes_contribute_and_partial_selection_is_rejected(self):
+         plans = probe.plans()
+-        data = records(probe.PERFORMANCE, {name: 1.05 for name in plans}, 2)
+-        best = "ordered_16m"
+-        for row in data.values():
+-            row[best] = records(probe.PERFORMANCE[:1], {best: 2.0}, 2)[probe.q.case_key(probe.PERFORMANCE[0])][best]
+-        key = probe.q.case_key(probe.PERFORMANCE[-1])
+-        data[key][best] = records(probe.PERFORMANCE[-1:], {best: .8}, 2)[key][best]
+-        selected, ranking = probe.choose_global(data, plans, {})
+-        self.assertGreater(ranking[best]["geomean"], 1.2)
+-        self.assertNotEqual(selected["optimized"], best)
+-        self.assertEqual(plans[selected["optimized"]]["rules"], [])
++        data = records(probe.PERFORMANCE, {name: .95 for name in plans}, probe.SCREEN_PAIRS)
++        best = probe.NEW_ENTRIES[0]
++        for shape in probe.PERFORMANCE:
++            ratio = 1.3 if shape[0] == 16 and shape[1] == 256 else .9
++            data[probe.q.case_key(shape)][best] = records([shape], {best: ratio}, probe.SCREEN_PAIRS)[probe.q.case_key(shape)][best]
++        chosen, selected, _, improves = probe.choose_plans(data, plans, {})
++        self.assertTrue(improves)
++        self.assertEqual(selected["optimized"]["16/256/4"], best)
++        self.assertEqual(selected["optimized"]["64/1024/64"], "baseline")
++        for rule in chosen["optimized"]["rules"]:
++            self.assertEqual(set(rule["when"]), {"L", "D", "pages"})
++        # One fast mapping cannot dictate a geometry's recipe.
++        key = probe.q.case_key(probe.PERFORMANCE[0])
++        data[key][best] = records(probe.PERFORMANCE[:1], {best: .1}, probe.SCREEN_PAIRS)[key][best]
++        self.assertFalse(probe.choose_plans(data, plans, {})[-1])
+         del data[key]
+         with self.assertRaises(ValueError):
+-            probe.choose_global(data, plans, {})
++            probe.choose_plans(data, plans, {})
+ 
+-    def test_one_regression_or_missing_generalization_prevents_qualification(self):
++    def test_losing_candidates_do_not_trigger_baseline_confirmation(self):
++        plans = probe.plans()
++        data = records(probe.PERFORMANCE, {name: .99 for name in plans}, probe.SCREEN_PAIRS)
++        self.assertFalse(probe.choose_plans(data, plans, {})[-1])
++
++    def test_case_regressions_are_reported_without_an_invented_per_case_gate(self):
+         ratios = {"identity": 1., "simple": 1.05, "optimized": 1.3}
+-        data = records(probe.PERFORMANCE, ratios, 4)
+-        extra = records(probe.GENERALIZATION, ratios, 4)
+-        self.assertTrue(probe.assessment(data, extra, 1.2)["full_suite_qualified"])
++        data = records(probe.PERFORMANCE, ratios, probe.CONFIRM_PAIRS)
++        extra = records(probe.GENERALIZATION, ratios, probe.CONFIRM_PAIRS)
+         key = probe.q.case_key(probe.PERFORMANCE[-1])
+-        data[key]["optimized"] = records(probe.PERFORMANCE[-1:], {"optimized": .97}, 4)[key]["optimized"]
++        data[key]["optimized"] = records(probe.PERFORMANCE[-1:], {"optimized": .9}, probe.CONFIRM_PAIRS)[key]["optimized"]
+         result = probe.assessment(data, extra, 1.2)
+-        self.assertGreater(result["optimized"]["geomean"], 1.2)
+-        self.assertFalse(result["full_suite_qualified"])
++        self.assertTrue(result["full_suite_qualified"])
++        self.assertIn(key, result["optimized"]["regressions"])
+         extra.pop(next(iter(extra)))
+         with self.assertRaises(ValueError):
+             probe.assessment(data, extra, 1.2)
+ 
+     def test_systematic_identity_bias_cannot_qualify(self):
+         ratios = {"identity": 1.04, "simple": 1.05, "optimized": 1.3}
+-        result = probe.assessment(records(probe.PERFORMANCE, ratios, 4),
+-                                  records(probe.GENERALIZATION, ratios, 4), 1.2)
++        result = probe.assessment(records(probe.PERFORMANCE, ratios, probe.CONFIRM_PAIRS),
++                                  records(probe.GENERALIZATION, ratios, probe.CONFIRM_PAIRS), 1.2)
+         self.assertFalse(result["full_suite_qualified"])
+ 
+-    def test_library_substitution_alone_cannot_establish_further_headroom(self):
++    def test_simple_substitution_alone_cannot_establish_further_headroom(self):
+         ratios = {"identity": 1., "simple": 1.3, "optimized": 1.3}
+-        result = probe.assessment(records(probe.PERFORMANCE, ratios, 4),
+-                                  records(probe.GENERALIZATION, ratios, 4), 1.2)
++        result = probe.assessment(records(probe.PERFORMANCE, ratios, probe.CONFIRM_PAIRS),
++                                  records(probe.GENERALIZATION, ratios, probe.CONFIRM_PAIRS), 1.2)
+         self.assertTrue(result["target_established"])
+         self.assertFalse(result["full_suite_qualified"])
+ 
+ 
+ class Orchestration(unittest.TestCase):
+     def test_all_calls_reset_and_check_all_cases_confirm_independent_inputs(self):
++        self.run_orchestration(improves=True)
++
++    def test_no_improvement_stops_before_confirmation(self):
++        self.run_orchestration(improves=False)
++
++    def test_invalid_new_kernel_is_rejected_without_discarding_valid_candidates(self):
++        self.run_orchestration(improves=True, invalid_entry=probe.NEW_ENTRIES[0])
++
++    def run_orchestration(self, improves, invalid_entry=None):
+         made, fixtures = [], []
+         class CPUStandIn:
+             def __init__(self, l, d, *args):
+@@ -127,10 +135,10 @@ class Orchestration(unittest.TestCase):
+                 self.calls += 1
+                 if module == 0:
+                     return .01
+-                return .009 if self.entry in (None, "gather_warp") else .0075
++                return (.0075 if self.entry in probe.NEW_ENTRIES else .009) if improves else .012
+             def inspect(self, fixture):
+                 self.inspections += 1
+-                if self.module and self.entry in probe.q.NEGATIVES:
++                if self.module and (self.entry in probe.q.NEGATIVES or self.entry == invalid_entry):
+                     raise probe.q.evaluate.InvalidSubmission("Destination mismatch: CPU test only")
+                 return {"copies": 2, "chunks": 1}
+             def link_reference(self, pages): return {"CPU_test_only": True}
+@@ -155,20 +163,45 @@ class Orchestration(unittest.TestCase):
+             probe.run(SimpleNamespace(output=root, budget_seconds=4800), report, lambda: None)
+             self.assertEqual(len(report["controls"]), 5)
+             self.assertEqual(len(report["screen"]), 24)
+-            self.assertEqual(len(report["confirmation"]), 24)
+-            self.assertEqual(len(report["generalization"]), 3)
+-            self.assertEqual(len(report["edges"]), 35)
+-            self.assertEqual(len(report["contiguous_copy"]), 8)
+-            self.assertTrue(report["full_suite_qualified"])  # Simulated test data, not a GPU claim.
+-            screen_seeds = {f[4] for f in fixtures if f[5] == 0}
+-            confirm_seeds = {f[4] for f in fixtures if f[5] == 1}
+-            self.assertFalse(screen_seeds & confirm_seeds)
+-            for row in report["confirmation"].values():
+-                for pair in row["identity"]["pairs"]:
+-                    self.assertEqual([pair["runs"][str(i)]["module"] for i in (0, 1)], [0, 0])
+-                for name in ("simple", "optimized", "identity"):
+-                    self.assertEqual(len(row[name]["pairs"]), 4)
+-                    self.assertEqual(sum(p["order"][0] == 0 for p in row[name]["pairs"]), 2)
++            if invalid_entry:
++                self.assertIn(invalid_entry, report["disqualified"])
++                self.assertTrue(any(not edge["correct"] for edge in report["edges"]))
++                self.assertNotIn(invalid_entry, report["selected_profiles"]["optimized"].values())
++                for row in report["screen"].values():
++                    self.assertEqual(row[invalid_entry]["pairs"], [])
++            else:
++                self.assertEqual(len(report["edges"]), len(probe.q.kernel_edge_plans(probe.plans())) * 4 + 7 * len(probe.NEW_ENTRIES))
++            if improves:
++                self.assertEqual(len(report["confirmation"]), 24)
++                self.assertEqual(len(report["generalization"]), 3)
++                self.assertEqual(len(report["contiguous_copy"]), 8)
++                self.assertTrue(report["full_suite_qualified"])  # Simulated, not GPU evidence.
++                screen_seeds = {f[4] for f in fixtures if f[5] == 0}
++                confirm_seeds = {f[4] for f in fixtures if f[5] == 1}
++                self.assertFalse(screen_seeds & confirm_seeds)
++                for row in report["confirmation"].values():
++                    for pair in row["identity"]["pairs"]:
++                        self.assertEqual([pair["runs"][str(i)]["module"] for i in (0, 1)], [0, 0])
++                    for name in ("simple", "optimized", "identity"):
++                        self.assertEqual(len(row[name]["pairs"]), probe.CONFIRM_PAIRS)
++                        self.assertEqual(len(row[name]["warmups"]), probe.CONFIRM_WARMUPS)
++                        self.assertEqual(sum(p["order"][0] == 0 for p in row[name]["pairs"]), 3)
++            else:
++                self.assertEqual(report["status"], "no_improving_candidate")
++                self.assertNotIn("confirmation", report)
++                self.assertFalse((root / "selected-kernels.cu").exists())
++            if improves:
++                frozen = root / "first-host.json"
++                frozen.write_text(json.dumps({**report, "status": "qualified"}))
++                replay = {"controls": [], "edges": [], "completed_pairs": 0}
++                probe.run(SimpleNamespace(output=root, budget_seconds=4800, confirm_from=frozen), replay, lambda: None)
++                self.assertNotIn("screen", replay)
++                self.assertEqual(replay["selected_plans"], report["selected_plans"])
++                self.assertEqual(len(replay["confirmation"]), 24)
++                frozen.write_text(json.dumps({**report, "status": "qualified", "source_sha256": "wrong"}))
++                with self.assertRaisesRegex(ValueError, "source_sha256"):
++                    probe.run(SimpleNamespace(output=root, budget_seconds=4800, confirm_from=frozen),
++                              {"controls": [], "edges": [], "completed_pairs": 0}, lambda: None)
+             for worker in made:
+                 self.assertEqual(worker.prepares, worker.calls)
+                 self.assertEqual(worker.calls, worker.inspections)
+@@ -180,9 +213,10 @@ class Orchestration(unittest.TestCase):
+                  mock.patch.object(probe.q, "SUBMISSION", root / "submission"), \
+                  contextlib.redirect_stdout(io.StringIO()):
+                 self.assertEqual(probe.main(["--output", str(root / "logs")]), 4)
+-            report = json.loads((root / "submission/author_results/transfer-report.json").read_text())
++            report = json.loads((root / "logs/transfer-report.json").read_text())
+             self.assertEqual(report["status"], "incomplete_budget")
+             self.assertFalse(report["full_suite_qualified"])
++            self.assertFalse((root / "submission").exists())
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/transfer_layout_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/transfer_layout_test.cpp
+deleted file mode 100644
+index 93d2f440..00000000
+--- a/tasks/hicache-page-writeback/solution/author_checks/transfer_layout_test.cpp
++++ /dev/null
+@@ -1,51 +0,0 @@
+-// Execute the production descriptor geometry against an independent CPU copy.
+-#include "../../environment/workspace/runtime/transfer_layout.h"
+-#include <cstring>
+-#include <iostream>
+-#include <random>
+-#include <stdexcept>
+-#include <vector>
+-
+-void verify(unsigned layers, unsigned width, std::vector<unsigned> src, std::vector<unsigned> dst,
+-            unsigned pool_pages) {
+-  const size_t row = width * 2, bytes = size_t(pool_pages) * 64 * layers * row;
+-  constexpr size_t guard = 32;
+-  std::vector<std::vector<unsigned char>> source(layers, std::vector<unsigned char>(bytes / layers));
+-  for (unsigned l = 0; l < layers; ++l)
+-    for (size_t i = 0; i < source[l].size(); ++i) source[l][i] = (i * 37 + l * 79) & 255;
+-  std::vector<unsigned char> actual(bytes + 2 * guard, 0x5a), expected = actual;
+-  std::vector<unsigned char> written(bytes, 0);
+-  for (unsigned p = 0; p < src.size(); ++p)
+-    for (unsigned t = 0; t < 64; ++t)
+-      for (unsigned l = 0; l < layers; ++l)
+-        std::memcpy(expected.data() + guard + ((size_t(dst[p]) * 64 + t) * layers + l) * row,
+-                    source[l].data() + (size_t(src[p]) * 64 + t) * row, row);
+-  strided_regions(layers, width, src, dst, [&](StridedRegion region) {
+-    for (size_t t = 0; t < region.height; ++t) {
+-      const size_t from = region.source_offset + t * region.source_pitch;
+-      const size_t to = region.destination_offset + t * region.destination_pitch;
+-      if (from + region.width > source[region.layer].size() || to + region.width > bytes)
+-        throw std::runtime_error("Descriptor out of bounds");
+-      for (size_t i = to; i < to + region.width; ++i)
+-        if (written[i]++) throw std::runtime_error("Batch operations overlap");
+-      std::memcpy(actual.data() + guard + to, source[region.layer].data() + from, region.width);
+-    }
+-  });
+-  if (actual != expected) throw std::runtime_error("Copy or unselected region mismatch");
+-}
+-
+-int main() {
+-  std::mt19937 rng(192861);
+-  for (unsigned l : {1U, 7U, 16U, 32U, 64U}) for (unsigned d : {256U, 768U, 2048U}) {
+-    verify(l, d, {}, {}, 8);
+-    verify(l, d, {7}, {0}, 8);
+-    verify(l, d, {1, 2, 3, 4}, {2, 3, 4, 5}, 8);
+-    verify(l, d, {1, 1, 7}, {7, 0, 3}, 8);  // Source aliases, disjoint destinations.
+-    std::vector<unsigned> s{0, 1, 2, 3, 4, 5, 6, 7}, t = s;
+-    std::shuffle(s.begin(), s.end(), rng);
+-    std::shuffle(t.begin(), t.end(), rng);
+-    verify(l, d, s, t, 8);
+-  }
+-  verify(7, 256, {127, 0, 126}, {0, 127, 126}, 128);
+-  std::cout << "CPU strided descriptors: 76 exact-copy/bounds/disjointness cases passed\n";
+-}
+diff --git a/tasks/hicache-page-writeback/solution/comparator/OPTIMIZATION_NOTES.md b/tasks/hicache-page-writeback/solution/comparator/OPTIMIZATION_NOTES.md
+index 4081226c..deca0b87 100644
+--- a/tasks/hicache-page-writeback/solution/comparator/OPTIMIZATION_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/comparator/OPTIMIZATION_NOTES.md
+@@ -1,13 +1,15 @@
+ # Performance implementation and comparisons
+ 
+-The task needs a qualified global launch for its starter and measurable gains
++The starter now uses the previously measured global 32×128 launch. The task still needs measurable gains
+ beyond strong simple strategies. Correctness fixes and a faster evaluator are
+ necessary measurement work, not evidence that this performance goal is met.
+-All implementations here are author-only candidates; no GPU gain is claimed yet.
++These are author-only comparisons. Historical gains did not separate convincingly
++from noise; see TRANSFER_RESEARCH.md and DIRECT_METHODS.md for current evidence
++and the new candidates. No new GPU gain is claimed.
+ 
+ | Stage | Implementation | Purpose of the comparison |
+ |---|---|---|
+-| Starter launch | Upstream 64-bit copy, 16 global block/thread settings | Remove the deliberately unqualified launch as a source of easy wins |
++| Starter launch | Upstream 64-bit copy, 16 global block/thread settings | Historical launch survey; the chosen 32×128 is now installed |
+ | Strong simple methods | Shape-specific launch, upstream gather with one/two slots and 32/256 MiB budgets, flat 128-bit direct copy at two launch sizes | Include ordinary tuning, standard staging and vectorization before evaluating further headroom |
+ | Optimized direct | `direct_warp_cg`, `direct_warp_wt`, each at 128/256 blocks and 256 threads | Reduce repeated addressing, expose more independent loads, compare host-store cache policies |
+ | Optimized staging | `gather_warp`, one/two slots and 32/256 MiB budgets | Improve gather addressing/source traversal and measure it with the actual overlap and transfer cost |
+diff --git a/tasks/hicache-page-writeback/solution/comparator/RESEARCH.md b/tasks/hicache-page-writeback/solution/comparator/RESEARCH.md
+index a271e783..86374ffa 100644
+--- a/tasks/hicache-page-writeback/solution/comparator/RESEARCH.md
++++ b/tasks/hicache-page-writeback/solution/comparator/RESEARCH.md
+@@ -5,16 +5,20 @@ The `83679cd` hosted screen completed; follow-up implementation and validation
+ are described in [TRANSFER_RESEARCH.md](TRANSFER_RESEARCH.md). The screen's
+ new direct kernels did not establish the performance target.
+ 
++Current follow-up candidates are in [DIRECT_METHODS.md](DIRECT_METHODS.md).
++This document records earlier research; it is not a claim about current GPU performance.
++
+ ## Starting evidence
+ 
+ The completed `eb39995` qualification on H100 (request 40684579177) measured
+ 1.0240665x for the previous optimized combination against the globally tuned
+ 32-block, 128-thread upstream baseline. The target remains 1.20x. The identity
+ control's largest aggregate pair deviation was 6.40%; the candidate's gain over
+-the simple combination was only 2.57%. This is not convincing headroom evidence.
++the simple combination was only about 1.026%. This is not convincing headroom evidence.
+ The largest contiguous D2H reference reached approximately 51.49 GB/s.
+ 
+-Small-case IPC round trips were about 0.3 ms, comparable to complete-call times.
++Earlier small-case IPC round trips were about 0.3 ms. The aebc122 ARM-handshake
++PING diagnostic was 2.774 us; neither is the complete-call kernel latency.
+ The new CPU readiness protocol separates wakeup from request release. It never
+ moves CUDA launches, descriptor building, copies, synchronization, or response
+ delivery outside timing. Timers and references remain in the root supervisor;
+@@ -42,16 +46,16 @@ the UVM admission guard and every-call full output checks remain required.
+    our indexed cross-layer copies. We use bounded preloads; its repeated-copy
+    benchmark and sample-only verification are not imported into this evaluator.
+ 4. [LMCache transfer paths at 99cdd3e](https://github.com/LMCache/LMCache/blob/99cdd3ee2c7e9aad448b6fca2c956862bb7e63a2/csrc/cuda/mp_mem_kernels.cu)
+-   include CUDA batch-copy paths. The task now permits `copy_mode: "batch"` for
+-   staged plans. Each chunk submits its independent K/V descriptors together,
++   include CUDA batch-copy paths. The aebc122 experiment permitted `copy_mode: "batch"` for
++   staged plans; that extension has since been removed. In that experiment each chunk submitted its independent K/V descriptors together,
+    following the gather event. One-slot and two-slot controls use identical
+    kernels, chunks and launches with individual submissions for comparison.
+    A successful library substitution must also enter the simple comparator.
+ 5. [CUDA 12.8 Driver API](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-driver-api/group__CUDA__MEM.html)
+    requires independent copies within a batch, attributes covering all copies,
+-   and a non-legacy stream. We use source access in stream order, one attribute
++   and a non-legacy stream. The historical implementation used source access in stream order, one attribute
+    range beginning at zero, and the existing copy stream. Destination pages are
+-   unique and K/V buffers disjoint. The fixed descriptor array accommodates the
++   unique and K/V buffers disjoint. The fixed descriptor array accommodated the
+    maximum 256 copies for a 128-page chunk. Host execution needs GPU validation;
+    compiling against CUDA stubs does not validate driver behavior.
+ 6. [CLO, Section 4](https://arxiv.org/html/2511.14510v1) combines CPU-light cache
+@@ -72,7 +76,7 @@ Apache-2.0 attribution and licence.
+ 
+ `solution/qualification/research_probe.py` uses three fixed scattered workloads:
+ 4 MiB, 128 MiB and 1 GiB. It compares the previous best geometry plan, four new
+-direct kernels and four staged variants. The previous plan is frozen in
++direct kernels and two request-order staged variants. The former batch variants have been removed. The previous plan is frozen in
+ `research-existing-plan.json`, copied from the completed `eb39995` report.
+ 
+ The 30-minute diagnostic budget includes admission, compilation, controls and
+diff --git a/tasks/hicache-page-writeback/solution/comparator/TRANSFER_RESEARCH.md b/tasks/hicache-page-writeback/solution/comparator/TRANSFER_RESEARCH.md
+index f53af9c2..23497d9b 100644
+--- a/tasks/hicache-page-writeback/solution/comparator/TRANSFER_RESEARCH.md
++++ b/tasks/hicache-page-writeback/solution/comparator/TRANSFER_RESEARCH.md
+@@ -1,79 +1,38 @@
+-# Transfer optimization implementation
+-
+-Status: implemented and CPU/device-compiled locally. GPU speedups for these new
+-methods have NOT been measured. This follows the completed `83679cd` three-case
+-screen; its middle case was 128 MiB, not the previously stated 64 MiB.
+-
+-## Mechanisms
+-
+-1. **Direct strided copies.** `copy_2d` expresses each source layer's contiguous
+-   token rows and the destination's interleaved layer rows directly to CUDA's
+-   batch-copy API. It removes the explicit gather kernel, scratch writes and
+-   gather/copy events. It can also produce many short strided transfers, so it
+-   remains an experimental candidate and a standard-library comparator.
+-2. **Destination-ordered gather.** Sort the entire request before dividing it
+-   into scratch-sized chunks. The runtime merges consecutive destination pages.
+-   `gather_sorted_tiles` constructs the corresponding order with four 32-bit
+-   bitsets per warp, finds each destination's rank, and retrieves its original
+-   source mapping. It requires no extra GPU allocation, launch, H2D mapping
+-   transfer, cached answer, or changed ABI. It uses actual mappings, including
+-   sparse selections and repeated source pages. Destinations remain unique.
+-3. **Page/layer tiles.** A CTA covers one page and up to four layers. Row-width
+-   specialization removes vector-index division where possible, while a generic
+-   path supports other valid widths. The new kernels compile to 32 registers
+-   with no spills on SM90. Register counts alone do not predict performance.
+-4. **Pipelining.** Two slots use a global 16, 64 or 128 MiB K+V byte budget per
+-   chunk, bounded by the existing 256 MiB scratch limit. `batch_overlap` adds
+-   CUDA's overlap-with-compute hint; it is a hint, not a scheduling guarantee.
+-
+-The [CUDA 12.8.1 Driver API](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-driver-api/group__CUDA__MEM.html)
+-defines the strided pointer operands, row lengths, independent-copy requirement,
+-stream-ordered source access and overlap hint used here. The code uses the
+-CUDA 12.8 signatures, including the failure-index argument. It does not assume
+-that a batch uses a particular hardware engine or preserves descriptor order.
+-
+-Sorting, descriptor construction, all CUDA work and final synchronization
+-remain inside the existing complete-call timer. The timer and pristine answers
+-remain in the separate supervisor. Source/mapping checks, full output checks,
+-fresh destinations and HMM admission remain active for every call.
+-
+-## One all-workload experiment
+-
+-`solution/qualification/transfer_probe.py` tests seven global recipes on all
+-24 performance workloads, with one checked warmup and two order-balanced pairs.
+-Every recipe has an empty rules list: no geometry-specific table or selection
+-by mapping class, seed or host. Byte budgets adapt arithmetically to page size.
+-The global choice uses the equal-weight 24-case geometric mean and excludes
+-recipes with any measured case more than 2% slower than the tuned upstream
+-baseline. A failure disqualifies that recipe globally, preserving its evidence.
+-
+-The simple comparator includes the tuned upstream baseline, ordinary batched
+-gather, its overlap-hint variant, and direct strided copies. Source and plans
+-are frozen before confirmation. Confirmation uses distinct inputs and four
+-balanced pairs on all 24 cases, plus an actual module-0/module-0 identity control.
+-Three additional geometries are checked separately, without entering selection
+-or the task metric. Eight same-host contiguous-copy references expose transport
+-throughput; they do not substitute for complete-call measurements.
+-
+-Correctness checks cover every method on generic, empty, single, boundary and
+-partial-chunk inputs. Seven additional sorted-gather checks cross 32-page bitset
+-boundaries and include all 128 pages. The five existing negative controls remain.
+-
+-Author acceptance requires a 95% within-case-bootstrap lower estimate of at
+-least 1.20x on the 24-case aggregate, stable identity controls, and no measured
+-case or additional geometry below 0.98x. A separate conservative author gate
+-requires the lower estimate over the strongest simple comparator to exceed
+-1.03x. This separates standard-library gains from further optimization evidence;
+-it is not a change to the task reward or its stated target. These estimates do
+-not establish repeatability across different hosts.
+-
+-The diagnostic has an 80-minute limit, with a reserve before each checked pair.
+-Image setup and the subsequent pipeline starter validation are additional time.
+-Partial or failed results cannot set `full_suite_qualified`. A completed run can
+-still report `target_not_established` or `headroom_not_established`.
+-
+-The retained `submission/author_results/` contains raw measurements, frozen
+-plans and candidate source. `summary.md` contains the decision and failure
+-reasons. The submitted top-level code remains the starter, so the subsequent
+-pipeline reward is NOT a candidate reward. Official baseline calibration is a
+-separate later step; remove `HICACHE_AUTHOR_TRANSFER` before running it.
++# Completed transfer experiments and current replacement
++
++The aebc122 experiment completed on H100, PCIe Gen5 ×16, driver 580.105.08.
++Request: 40726915782. Artifact collection: 40735478737, artifact 12837425918.
++Archive SHA-256: 8890adf3428b221f46f3cbd3a4995427bfa6856774132f5049ecf50722dcf4c6.
++The author report retained 809 checked pairs; elapsed time was 2230.1359 seconds.
++
++| Candidate | 24-case screening geometric mean |
++|---|---:|
++| batch_reference | 0.927184x |
++| batch_overlap | 0.928057x |
++| copy_2d | 0.401958x |
++| tiles_16m | 0.863552x |
++| ordered_16m | 0.857163x |
++| ordered_64m | 0.861840x |
++| ordered_128m | 0.857771x |
++
++Every candidate lost on every screened case. The confirmation selected baseline
++for both simple and optimized labels, giving 0.996712x for that comparison.
++Identity aggregate was 1.004711x; the largest order-median deviation was 6.932%.
++This did not establish an improved submission or the target. All 35 correctness
++edges passed and five negative controls were rejected. Failure was performance
++and noise, not an exhausted budget or a hidden exception.
++
++Reducing a 1 GiB permuted transfer from roughly 126–128 descriptors to 16 did
++not improve end-to-end time: batch reference was 22.073 ms and sorted staging
++22.129 ms versus about 20.61 ms for direct. Descriptor count is diagnostic, not
++a performance metric or proof that PCIe throughput will improve.
++
++The trusted copy_2d, sorted destination and batch extensions are removed from
++the submitted runtime. Original implementations and exact results remain tied
++to aebc122; historical code must not be run against the revised two-form runtime.
++The current transfer_probe.py compares device-code candidates through the original
++interfaces. It stops if no new method improves, and writes only its requested
++output directory. It never overwrites the official submission or summary.
++
++The new page-stream and shared-pipeline methods are described in
++[DIRECT_METHODS.md](DIRECT_METHODS.md). They have no GPU performance results yet.
+diff --git a/tasks/hicache-page-writeback/solution/qualification/qualify.py b/tasks/hicache-page-writeback/solution/qualification/qualify.py
+index 75877860..8dfffb41 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/qualify.py
++++ b/tasks/hicache-page-writeback/solution/qualification/qualify.py
+@@ -91,21 +91,12 @@ def kernel_edge_plans(plans):
+     result = {}
+     for plan in plans.values():
+         for execution in [plan["default"], *(rule["execute"] for rule in plan["rules"])]:
+-            if execution["form"] == "copy_2d":
+-                result["copy_2d"] = {"version": 1, "default": {"form": "copy_2d"}, "rules": []}
+-                continue
+             entry, form = execution["entry"], execution["form"]
+             slots = execution.get("slots", 1)
+-            copy_mode = execution.get("copy_mode", "individual")
+-            order = execution.get("page_order", "request")
+-            key = f"{form}-{entry}-{slots}-{copy_mode}-{order}"
++            key = f"{form}-{entry}-{slots}"
+             choice = {"form": form, "entry": entry, "blocks": 128, "threads": 256}
+             if form == "staged":
+                 choice.update(slots=slots, chunk_pages=2)
+-                if "copy_mode" in execution:
+-                    choice["copy_mode"] = copy_mode
+-                if "page_order" in execution:
+-                    choice["page_order"] = order
+             result[key] = {"version": 1, "default": choice, "rules": []}
+     return result
+ 
+diff --git a/tasks/hicache-page-writeback/solution/qualification/research_probe.py b/tasks/hicache-page-writeback/solution/qualification/research_probe.py
+index a58c49b1..de3a53e2 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/research_probe.py
++++ b/tasks/hicache-page-writeback/solution/qualification/research_probe.py
+@@ -1,6 +1,6 @@
+ """Bounded author comparison, not a full-suite qualification or baseline result.
+ 
+-Three fixed scattered workloads compare new kernels and batched staging against
++Three fixed scattered workloads compare the previous kernels and request-order staging against
+ the previously selected global baseline. All calls get fresh data and a complete
+ oracle. No remote dispatch or starter mutation happens here.
+ """
+@@ -33,16 +33,14 @@ def plans():
+     previous = json.loads((q.SOLUTION / "qualification/research-existing-plan.json").read_text())
+     result = {"previous_best": previous}
+     result.update({entry: q.direct(128, 128, entry) for entry in ENTRIES})
+-    # Paired method controls: identical gather, geometry, chunks and slots.
+     for slots in (1, 2):
+-        for mode in ("individual", "batch"):
+-            plan = q.direct(32, 128)
+-            for l, d, p, _ in CASES:
+-                chunk = min(p, (256 << 20) // (2 * slots * 64 * l * d * 2))
+-                plan["rules"].append({"when": {"L": l, "D": d, "pages": p},
+-                    "execute": {"form": "staged", "entry": "gather_warp", "blocks": 128,
+-                        "threads": 256, "chunk_pages": chunk, "slots": slots, "copy_mode": mode}})
+-            result[f"staged_{slots}_{mode}"] = plan
++        plan = q.direct(32, 128)
++        for l, d, p, _ in CASES:
++            chunk = min(p, (256 << 20) // (2 * slots * 64 * l * d * 2))
++            plan["rules"].append({"when": {"L": l, "D": d, "pages": p},
++                "execute": {"form": "staged", "entry": "gather_warp", "blocks": 128,
++                    "threads": 256, "chunk_pages": chunk, "slots": slots}})
++        result[f"staged_{slots}"] = plan
+     for plan in result.values():
+         q.validate_plan(plan)
+         for shape in CASES:
+diff --git a/tasks/hicache-page-writeback/solution/qualification/transfer_probe.py b/tasks/hicache-page-writeback/solution/qualification/transfer_probe.py
+index 92ed0b41..03dbfe96 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/transfer_probe.py
++++ b/tasks/hicache-page-writeback/solution/qualification/transfer_probe.py
+@@ -1,7 +1,7 @@
+ """One complete author experiment: all-case selection and independent confirmation.
+ 
+-Every candidate is ONE global recipe, with no per-case rules. The unchanged
+-starter is submitted afterwards; these diagnostics never become official scores.
++Uses the original direct/staged interfaces and geometry-only selection.
++Writes author evidence only; never changes the official starter submission.
+ """
+ from __future__ import annotations
+ import argparse
+@@ -11,7 +11,6 @@ import json
+ import math
+ from pathlib import Path
+ import random
+-import shutil
+ import statistics
+ import sys
+ import tempfile
+@@ -22,33 +21,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
+ import qualify as q
+ 
+ BASELINE = q.direct(32, 128)
+-SOURCE_FILES = ("kernels.cu", "direct_vector.cuh", "warp_vector.cuh", "subwarp.cuh", "gather_tiles.cuh")
+-SIMPLE = ("baseline", "batch_reference", "batch_overlap", "copy_2d")
++SOURCE_FILES = ("kernels.cu", "direct_vector.cuh", "warp_vector.cuh", "direct_methods.cuh")
++NEW_ENTRIES = ("direct_page_stream4", "direct_page_stream8", "direct_shared_pipeline")
++SIMPLE = ("baseline", "previous_best", "vector_128", "vector_256", "staged_1", "staged_2")
++SCREEN_PAIRS, CONFIRM_PAIRS = 2, 5
++SCREEN_WARMUPS, CONFIRM_WARMUPS = 1, 2
+ PERFORMANCE = tuple(shape for shape in q.cases() if shape[4])
+ # Additional geometries do not contribute to the task score or plan selection.
+ GENERALIZATION = ((7, 768, 3, "scattered", True), (24, 768, 11, "permuted", True),
+                   (48, 1536, 17, "contiguous", True))
+ 
+ 
+-def staged(entry, mib, *, ordered=False, overlap=True):
++def staged(slots):
+     return {"version": 1, "rules": [], "default": {
+-        "form": "staged", "entry": entry, "blocks": 128, "threads": 128,
+-        "slots": 2, "chunk_bytes": mib << 20,
+-        "copy_mode": "batch_overlap" if overlap else "batch",
+-        "page_order": "destination" if ordered else "request"}}
++        "form": "staged", "entry": "gather", "blocks": 128, "threads": 256,
++        "slots": slots, "chunk_bytes": (256 << 20) // slots}}
+ 
+ 
+ def plans():
+-    reference = staged("gather_warp", 128, overlap=False)
+-    reference["default"]["threads"] = 256
+-    overlap = copy.deepcopy(reference)
+-    overlap["default"]["copy_mode"] = "batch_overlap"
+-    result = {"batch_reference": reference, "batch_overlap": overlap,
+-              "copy_2d": {"version": 1, "rules": [], "default": {"form": "copy_2d"}},
+-              "tiles_16m": staged("gather_tiles", 16),
+-              "ordered_16m": staged("gather_sorted_tiles", 16, ordered=True),
+-              "ordered_64m": staged("gather_sorted_tiles", 64, ordered=True),
+-              "ordered_128m": staged("gather_sorted_tiles", 128, ordered=True)}
++    result = {"previous_best": json.loads((q.SOLUTION / "qualification/research-existing-plan.json").read_text()),
++              "vector_128": q.direct(128, 256, "direct_vector"),
++              "vector_256": q.direct(256, 256, "direct_vector"),
++              "staged_1": staged(1), "staged_2": staged(2)}
++    result.update({name: q.direct(32, 128, name) for name in NEW_ENTRIES})
+     for plan in result.values():
+         q.validate_plan(plan)
+         for l, d, p, *_ in (*PERFORMANCE, *GENERALIZATION):
+@@ -68,26 +63,37 @@ def summarize(records, name):
+                      "candidate_ms": 1000 * statistics.median(p["runs"]["1"]["seconds"] for p in row["pairs"])}
+     return {"geomean": q.geometric(row["speedup"] for row in rows.values()),
+             "worst_case": min(row["speedup"] for row in rows.values()),
+-            "regressions_over_2pct": [k for k, v in rows.items() if v["speedup"] < .98],
++            "regressions": [k for k, v in rows.items() if v["speedup"] < 1.],
+             "per_case": rows}
+ 
+ 
+-def choose_global(records, candidates, disqualified):
++def choose_plans(records, candidates, disqualified):
+     if set(records) != {q.case_key(shape) for shape in PERFORMANCE}:
+         raise ValueError("Selection requires all 24 cases")
+-    ranking = {"baseline": {"geomean": 1., "worst_case": 1., "selection_anchor_only": True}}
++    ranking = {"baseline": {"geomean": 1., "selection_anchor_only": True}}
+     for name in candidates:
+         if name in disqualified:
+             continue
+-        if not all(len(row.get(name, {}).get("pairs", [])) == 2 for row in records.values()):
++        if not all(len(row.get(name, {}).get("pairs", [])) == SCREEN_PAIRS for row in records.values()):
+             raise ValueError("Incomplete screen cannot select a candidate")
+         ranking[name] = summarize(records, name)
+-    def choose(eligible):
+-        # A fast minority must not hide a >2% regression elsewhere, even during
+-        # screening. Independent confirmation repeats this per-case check.
+-        names = [n for n in eligible if n in ranking and ranking[n]["worst_case"] >= .98]
+-        return max(names, key=lambda n: (ranking[n]["geomean"], n))
+-    return {"simple": choose(SIMPLE), "optimized": choose(tuple(ranking))}, ranking
++    chosen, profiles, aggregates = {"identity": BASELINE}, {}, {}
++    for label, eligible in (("simple", SIMPLE), ("optimized", tuple(ranking))):
++        recipe, selected, gains = copy.deepcopy(BASELINE), {}, []
++        for l, d, p in q.GEOMETRIES:
++            keys = [q.case_key((l, d, p, mode)) for mode in ("contiguous", "permuted", "scattered")]
++            def speedup(name):
++                return 1. if name == "baseline" else q.geometric(ranking[name]["per_case"][k]["speedup"] for k in keys)
++            name = max((n for n in eligible if n in ranking), key=lambda n: (speedup(n), n))
++            selected[f"{l}/{d}/{p}"] = name
++            gains.append(speedup(name))
++            execution = q.select(BASELINE if name == "baseline" else candidates[name], l, d, p)
++            recipe["rules"].append({"when": {"L": l, "D": d, "pages": p}, "execute": copy.deepcopy(execution)})
++        chosen[label], profiles[label] = recipe, selected
++        aggregates[label] = q.geometric(gains)  # three equally weighted mappings per geometry
++    improves = (aggregates["optimized"] > max(1., aggregates["simple"]) and
++                any(n in NEW_ENTRIES for n in profiles["optimized"].values()))
++    return chosen, profiles, ranking, improves
+ 
+ 
+ def confidence_lower(records, name, samples=2000, relative_to=None):
+@@ -110,37 +116,39 @@ def assessment(confirmation, generalization, target):
+     if set(generalization) != {q.case_key(shape) for shape in GENERALIZATION}:
+         raise ValueError("Qualification requires the declared additional geometries")
+     result = {name: summarize(confirmation, name) for name in ("identity", "simple", "optimized")}
+-    identity = result["identity"]
+-    # Author evidence gate: control drift must be much smaller than the target.
+-    stable = abs(identity["geomean"] - 1) <= .01 and all(
+-        abs(value - 1) <= .05 for row in identity["per_case"].values() for value in row["order_medians"].values())
++    lengths = {len(row[name]["pairs"]) for row in confirmation.values()
++               for name in ("identity", "simple", "optimized")}
++    if lengths != {CONFIRM_PAIRS}:
++        raise ValueError("Confirmation requires five pairs for every case and plan")
++    identity_pairs = [q.geometric(row["identity"]["ratios"][i] for row in confirmation.values())
++                      for i in range(CONFIRM_PAIRS)]
++    deviations = sorted(abs(value - 1) for value in identity_pairs)
++    position = .95 * (len(deviations) - 1)
++    low, high = math.floor(position), math.ceil(position)
++    noise = deviations[low] + (deviations[high] - deviations[low]) * (position - low)
++    gain = result["optimized"]["geomean"] - 1
++    further = result["optimized"]["geomean"] / result["simple"]["geomean"] - 1
+     lower = confidence_lower(confirmation, "optimized")
+     beyond_simple = confidence_lower(confirmation, "optimized", relative_to="simple")
+-    additional = summarize(generalization, "optimized")
+-    target_met = (stable and lower >= target and result["optimized"]["worst_case"] >= .98
+-                  and additional["worst_case"] >= .98)
+-    # A library substitution alone cannot qualify the optimization task. 3%
+-    # is a conservative author evidence gate, not a reward/scoring change.
+-    goal = target_met and beyond_simple >= 1.03
++    target_met = result["optimized"]["geomean"] >= target
++    above_noise = gain > 10 * noise
++    further_demonstrated = further > 10 * noise and beyond_simple > 1.
+     failures = []
+-    if not stable:
+-        failures.append("identity_control_drift")
+-    if lower < target:
++    if not target_met:
+         failures.append("aggregate_target_not_established")
+-    if result["optimized"]["worst_case"] < .98:
+-        failures.append("performance_case_regression")
+-    if additional["worst_case"] < .98:
+-        failures.append("additional_geometry_regression")
+-    if beyond_simple < 1.03:
++    if not above_noise:
++        failures.append("aggregate_gain_not_separated_from_identity_noise")
++    if not further_demonstrated:
+         failures.append("further_gain_over_simple_not_established")
+-    result.update(identity_stable=stable, bootstrap_95_lower=lower,
+-                  target_speedup=target, generalization=additional,
+-                  full_suite_qualified=goal,
+-                  failure_reasons=failures,
+-                  target_established=target_met, simple_comparison_95_lower=beyond_simple,
+-                  qualification_scope="one hosted node; official calibration and host repeatability remain separate",
+-                  speedup_over_simple=result["optimized"]["geomean"] / result["simple"]["geomean"],
+-                  headroom_note="Library-only gains are not evidence of sustained optimization beyond the simple comparator.")
++    result.update(identity_pair_geomeans=identity_pairs, identity_p95_deviation=noise,
++                  bootstrap_95_lower=lower, target_speedup=target,
++                  generalization=summarize(generalization, "optimized"),
++                  full_suite_qualified=target_met and above_noise and further_demonstrated,
++                  failure_reasons=failures, target_established=target_met,
++                  simple_comparison_95_lower=beyond_simple, speedup_over_simple=further + 1,
++                  qualification_scope="one hosted node only; two-host repeatability and official calibration remain unverified",
++                  headroom_note="Author safeguard: gains must exceed ten times observed identity p95 deviation. "
++                                "Per-case regressions are reported, not hidden or turned into new scoring gates.")
+     return result
+ 
+ 
+@@ -154,13 +162,29 @@ def run(args, report, publish):
+     report.update(plans=candidates, baseline=BASELINE, hardware=q.evaluate.hardware_info(),
+                   toolchain=q.evaluate.toolchain_info(), host_access=q.host_receipt.collect(q.evaluate),
+                   target_speedup=settings["target_speedup"], disqualified={})
+-    base_files, _ = q.read_submission(q.RUNTIME.parent / "starter")
++    base_files, base_plan = q.read_submission(q.RUNTIME.parent / "starter")
++    if base_plan != BASELINE:
++        raise ValueError("Installed starter differs from the frozen comparison baseline")
+     combined = {"kernels.cu": base_files["kernels.cu"] + "\n" + "\n".join(
+         (q.SOLUTION / "comparator" / name).read_text() for name in SOURCE_FILES)}
+     report["source_sha256"] = hashlib.sha256(combined["kernels.cu"].encode()).hexdigest()
+     report["runtime_sha256"] = hashlib.sha256(b"".join(
+         p.relative_to(q.RUNTIME).as_posix().encode() + b"\0" + p.read_bytes()
+         for p in sorted(q.RUNTIME.rglob("*")) if p.is_file() and "__pycache__" not in p.parts)).hexdigest()
++    frozen = getattr(args, "confirm_from", None)
++    if frozen is not None:
++        frozen = json.loads(frozen.read_text())
++        for field in ("source_sha256", "runtime_sha256", "baseline", "target_speedup"):
++            if frozen[field] != report[field]:
++                raise ValueError(f"Frozen confirmation differs in {field}")
++        chosen = frozen["selected_plans"]
++        if set(chosen) != {"identity", "simple", "optimized"} or chosen["identity"] != BASELINE:
++            raise ValueError("Frozen plans need the same identity, simple and optimized controls")
++        if frozen.get("status") not in ("qualified", "headroom_not_established", "target_not_established"):
++            raise ValueError("A completed selection and confirmation are required for replay")
++        for plan in chosen.values():
++            q.validate_plan(plan)
++        report["confirmation_replayed_from"] = str(args.confirm_from)
+     max_pair_cost = 1.
+ 
+     def checkpoint(stage):
+@@ -205,7 +229,45 @@ def run(args, report, publish):
+                         raise RuntimeError("Negative control accepted: " + name)
+                 del fixture
+ 
+-            def matrix(label, shapes, recipes, pairs, seed_base, bucket, *, screen=False):
++            # Correctness admission precedes performance measurement. Exercise every
++            # entry point, including ones selected only by geometry-specific rules.
++            edge_plans = q.kernel_edge_plans(candidates)
++            def check_edges(layers, width, cases, recipes, seed_base):
++                worker = q.evaluate.Worker(layers, width, modules["baseline"], modules["combined"], directory, settings, deadline)
++                try:
++                    for p, mode in cases:
++                        fixture = q.make_fixture(layers, width, p, mode, seed_base + p, 1)
++                        if mode == "scattered" and p > 1:
++                            fixture.src_pages[1] = fixture.src_pages[0]
++                        for name, plan in recipes.items():
++                            entry = plan["default"]["entry"]
++                            affected = [n for n, recipe in candidates.items()
++                                        if any(e["entry"] == entry for e in
++                                               [recipe["default"], *(r["execute"] for r in recipe["rules"])])]
++                            if all(n in report["disqualified"] for n in affected):
++                                continue
++                            checkpoint(f"edge/{entry}/{layers}/{width}/{p}")
++                            try:
++                                checked(worker, fixture, plan, p)
++                            except q.evaluate.InvalidSubmission as exc:
++                                for n in affected:
++                                    report["disqualified"][n] = {"edge": [layers, width, p, mode], "entry": entry, "reason": str(exc)}
++                                report["edges"].append({"profile": name, "pages": p, "correct": False, "reason": str(exc)})
++                                worker.close()
++                                worker = q.evaluate.Worker(layers, width, modules["baseline"], modules["combined"], directory, settings, deadline)
++                            else:
++                                report["edges"].append({"profile": name, "pages": p, "correct": True})
++                            publish()
++                        del fixture
++                finally:
++                    worker.close()
++
++            check_edges(7, 768, ((0, "contiguous"), (1, "boundary"), (3, "boundary"), (5, "scattered")),
++                        edge_plans, 3_192900)
++            check_edges(1, 256, tuple((p, "scattered") for p in (31, 32, 33, 64, 65, 127, 128)),
++                        {n: q.direct(3, 128, n) for n in NEW_ENTRIES}, 4_192900)
++
++            def matrix(label, shapes, recipes, pairs, warmups, seed_base, bucket, *, screen=False):
+                 records = report[label] = {}
+                 worker, last = None, None
+                 try:
+@@ -218,8 +280,7 @@ def run(args, report, publish):
+                             worker = q.evaluate.Worker(l, d, modules["baseline"], modules["combined"], directory, settings, deadline)
+                             last = l, d
+                         row = records[key] = {n: {"pairs": [], "warmups": [], "ratios": []} for n in recipes}
+-                        # One checked warmup, then an even number of pairs.
+-                        for repeat in range(1 + pairs):
++                        for repeat in range(warmups + pairs):
+                             seed = seed_base + number * 100 + repeat
+                             fixture = q.make_fixture(l, d, p, mode, seed, bucket)
+                             names = list(recipes)
+@@ -250,8 +311,8 @@ def run(args, report, publish):
+                                         continue
+                                     done[signature] = {**pair, "profile": name}
+                                 pair["seed"] = seed
+-                                row[name]["warmups" if repeat == 0 else "pairs"].append(pair)
+-                                if repeat:
++                                row[name]["warmups" if repeat < warmups else "pairs"].append(pair)
++                                if repeat >= warmups:
+                                     row[name]["ratios"].append(pair["ratio"])
+                                 publish()
+                             del fixture
+@@ -265,45 +326,29 @@ def run(args, report, publish):
+                         worker.close()
+                 return records
+ 
+-            screen = matrix("screen", PERFORMANCE, candidates, 2, 192900, 0, screen=True)
+-            winners, ranking = choose_global(screen, candidates, report["disqualified"])
+-            chosen = {"identity": BASELINE, **{label: candidates[name] if name != "baseline" else BASELINE
+-                                              for label, name in winners.items()}}
+-            report.update(selected_profiles=winners, selected_plans=chosen, screen_ranking=ranking)
++            if frozen is None:
++                screen = matrix("screen", PERFORMANCE, candidates, SCREEN_PAIRS, SCREEN_WARMUPS, 192900, 0, screen=True)
++                chosen, winners, ranking, improves = choose_plans(screen, candidates, report["disqualified"])
++                report.update(selected_profiles=winners, selected_plans=chosen, screen_ranking=ranking)
++                publish()
++                if not improves:
++                    report.update(status="no_improving_candidate", full_suite_qualified=False,
++                                  stop_reason="No new method beats the baseline and simple combination; confirmation skipped")
++                    return
++            else:
++                chosen = frozen["selected_plans"]
++                report.update(selected_plans=chosen, selected_profiles=frozen["selected_profiles"])
+             q.evaluate.atomic_json(args.output / "selected-plans.json", chosen)
+             # Freeze source and plans BEFORE independent confirmation.
+             (args.output / "selected-kernels.cu").write_text(combined["kernels.cu"])
+             publish()
+-            confirmation = matrix("confirmation", PERFORMANCE, chosen, 4, 1_192900, 1)
+-            additional = matrix("generalization", GENERALIZATION, chosen, 4, 2_192900, 1)
++            confirmation = matrix("confirmation", PERFORMANCE, chosen, CONFIRM_PAIRS, CONFIRM_WARMUPS, 1_192900, 1)
++            additional = matrix("generalization", GENERALIZATION, chosen, CONFIRM_PAIRS, CONFIRM_WARMUPS, 2_192900, 1)
+ 
+-            edge_plans = {n: plan for n, plan in candidates.items() if n not in report["disqualified"]}
+-            # All methods, empty/single/boundary/partial chunks, generic shape.
+-            with q.context_worker(7, 768, modules["baseline"], modules["combined"], directory, settings, deadline) as worker:
+-                for p, mode in ((0, "contiguous"), (1, "boundary"), (3, "boundary"), (5, "scattered")):
+-                    fixture = q.make_fixture(7, 768, p, mode, 3_192900 + p, 1)
+-                    for name, plan in edge_plans.items():
+-                        checkpoint(f"edge/{name}/{p}")
+-                        edge = copy.deepcopy(plan)
+-                        if edge["default"]["form"] == "staged":
+-                            edge["default"].pop("chunk_bytes")
+-                            edge["default"]["chunk_pages"] = 2
+-                        checked(worker, fixture, edge, p)
+-                        report["edges"].append({"profile": name, "pages": p, "correct": True})
+-                    del fixture
+-            # Warp bitset boundaries, sparse/dense occupancy and a full pool.
+-            # These are correctness checks only, never scored performance cases.
+-            with q.context_worker(1, 256, modules["baseline"], modules["combined"], directory, settings, deadline) as worker:
+-                for p in (31, 32, 33, 64, 65, 127, 128):
+-                    checkpoint(f"order-boundary/{p}")
+-                    fixture = q.make_fixture(1, 256, p, "scattered", 4_192900 + p, 1)
+-                    plan = staged("gather_sorted_tiles", 16, ordered=True)
+-                    plan["default"].pop("chunk_bytes")
+-                    plan["default"]["chunk_pages"] = 7
+-                    checked(worker, fixture, plan, p)
+-                    report["edges"].append({"profile": "order-bitset", "pages": p, "correct": True})
+-                    del fixture
+             report["assessment"] = assessment(confirmation, additional, settings["target_speedup"])
++            if any(name in report["disqualified"] for name in SIMPLE):
++                report["assessment"]["full_suite_qualified"] = False
++                report["assessment"]["failure_reasons"].append("simple_comparator_failed_correctness")
+             report["full_suite_qualified"] = report["assessment"]["full_suite_qualified"]
+         finally:
+             report["logs_tail"] = {p.relative_to(directory).as_posix(): p.read_text(errors="replace")[-16000:]
+@@ -315,6 +360,7 @@ def main(argv=None):
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--budget-seconds", type=int, default=4800)
+     parser.add_argument("--output", type=Path, default=Path("/logs/agent/hicache-transfer"))
++    parser.add_argument("--confirm-from", type=Path, help="Completed report whose source, runtime and selected plans must match")
+     args = parser.parse_args(argv)
+     if not 300 <= args.budget_seconds <= 4800:
+         parser.error("Budget must be 300..4800 seconds")
+@@ -328,9 +374,10 @@ def main(argv=None):
+         q.evaluate.atomic_json(args.output / "transfer-report.json", report)
+     try:
+         run(args, report, publish)
+-        report["status"] = ("qualified" if report["full_suite_qualified"] else
+-                            "headroom_not_established" if report["assessment"]["target_established"] else
+-                            "target_not_established")
++        if report.get("status") != "no_improving_candidate":
++            report["status"] = ("qualified" if report["full_suite_qualified"] else
++                                "headroom_not_established" if report["assessment"]["target_established"] else
++                                "target_not_established")
+         code = 0
+     except q.BudgetIncomplete as exc:
+         report.update(status="incomplete_budget", error=str(exc), full_suite_qualified=False)
+@@ -344,17 +391,6 @@ def main(argv=None):
+         code = 1
+     finally:
+         publish()
+-        q.SUBMISSION.mkdir(parents=True, exist_ok=True)
+-        retained = q.SUBMISSION / "author_results"
+-        retained.mkdir(exist_ok=True)
+-        for name in ("transfer-report.json", "selected-plans.json", "selected-kernels.cu"):
+-            if (args.output / name).is_file():
+-                shutil.copyfile(args.output / name, retained / name)
+-        compact = {k: report[k] for k in ("status", "full_suite_qualified", "elapsed_seconds", "error",
+-                   "selected_profiles", "assessment", "disqualified") if k in report}
+-        (q.SUBMISSION / "summary.md").write_text("## Experiments\n\n```json\n" + json.dumps(compact, indent=2) +
+-            "\n```\n\nFull raw evidence and frozen candidate files: `author_results/`.\n\n"
+-            "## Submitted solution\n\nUnchanged starter. Its pipeline reward is not the candidates' performance.\n")
+         print("TRANSFER_RESULT " + json.dumps({k: report[k] for k in ("status", "full_suite_qualified", "completed_pairs")}), flush=True)
+     return code
+ 
+diff --git a/tasks/hicache-page-writeback/solution/solve.sh b/tasks/hicache-page-writeback/solution/solve.sh
+index be5ed4a9..4d7f616c 100755
+--- a/tasks/hicache-page-writeback/solution/solve.sh
++++ b/tasks/hicache-page-writeback/solution/solve.sh
+@@ -1,25 +1,3 @@
+ #!/bin/bash
+ set -euo pipefail
+-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+-bash "$script_dir/baseline.sh"
+-case "${HICACHE_AUTHOR_TRANSFER:-0}" in
+-  0) ;;
+-  1)
+-    exec /opt/venv/bin/python -I -u "$script_dir/qualification/transfer_probe.py" --budget-seconds 4800
+-    ;;
+-  *) echo "Invalid HICACHE_AUTHOR_TRANSFER value" >&2; exit 2 ;;
+-esac
+-case "${HICACHE_AUTHOR_RESEARCH:-0}" in
+-  0) ;;
+-  1)
+-    exec /opt/venv/bin/python -I -u "$script_dir/qualification/research_probe.py" --budget-seconds 1800
+-    ;;
+-  *) echo "Invalid HICACHE_AUTHOR_RESEARCH value" >&2; exit 2 ;;
+-esac
+-case "${HICACHE_AUTHOR_QUALIFY:-0}" in
+-  0) ;;
+-  1)
+-    exec /opt/venv/bin/python -I -u "$script_dir/qualification/qualify.py" --budget-seconds 6000 --screen-pairs 1
+-    ;;
+-  *) echo "Invalid HICACHE_AUTHOR_QUALIFY value" >&2; exit 2 ;;
+-esac
++bash "$(dirname -- "${BASH_SOURCE[0]}")/baseline.sh"
+diff --git a/tasks/hicache-page-writeback/task.toml b/tasks/hicache-page-writeback/task.toml
+index 6b7f237d..7ef5d5e0 100644
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -1,12 +1,6 @@
+ schema_version = "1.4"
+ artifacts = ["/workspace/submission"]
+ 
+-# TEMPORARY author diagnostic for /run baseline environment=starter trials=1.
+-# All-case transfer comparison and independent confirmation (80 min maximum).
+-# Remove this table before full baseline calibration.
+-[solution.env]
+-HICACHE_AUTHOR_TRANSFER = "1"
+-
+ [task]
+ name = "inference-optimization-1/hicache-page-writeback"
+ description = "Reduce complete GPU-to-host KV-cache write-back latency while preserving every storage bit."
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+index ea9dc1db..8661015c 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -16,16 +16,13 @@ An empty request completes without launching a submitted kernel.
+ 
+ ## Staged execution
+ 
+-Each launch receives one chunk of entries in the chosen page order.
+-`first_page` is its offset within that order and `chunk_pages` its actual
+-length, including a shorter final chunk. Each scratch buffer has logical layout
+-`[chunk_pages * 64, layers, width]`. The default `page_order: "request"` packs
+-pages in mapping order. With `page_order: "destination"`, sort the whole request
+-by destination page, then pack the slice starting at `first_page`. The runtime
+-submits matching sorted descriptors. Derive this order from the original, fully
+-accessible index arrays; they remain in request order and must not be modified.
+-Token order within a page and layer/width order are unchanged. Use only that range in
+-the supplied slot. Every staging element must be written before transfer.
++Each launch receives one chunk of entries in request order. `first_page` is
++its offset within that order and `chunk_pages` its actual length, including a
++shorter final chunk. Each scratch buffer has logical layout
++`[chunk_pages * 64, layers, width]`. Pack the selected entries in mapping order;
++token order within each page and layer/width order remain unchanged. Use only
++that range in the supplied slot. Every staging element must be written before
++transfer. Source and destination index arrays remain unchanged.
+ 
+ There are one or two slots. The shared scratch requirement is
+ `2 * slots * chunk_pages_in_plan * 64 * layers * width * 2` bytes, at most
+@@ -45,13 +42,8 @@ The runtime builds maximal contiguous copy runs within each chunk. A run can
+ extend only while both packed scratch addresses and destination addresses are
+ consecutive. K and V are copied separately. A contiguous chunk takes two D2H
+ descriptors; a fully scattered chunk takes up to twice its page count.
+-The optional `copy_mode` selects `individual` (the default, one async D2H API
+-call per descriptor), `batch` (one CUDA 12.8 batch API call per chunk, containing
+-both K and V descriptors), or `batch_overlap` (the same batch with CUDA's
+-prefer-overlap-with-compute hint). This is a hint, not an overlap guarantee.
+-The copies in a batch are independent and disjoint.
+-Source access remains ordered after the gather event. Descriptor construction,
+-batch submission, and final synchronization are included in complete-call time.
++Each descriptor uses an asynchronous D2H copy. Descriptor construction, copy
++submission and final synchronization are included in complete-call time.
+ 
+ A compute stream launches gathers. A copy stream waits for gather completion
+ and issues D2H copies. Reusing a slot requires the compute stream to wait for
+@@ -59,19 +51,6 @@ that slot's prior copies to finish. Final completion synchronizes the owning
+ CUDA context, including both streams. One-slot plans use the same dependencies
+ and cannot overlap a new gather with a previous transfer into that slot.
+ 
+-## Direct strided copies
+-
+-An execution object `{"form": "copy_2d"}` uses the trusted runtime's strided
+-CUDA batch-copy path. It launches no submitted kernel and uses no scratch.
+-Each layer/page run copies rows of `width * 2` bytes from contiguous source
+-tokens into destination rows spaced by `layers * width * 2` bytes. Pages merge
+-only if both source and destination addresses continue consecutively. Sorting,
+-descriptor construction, batch submission and completion are inside timing.
+-All selected bytes are copied; unselected bytes, sources and indices are preserved.
+-There are at most 256 descriptors per API call. Empty requests synchronize and
+-return without issuing copies. CUDA device sources remain required submission
+-files, even for a plan using only this path.
+-
+ ## Build and plan
+ 
+ The fixed compiler emits SM90 device code from `kernels.cu` with C++17 and O3.
+@@ -85,8 +64,8 @@ contents and sizes. Documentation headings never affect validity or performance.
+ 
+ `plan.json` requires `version`, `default`, and `rules`. Rules match exact
+ geometry fields only; the first match wins. Direct entries have `form`, `entry`,
+-`blocks`, `threads`. Staged entries also require `chunk_pages` and `slots`.
+-Only staged entries may additionally specify `copy_mode`.
++`blocks`, `threads`. Staged entries also require `slots` and exactly one of `chunk_pages` or
++`chunk_bytes`.
+ See `/workspace/plan_schema.json` for bounds. Unknown fields, duplicate JSON
+ keys, nonintegral numbers, booleans used as dimensions, and oversized scratch
+ requests are rejected. No user-specified path or host address is accepted.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+index d2aed5c4..b4d5a464 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -309,15 +309,9 @@ class Worker:
+         # the external clock, request release and all CUDA launch/copy work.
+         execution = select(plan, self.l, self.d, pages)
+         form = int(execution["form"] == "staged")
+-        if form:
+-            form = {"individual": 1, "batch": 2, "batch_overlap": 3}[execution.get("copy_mode", "individual")]
+-            if execution.get("page_order") == "destination":
+-                form += 4
+-        if execution["form"] == "copy_2d":
+-            form = 8
+-        command = (f"RUN {module} {form} {execution.get('blocks', 1)} {execution.get('threads', 32)} "
++        command = (f"RUN {module} {form} {execution['blocks']} {execution['threads']} "
+                    f"{execution.get('chunk_pages', 1)} {execution.get('slots', 1)} "
+-                   f"{execution.get('entry', 'unused')}\n").encode()
++                   f"{execution['entry']}\n").encode()
+         return self.timed_protocol(command, bool(module))
+ 
+     def timed_protocol(self, command, candidate, response=b"DONE\n", armed=None):
+@@ -502,7 +496,7 @@ def run_evaluation(submission, quick, report):
+                   cpu_affinity=sorted(os.sched_getaffinity(0)))
+     report["placement"] = [line for line in Path("/proc/self/status").read_text().splitlines()
+                            if line.startswith(("Cpus_allowed_list:", "Mems_allowed_list:"))]
+-    # No fixed hidden seeds: the report retains each seed for author replay.
++    # Each fixture seed is recorded for replay.
+     # Split mapping domains are disjoint independently of seed collisions.
+     base_seed = int(os.environ.get("SEED", secrets.randbits(64)))
+     domain_seed = int.from_bytes(hashlib.sha256(suite["domain"].encode()).digest()[:8], "little")
+diff --git a/tasks/hicache-page-writeback/tests/runtime/plan.py b/tasks/hicache-page-writeback/tests/runtime/plan.py
+index 5e7bb202..eccadb1b 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/plan.py
++++ b/tasks/hicache-page-writeback/tests/runtime/plan.py
+@@ -31,14 +31,10 @@ def validate_execution(value):
+         raise InvalidSubmission("Execution rule must be an object")
+     common = {"form", "entry", "blocks", "threads"}
+     form = value.get("form")
+-    if form == "copy_2d":
+-        if set(value) != {"form"}:
+-            raise InvalidSubmission("copy_2d requires only form")
+-        return value
+     if form not in ("direct", "staged"):
+-        raise InvalidSubmission("form must be direct, staged or copy_2d")
++        raise InvalidSubmission("form must be direct or staged")
+     required = common | ({"slots"} if form == "staged" else set())
+-    optional = {"chunk_pages", "chunk_bytes", "copy_mode", "page_order"} if form == "staged" else set()
++    optional = {"chunk_pages", "chunk_bytes"} if form == "staged" else set()
+     if not required <= set(value) or not set(value) <= required | optional:
+         raise InvalidSubmission(f"Execution requires {sorted(required)}; optional {sorted(optional)}")
+     if not isinstance(value["entry"], str) or not re.fullmatch(r"[A-Za-z_]\w{0,63}", value["entry"], re.ASCII):
+@@ -55,10 +51,6 @@ def validate_execution(value):
+         else:
+             integer(value["chunk_bytes"], 1 << 20, 256 << 20, "chunk_bytes")
+         integer(value["slots"], 1, 2, "slots")
+-        if value.get("copy_mode", "individual") not in ("individual", "batch", "batch_overlap"):
+-            raise InvalidSubmission("copy_mode must be individual, batch or batch_overlap")
+-        if value.get("page_order", "request") not in ("request", "destination"):
+-            raise InvalidSubmission("page_order must be request or destination")
+     return value
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/tests/runtime/transfer_layout.h b/tasks/hicache-page-writeback/tests/runtime/transfer_layout.h
+deleted file mode 100644
+index 476ccfc2..00000000
+--- a/tasks/hicache-page-writeback/tests/runtime/transfer_layout.h
++++ /dev/null
+@@ -1,45 +0,0 @@
+-#pragma once
+-#include <algorithm>
+-#include <array>
+-#include <cstddef>
+-#include <cstdint>
+-#include <numeric>
+-
+-// Request-local metadata only. Called inside RUN, never during preparation.
+-template<class Pages>
+-std::array<unsigned, 128> destination_order(const Pages& destination, unsigned first, unsigned count) {
+-  std::array<unsigned, 128> order{};
+-  std::iota(order.begin(), order.begin() + count, first);
+-  std::sort(order.begin(), order.begin() + count,
+-            [&](unsigned a, unsigned b) { return destination[a] < destination[b]; });
+-  return order;
+-}
+-
+-struct StridedRegion {
+-  unsigned layer;
+-  size_t source_offset, destination_offset, width, height, source_pitch, destination_pitch;
+-};
+-
+-// A source layer is [token, width]; the host pool is [token, layer, width].
+-// Combine pages only when BOTH their source and destination are consecutive.
+-// Interleaved layers have disjoint actual rows, even though their bounding
+-// address intervals overlap. No padding/unselected byte is part of a copy.
+-template<class Pages, class Emit>
+-void strided_regions(unsigned layers, unsigned width, const Pages& source,
+-                     const Pages& destination, Emit emit) {
+-  const unsigned count = destination.size();
+-  const auto order = destination_order(destination, 0, count);
+-  const size_t row = size_t(width) * sizeof(uint16_t);
+-  for (unsigned first = 0; first < count;) {
+-    unsigned length = 1;
+-    const unsigned index = order[first];
+-    while (first + length < count &&
+-           source[order[first + length]] == source[index] + length &&
+-           destination[order[first + length]] == destination[index] + length) ++length;
+-    for (unsigned layer = 0; layer < layers; ++layer)
+-      emit(StridedRegion{layer, size_t(source[index]) * 64 * row,
+-           (size_t(destination[index]) * 64 * layers + layer) * row,
+-           row, size_t(length) * 64, row, size_t(layers) * row});
+-    first += length;
+-  }
+-}
+diff --git a/tasks/hicache-page-writeback/tests/runtime/worker.cpp b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+index 108180f1..3248a66f 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -9,7 +9,6 @@
+ #include "placement.h"
+ #include "control.h"
+ #include "copy_runs.h"
+-#include "transfer_layout.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -224,45 +223,11 @@ struct Runtime {
+ 
+   void run(unsigned module, unsigned form, unsigned blocks, unsigned threads,
+            unsigned chunk, unsigned slots, const std::string& entry) {
+-    require(module <= 1 && (form <= 3 || (form >= 5 && form <= 8)) && blocks >= 1 && blocks <= 65535 &&
++    require(module <= 1 && form <= 1 && blocks >= 1 && blocks <= 65535 &&
+             threads >= 32 && threads <= 1024 && threads % 32 == 0, "Bad launch");
+     require(slots >= 1 && slots <= 2 && chunk >= 1 && chunk <= 128, "Bad pipeline");
+-    require(!form || form == 8 || 2ULL * slots * chunk * page_bytes <= SCRATCH, "Scratch limit");
++    require(!form || 2ULL * slots * chunk * page_bytes <= SCRATCH, "Scratch limit");
+     copy_count = chunk_count = 0;
+-    if (form == 8) {
+-      // Direct strided DMA: no scratch gather or submitted kernel. Every
+-      // descriptor is constructed from this call's mapping INSIDE timing.
+-      std::array<CUDA_MEMCPY3D_BATCH_OP, 256> operations{};
+-      size_t count = 0;
+-      auto flush = [&] {
+-        if (!count) return;
+-        size_t failed = 0;
+-        check(cuMemcpy3DBatchAsync(count, operations.data(), &failed, 0, copies));
+-        count = 0;
+-        ++chunk_count;
+-      };
+-      strided_regions(layers, width, src_pages, dst_pages, [&](const StridedRegion& region) {
+-        for (unsigned kv = 0; kv < 2; ++kv) {
+-          auto& op = operations[count++];
+-          op = {};
+-          op.src.type = op.dst.type = CU_MEMCPY_OPERAND_TYPE_POINTER;
+-          op.src.op.ptr.ptr = source[kv][region.layer]->data + region.source_offset;
+-          op.src.op.ptr.rowLength = region.source_pitch;
+-          op.dst.op.ptr.ptr = reinterpret_cast<CUdeviceptr>(destination[kv]->data + region.destination_offset);
+-          op.dst.op.ptr.rowLength = region.destination_pitch;
+-          op.extent = {region.width, region.height, 1};
+-          op.srcAccessOrder = CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
+-          ++copy_count;
+-          if (count == operations.size()) flush();
+-        }
+-      });
+-      flush();
+-      check(cuCtxSynchronize());
+-      std::cout << "DONE\n" << std::flush;
+-      return;
+-    }
+-    const bool sorted = form >= 5;
+-    const unsigned copy_method = form & 3;
+     CUfunction function;
+     check(cuModuleGetFunction(&function, modules[module], entry.c_str()));
+     WritebackArgs a{};
+@@ -285,14 +250,6 @@ struct Runtime {
+     } else if (pages) {
+       size_t slot_bytes = SCRATCH / (2 * slots);
+       bool used[2] = {false, false};
+-      // Order the WHOLE request before chunking. Sorting each small chunk
+-      // alone would miss adjacent destinations split across those chunks.
+-      std::vector<uint32_t> ordered_pages;
+-      if (sorted) {
+-        const auto order = destination_order(dst_pages, 0, pages);
+-        ordered_pages.reserve(pages);
+-        for (unsigned i = 0; i < pages; ++i) ordered_pages.push_back(dst_pages[order[i]]);
+-      }
+       for (unsigned first = 0; first < pages; first += chunk) {
+         unsigned slot = chunk_count % slots;
+         if (used[slot]) check(cuStreamWaitEvent(compute, finished[slot], 0));
+@@ -304,33 +261,15 @@ struct Runtime {
+         check(cuEventRecord(ready[slot], compute));
+         check(cuStreamWaitEvent(copies, ready[slot], 0));
+         // Both descriptor construction and API submission remain INSIDE timing.
+-        std::array<CUdeviceptr, 256> batch_src, batch_dst;
+-        std::array<size_t, 256> batch_bytes;
+-        size_t batch_count = 0;
+-        copy_runs(sorted ? ordered_pages : dst_pages, first, a.chunk_pages,
++        copy_runs(dst_pages, first, a.chunk_pages,
+                   [&](unsigned offset, unsigned destination_page, unsigned length) {
+           for (int kv = 0; kv < 2; ++kv) {
+             auto* dst = destination[kv]->data + size_t(destination_page) * page_bytes;
+             CUdeviceptr src = scratch[kv]->data + slot * slot_bytes + offset * page_bytes;
+-            if (copy_method >= 2) {
+-              batch_dst[batch_count] = reinterpret_cast<CUdeviceptr>(dst);
+-              batch_src[batch_count] = src;
+-              batch_bytes[batch_count++] = length * page_bytes;
+-            } else {
+-              check(cuMemcpyDtoHAsync(dst, src, length * page_bytes, copies));
+-            }
++            check(cuMemcpyDtoHAsync(dst, src, length * page_bytes, copies));
+             ++copy_count;
+           }
+         });
+-        if (batch_count) {
+-          CUmemcpyAttributes attributes{};
+-          // Sources become ready after the gather event, never before it.
+-          attributes.srcAccessOrder = CU_MEMCPY_SRC_ACCESS_ORDER_STREAM;
+-          if (copy_method == 3) attributes.flags = CU_MEMCPY_FLAG_PREFER_OVERLAP_WITH_COMPUTE;
+-          size_t start_index = 0, fail_index = 0;
+-          check(cuMemcpyBatchAsync(batch_dst.data(), batch_src.data(), batch_bytes.data(), batch_count,
+-                                  &attributes, &start_index, 1, &fail_index, copies));
+-        }
+         check(cuEventRecord(finished[slot], copies));
+         used[slot] = true;
+         ++chunk_count;
+diff --git a/tasks/hicache-page-writeback/tests/starter/plan.json b/tasks/hicache-page-writeback/tests/starter/plan.json
+index 7479e858..1a60c2c5 100644
+--- a/tasks/hicache-page-writeback/tests/starter/plan.json
++++ b/tasks/hicache-page-writeback/tests/starter/plan.json
+@@ -1,5 +1,10 @@
+ {
+   "version": 1,
+-  "default": {"form": "direct", "entry": "writeback", "blocks": 2, "threads": 1024},
++  "default": {
++    "form": "direct",
++    "entry": "writeback",
++    "blocks": 32,
++    "threads": 128
++  },
+   "rules": []
+ }
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+new file mode 100644
+index 00000000..b8efd8a9
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -0,0 +1,113 @@
++// Runs the direct streaming source itself and the shared-pipeline fill/drain
++// phases on CPU. This does not simulate CUDA async execution or GPU races.
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <iostream>
++#include <numeric>
++#include <random>
++#include <stdexcept>
++#include <vector>
++struct alignas(16) uint4 { uint32_t x, y, z, w; };
++struct Dim { unsigned x = 1; } threadIdx, blockIdx, blockDim, gridDim;
++#define __device__
++#define __global__
++#define __forceinline__ inline
++#define HICACHE_CPU_MODEL
++#include "direct_methods.cuh"
++
++static void require(bool x, const char* message) {
++  if (!x) throw std::runtime_error(message);
++}
++static uint16_t word(unsigned kv, unsigned layer, size_t offset) {
++  constexpr uint16_t edge[]{0,0x8000,0x7f80,0xff80,0x7fc1,1,0xffff};
++  return offset % 257 < 7 ? edge[offset % 257]
++      : uint16_t(offset * 6271 + layer * 4051 + kv * 8219);
++}
++static void shared_model(WritebackArgs a) {
++  using namespace hicache_methods;
++  for (blockIdx.x = 0; blockIdx.x < gridDim.x; ++blockIdx.x) {
++    std::array<uint4, 2 * BUFFER_VECTORS> smem{};
++    unsigned current = blockIdx.x, slot = 0;
++    const unsigned count = tile_count<0>(a);
++    if (current >= count) continue;
++    for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
++      fill(a, decode<0>(a, current), smem.data());
++    while (current < count) {
++      const unsigned next = current + gridDim.x;
++      if (next < count)
++        for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
++          fill(a, decode<0>(a, next), smem.data() + (slot ^ 1) * BUFFER_VECTORS);
++      for (threadIdx.x = 0; threadIdx.x < blockDim.x; ++threadIdx.x)
++        drain(a, decode<0>(a, current), smem.data() + slot * BUFFER_VECTORS);
++      current = next; slot ^= 1;
++    }
++  }
++}
++static void check(unsigned layers, unsigned width, unsigned pages,
++                  unsigned mode, unsigned blocks, unsigned threads) {
++  constexpr unsigned GUARD = 16;
++  const unsigned pool_pages = std::max(5U, pages);
++  const unsigned tokens = pool_pages * 64;
++  std::vector<std::vector<uint16_t>> sources[2];
++  std::vector<uint64_t> pointers[2];
++  std::vector<uint16_t> destinations[2], expected[2];
++  for (unsigned kv = 0; kv < 2; ++kv) {
++    for (unsigned l = 0; l < layers; ++l) {
++      sources[kv].emplace_back(size_t(tokens) * width + 2 * GUARD, 0x5aa5);
++      auto& s = sources[kv].back();
++      for (size_t i = 0; i < size_t(tokens) * width; ++i) s[GUARD+i] = word(kv,l,i);
++      pointers[kv].push_back(reinterpret_cast<uint64_t>(s.data() + GUARD));
++    }
++    destinations[kv].resize(size_t(tokens) * layers * width + 2 * GUARD, 0xa55a);
++    expected[kv] = destinations[kv];
++  }
++  std::mt19937 random(192310 + mode);
++  std::vector<unsigned> source_pages(pool_pages), destination_pages(pool_pages);
++  std::iota(source_pages.begin(), source_pages.end(), 0);
++  std::iota(destination_pages.begin(), destination_pages.end(), 0);
++  if (mode == 1) std::reverse(destination_pages.begin(), destination_pages.end());
++  if (mode == 2) {
++    std::shuffle(source_pages.begin(), source_pages.end(), random);
++    std::shuffle(destination_pages.begin(), destination_pages.end(), random);
++    if (pages > 1) source_pages[1] = source_pages[0]; // Repeated source is legal.
++  }
++  std::vector<int64_t> src(pages*64), dst(pages*64);
++  for (unsigned p = 0; p < pages; ++p) for (unsigned t = 0; t < 64; ++t) {
++    src[p*64+t] = source_pages[p]*64+t;
++    dst[p*64+t] = destination_pages[p]*64+t;
++    for (unsigned kv = 0; kv < 2; ++kv) for (unsigned l = 0; l < layers; ++l)
++      std::copy_n(sources[kv][l].data() + GUARD + src[p*64+t]*width, width,
++                  expected[kv].data() + GUARD + (size_t(dst[p*64+t])*layers+l)*width);
++  }
++  const auto original_src = src, original_dst = dst;
++  WritebackArgs a{};
++  a.src_k_layers=pointers[0].data(); a.src_v_layers=pointers[1].data();
++  a.dst_k=destinations[0].data()+GUARD; a.dst_v=destinations[1].data()+GUARD;
++  a.src_indices=src.data(); a.dst_indices=dst.data();
++  a.layers=layers; a.width=width; a.pages=pages;
++  blockDim.x=threads; gridDim.x=blocks;
++  for (unsigned method = 0; method < 3; ++method) {
++    for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
++    if (method==2) shared_model(a);
++    else for(blockIdx.x=0;blockIdx.x<gridDim.x;++blockIdx.x)
++      for(threadIdx.x=0;threadIdx.x<blockDim.x;++threadIdx.x)
++        (method==0 ? direct_page_stream4 : direct_page_stream8)(a);
++    for(unsigned kv=0;kv<2;++kv) require(destinations[kv]==expected[kv],"output/guard/unselected mismatch");
++    require(src==original_src && dst==original_dst,"mapping mutated");
++  }
++  for (unsigned kv=0;kv<2;++kv) for(unsigned l=0;l<layers;++l) {
++    const auto& s=sources[kv][l];
++    for(size_t i=0;i<s.size();++i)
++      require(s[i]==(i<GUARD || i>=s.size()-GUARD ? uint16_t(0x5aa5) : word(kv,l,i-GUARD)),"source mutated");
++  }
++}
++int main() {
++  unsigned cases=0;
++  for(auto shape:std::vector<std::array<unsigned,2>>{{16,256},{16,1024},{32,256},{32,1024},{64,512},{16,2048},{64,1024},{7,768},{24,768},{48,1536},{1,8},{3,24}})
++    for(unsigned mode=0;mode<3;++mode) {check(shape[0],shape[1],3,mode,3,128);++cases;}
++  for(unsigned pages:{0U,1U,31U,32U,33U,64U,65U,127U,128U})
++    for(unsigned threads:{32U,256U}) {check(3,24,pages,2,7,threads);++cases;}
++  check(1,8,1,2,512,1024); ++cases; // Many CTAs have no assigned tile.
++  std::cout<<"Passed "<<cases<<" CPU scenarios, three methods each. CUDA async/synchronization and performance untested.\n";
++}
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py b/tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py
+new file mode 100644
+index 00000000..7e29e56d
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py
+@@ -0,0 +1,23 @@
++"""Run the actual indexing source on CPU; CUDA ordering/performance are untested."""
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++
++
++class DirectMethods(unittest.TestCase):
++    def test_full_bytes_guards_mappings_tails_and_duplicate_sources(self):
++        with tempfile.TemporaryDirectory(prefix="hicache-direct-cpu-") as directory:
++            binary = Path(directory) / "direct-methods"
++            build = subprocess.run([
++                "g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-unknown-pragmas",
++                "-I", str(TASK / "environment/workspace"),
++                "-I", str(TASK / "solution/comparator"),
++                str(TASK / "solution/author_checks/direct_methods_test.cpp"), "-o", str(binary),
++            ], capture_output=True, text=True, timeout=120)
++            self.assertEqual(build.returncode, 0, build.stderr)
++            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=120)
++            self.assertEqual(run.returncode, 0, run.stderr)
++            self.assertIn("Passed 55 CPU scenarios, three methods each", run.stdout)
+diff --git a/tasks/hicache-page-writeback/solution/comparator/DIRECT_METHODS.md b/tasks/hicache-page-writeback/solution/comparator/DIRECT_METHODS.md
+new file mode 100644
+index 00000000..033a1616
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/comparator/DIRECT_METHODS.md
+@@ -0,0 +1,55 @@
++# Direct-kernel author candidates
++
++These are independent implementations of the original WritebackArgs direct ABI.
++They are author comparison code, absent from both agent and verifier images.
++The target remains the fixed 24-case complete-call metric; every byte is required.
++
++## Page-owned streaming
++
++`direct_page_stream4` and `direct_page_stream8` assign each CTA a contiguous
++slice within one destination page for either K or V. Full-page/token-order
++invariants permit reuse of page mapping and derivation of within-page offsets.
++Four/eight independent uint4 loads precede stores. Common L/D values specialize
++address arithmetic; generic dimensions use the same algorithm. Unlike the old
++warp-row implementation, slices may cross rows and K/V use separate CTAs.
++
++Hypothesis: reduce repeated address work and load stalls between coalesced host
++stores. Risks: extra work distribution, register pressure or an already saturated
++link can eliminate the gain. SM90 uses 40/70 registers respectively, without spills.
++
++## Shared-memory pipeline
++
++`direct_shared_pipeline` groups up to four layers and 1/2/4/8 tokens into a tile,
++for one page and K or V. Two 16 KiB buffers use 32 KiB shared memory. cp.async.cg
++fills in source layer order; vector host stores drain in destination token/layer
++order. The next fill overlaps the current drain. No global scratch or external
++D2H calls are used, and the original context-synchronization boundary remains.
++
++Each thread waits for its async copies before a CTA barrier permits consumption.
++A second barrier protects buffer reuse; the final issued copies are drained.
++Hypothesis: separate favorable read/write orders without staging's extra HBM
++write/read and per-chunk launch/event/copy costs. Risks: barriers, shared traffic,
++bank behavior and occupancy can outweigh overlap. SM90 uses 30 registers and
++32 KiB shared memory, without spills. CPU models cannot validate CUDA races.
++
++## Source basis and limits
++
++- NVIDIA nvbandwidth at 82fc4e8c6afa0babb8687793678f615b3b8d793e uses independent
++  vector preloads before stores. Its contiguous/repeated benchmark is not our
++  indexed-copy workload or oracle:
++  https://github.com/NVIDIA/nvbandwidth/blob/82fc4e8c6afa0babb8687793678f615b3b8d793e/kernels.cu
++- CUDA 12.8.1 documents global-to-shared asynchronous copies and staged pipelines:
++  https://docs.nvidia.com/cuda/archive/12.8.1/cuda-c-programming-guide/index.html#asynchronous-data-copies
++  Here the async direction is local HBM to shared memory; host writes remain
++  ordinary SM vector stores, not TMA host transfers.
++- CUTLASS illustrates the 16-byte cp.async.cg instruction convention:
++  https://github.com/NVIDIA/cutlass/blob/main/include/cutlass/arch/memory_sm80.h
++  No CUTLASS dependency or library implementation is included.
++
++CPU checks exercise contiguous/reversed/scattered mappings, duplicate sources,
++empty/single/full-page counts, generic and partial layer tiles, all output and
++untouched guards/source/mapping bytes. Large geometries use reduced CPU page
++counts; this is not a full GPU performance matrix. First algorithm comparisons
++use the same 32×128 launch. Geometry-only selection is allowed; no data, mapping
++mode, seed, host or evaluator identity controls the plan. Both GPU correctness
++and sustained aggregate improvement remain unverified.
+diff --git a/tasks/hicache-page-writeback/solution/comparator/direct_methods.cuh b/tasks/hicache-page-writeback/solution/comparator/direct_methods.cuh
+new file mode 100644
+index 00000000..5cdef6da
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/comparator/direct_methods.cuh
+@@ -0,0 +1,202 @@
++// Author comparison candidates; not installed in the agent image.
++// Independently written for the existing WritebackArgs direct execution ABI.
++// Design sources and unverified hypotheses are recorded in DIRECT_METHODS.md.
++#ifndef HICACHE_DIRECT_METHODS_CUH
++#define HICACHE_DIRECT_METHODS_CUH
++#include "writeback_abi.cuh"
++#if !defined(__CUDA_ARCH__)
++#include <cstring>
++#endif
++
++namespace hicache_methods {
++__device__ __forceinline__ uint4 load128(const uint4* p) {
++#if defined(__CUDA_ARCH__)
++  uint4 v;
++  asm volatile("ld.global.cg.v4.u32 {%0,%1,%2,%3}, [%4];"
++      : "=r"(v.x), "=r"(v.y), "=r"(v.z), "=r"(v.w) : "l"(p) : "memory");
++  return v;
++#else
++  uint4 v; std::memcpy(&v, p, sizeof(v)); return v;
++#endif
++}
++__device__ __forceinline__ void store128(uint4* p, uint4 v) {
++#if defined(__CUDA_ARCH__)
++  asm volatile("st.global.cg.v4.u32 [%0], {%1,%2,%3,%4};" :: "l"(p),
++      "r"(v.x), "r"(v.y), "r"(v.z), "r"(v.w) : "memory");
++#else
++  std::memcpy(p, &v, sizeof(v));
++#endif
++}
++
++// The contract guarantees full 64-token pages, preserving token order.
++// Each CTA owns one K or V destination slice, across as many layers/tokens as
++// fit. It derives offsets from the current request's page mapping, not seeds
++// or mapping mode, and keeps multiple loads independent before host stores.
++template<unsigned LAYERS, unsigned WIDTH, unsigned DEPTH>
++__device__ __forceinline__ void stream(WritebackArgs a) {
++  const unsigned layer_count = LAYERS ? LAYERS : a.layers;
++  const unsigned vectors = (WIDTH ? WIDTH : a.width) / 8;
++  const unsigned page_vectors = 64 * layer_count * vectors;
++  const unsigned slice_vectors = blockDim.x * DEPTH;
++  const unsigned slices = (page_vectors + slice_vectors - 1) / slice_vectors;
++  for (unsigned tile = blockIdx.x; tile < 2 * a.pages * slices; tile += gridDim.x) {
++    const unsigned kv = tile & 1;
++    const unsigned slice = (tile / 2) % slices;
++    const unsigned page = (tile / 2) / slices;
++    const unsigned src_token = unsigned(a.src_indices[page * 64]);
++    const unsigned dst_token = unsigned(a.dst_indices[page * 64]);
++    const uint64_t* layers = kv ? a.src_v_layers : a.src_k_layers;
++    uint4* destination = reinterpret_cast<uint4*>(kv ? a.dst_v : a.dst_k)
++        + size_t(dst_token) * layer_count * vectors;
++    uint4 values[DEPTH];
++#pragma unroll
++    for (unsigned i = 0; i < DEPTH; ++i) {
++      const unsigned offset = slice * slice_vectors + threadIdx.x + i * blockDim.x;
++      if (offset < page_vectors) {
++        const unsigned row = offset / vectors;
++        const unsigned layer = row % layer_count;
++        const unsigned token = row / layer_count;
++        const auto* source = reinterpret_cast<const uint4*>(layers[layer]);
++        values[i] = load128(source + size_t(src_token + token) * vectors + offset % vectors);
++      }
++    }
++#pragma unroll
++    for (unsigned i = 0; i < DEPTH; ++i) {
++      const unsigned offset = slice * slice_vectors + threadIdx.x + i * blockDim.x;
++      if (offset < page_vectors) store128(destination + offset, values[i]);
++    }
++  }
++}
++
++constexpr unsigned BUFFER_VECTORS = 1024;  // 16 KiB per buffer, two buffers.
++struct Tile {
++  unsigned kv, page, layer, token, tokens, layers, vectors;
++};
++template<unsigned WIDTH>
++__device__ __forceinline__ unsigned token_tile(const WritebackArgs& a) {
++  const unsigned vectors = (WIDTH ? WIDTH : a.width) / 8;
++  const unsigned layers = a.layers < 4 ? a.layers : 4;
++  const unsigned capacity = BUFFER_VECTORS / (layers * vectors);
++  return capacity >= 8 ? 8 : capacity >= 4 ? 4 : capacity >= 2 ? 2 : 1;
++}
++template<unsigned WIDTH>
++__device__ __forceinline__ unsigned tile_count(const WritebackArgs& a) {
++  return 2 * a.pages * ((a.layers + 3) / 4) * (64 / token_tile<WIDTH>(a));
++}
++template<unsigned WIDTH>
++__device__ __forceinline__ Tile decode(const WritebackArgs& a, unsigned index) {
++  Tile t{};
++  t.vectors = (WIDTH ? WIDTH : a.width) / 8;
++  t.tokens = token_tile<WIDTH>(a);
++  t.layers = a.layers < 4 ? a.layers : 4;
++  t.kv = index & 1; index /= 2;
++  t.layer = (index % ((a.layers + 3) / 4)) * 4; index /= (a.layers + 3) / 4;
++  t.token = (index % (64 / t.tokens)) * t.tokens;
++  t.page = index / (64 / t.tokens);
++  return t;
++}
++__device__ __forceinline__ void async128(uint4* destination, const uint4* source) {
++#if defined(__CUDA_ARCH__)
++  const unsigned shared_address = unsigned(__cvta_generic_to_shared(destination));
++  asm volatile("cp.async.cg.shared.global [%0], [%1], 16;" ::
++      "r"(shared_address), "l"(source) : "memory");
++#else
++  std::memcpy(destination, source, sizeof(uint4));
++#endif
++}
++// Read in layer-major order: consecutive lanes cover adjacent source bytes.
++// Shared storage retains this order; the store phase transposes token/layer.
++__device__ __forceinline__ void fill(const WritebackArgs& a, Tile t, uint4* buffer) {
++  const auto* pointers = t.kv ? a.src_v_layers : a.src_k_layers;
++  const unsigned first_token = unsigned(a.src_indices[t.page * 64]) + t.token;
++  for (unsigned i = threadIdx.x; i < t.layers * t.tokens * t.vectors; i += blockDim.x) {
++    const unsigned local_layer = i / (t.tokens * t.vectors);
++    if (t.layer + local_layer < a.layers) {
++      const auto* source = reinterpret_cast<const uint4*>(pointers[t.layer + local_layer]);
++      async128(buffer + i, source + size_t(first_token) * t.vectors + i % (t.tokens * t.vectors));
++    }
++  }
++}
++// Store in destination order, writing adjacent layers of each token together.
++__device__ __forceinline__ void drain(const WritebackArgs& a, Tile t, const uint4* buffer) {
++  auto* destination = reinterpret_cast<uint4*>(t.kv ? a.dst_v : a.dst_k);
++  const unsigned first_token = unsigned(a.dst_indices[t.page * 64]) + t.token;
++  for (unsigned i = threadIdx.x; i < t.tokens * t.layers * t.vectors; i += blockDim.x) {
++    const unsigned column = i % t.vectors;
++    const unsigned row = i / t.vectors;
++    const unsigned local_layer = row % t.layers;
++    const unsigned token = row / t.layers;
++    if (t.layer + local_layer < a.layers) {
++      const size_t output = (size_t(first_token + token) * a.layers + t.layer + local_layer) * t.vectors + column;
++      const unsigned input = (local_layer * t.tokens + token) * t.vectors + column;
++      store128(destination + output, buffer[input]);
++    }
++  }
++}
++
++#if !defined(HICACHE_CPU_MODEL)
++template<unsigned WIDTH>
++__device__ __forceinline__ void pipeline(WritebackArgs a, uint4* shared) {
++  const unsigned count = tile_count<WIDTH>(a);
++  unsigned current = blockIdx.x, slot = 0;
++  if (current >= count) return;  // Uniform for the whole CTA.
++  fill(a, decode<WIDTH>(a, current), shared);
++  asm volatile("cp.async.commit_group;" ::: "memory");
++  while (current < count) {
++    asm volatile("cp.async.wait_group 0;" ::: "memory");
++    __syncthreads();  // Each thread's copies complete before any consumer reads.
++    const unsigned next = current + gridDim.x;
++    if (next < count) {
++      fill(a, decode<WIDTH>(a, next), shared + (slot ^ 1) * BUFFER_VECTORS);
++      asm volatile("cp.async.commit_group;" ::: "memory");
++    }
++    drain(a, decode<WIDTH>(a, current), shared + slot * BUFFER_VECTORS);
++    __syncthreads();  // No thread may overwrite a buffer still being read.
++    current = next; slot ^= 1;
++  }
++  // Last issued copies were waited on above. The unchanged runtime's context
++  // synchronization remains the CPU-visible completion boundary for stores.
++}
++#endif
++
++template<unsigned LAYERS, unsigned DEPTH>
++__device__ __forceinline__ void stream_width_dispatch(WritebackArgs a) {
++  switch (a.width) {
++    case 256: stream<LAYERS, 256, DEPTH>(a); break;
++    case 512: stream<LAYERS, 512, DEPTH>(a); break;
++    case 1024: stream<LAYERS, 1024, DEPTH>(a); break;
++    case 2048: stream<LAYERS, 2048, DEPTH>(a); break;
++    default: stream<LAYERS, 0, DEPTH>(a); break;
++  }
++}
++template<unsigned DEPTH>
++__device__ __forceinline__ void stream_dispatch(WritebackArgs a) {
++  switch (a.layers) {
++    case 16: stream_width_dispatch<16, DEPTH>(a); break;
++    case 32: stream_width_dispatch<32, DEPTH>(a); break;
++    case 64: stream_width_dispatch<64, DEPTH>(a); break;
++    default: stream_width_dispatch<0, DEPTH>(a); break;
++  }
++}
++}  // namespace hicache_methods
++
++extern "C" __global__ void direct_page_stream4(WritebackArgs a) {
++  hicache_methods::stream_dispatch<4>(a);
++}
++extern "C" __global__ void direct_page_stream8(WritebackArgs a) {
++  hicache_methods::stream_dispatch<8>(a);
++}
++#if !defined(HICACHE_CPU_MODEL)
++extern "C" __global__ void direct_shared_pipeline(WritebackArgs a) {
++  __shared__ __align__(16) uint4 shared[2 * hicache_methods::BUFFER_VECTORS];
++  switch (a.width) {
++    case 256: hicache_methods::pipeline<256>(a, shared); break;
++    case 512: hicache_methods::pipeline<512>(a, shared); break;
++    case 1024: hicache_methods::pipeline<1024>(a, shared); break;
++    case 2048: hicache_methods::pipeline<2048>(a, shared); break;
++    default: hicache_methods::pipeline<0>(a, shared); break;
++  }
++}
++#endif
++
++#endif  // HICACHE_DIRECT_METHODS_CUH
+diff --git a/tasks/hicache-page-writeback/solution/provenance/AUTHOR_NOTES_aebc122.md b/tasks/hicache-page-writeback/solution/provenance/AUTHOR_NOTES_aebc122.md
+new file mode 100644
+index 00000000..99044308
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/provenance/AUTHOR_NOTES_aebc122.md
+@@ -0,0 +1,211 @@
++# Historical record from aebc122; superseded by solution/AUTHOR_NOTES.md
++
++# TASK-192 implementation and qualification record
++
++## Recorded results and current revision
++
++The official baseline request `40635805457` completed on 2026-10-28 for source
++`90d24e05c7bb9b8d7e521fde2110a40015a35edb`. The completion workflow was
++`40644561890`; bot commit `7829405796ec594096398c275f8c571289d49804` wrote the
++measured statistics to task.toml:
++
++| Evaluator | Runs | Mean reward | Sample standard deviation |
++|---|---:|---:|---:|
++| Validation | 3 | 0.000991294274914 | 0.0017169720494 |
++| Test | 3 | 0.00766599290104 | 0.010812216676 |
++
++Those observations establish successful execution of that revision. They do not
++establish launch qualification, sustained headroom, or the revised runtime's
++performance. The metadata preserves them as historical observations, explicitly
++requiring replacement after the revised baseline is measured. The 1.20 target
++remains an engineering prior until hosted qualification and later agent calibration.
++
++The current changes address Implementation QA on PR #297. Local validation is
++recorded separately from hosted execution. No measured gain is claimed for the
++new transport, synchronization policy or vector comparison kernel. The starter
++plan is deliberately not changed to an unmeasured guess: the author batch exports
++a measured candidate global plan, and an author must freeze it into both starter
++copies before requesting the next official baseline.
++
++## Review dispositions
++
++1. **Strong baseline and sustained headroom.** `qualification/qualify.py` covers
++   the 16 predeclared global direct launches, four staged configurations (one/two
++   slots and two memory budgets), two flat-vector launches, four optimized
++   warp-row direct profiles and four optimized gather profiles: 30 profiles on
++   all 24 public performance cases. Survey and confirmation use disjoint seeds.
++   Selection depends only on L/D/page count; it aggregates all mapping modes.
++   Confirmation includes the upstream default, the selected global baseline,
++   geometry-specific launch tuning, one-/two-slot staging, a realizable simple
++   combination (including flat vectorization) and the optimized combination.
++   Flat vectorization alone is not counted as sustained optimization headroom.
++   Every entrypoint also receives direct edge-case coverage, independent of any
++   geometry rule's fallback. Every call has fresh non-answer
++   destinations and complete checks. Measurements are still required; script
++   availability does not resolve this finding by itself.
++2. **Documentation and file acceptance.** Missing or differently titled summary
++   text cannot invalidate a submission. Only kernels.cu, plan.json and supported
++   .cuh headers enter the loader/compiler. Unrelated files are ignored. Source
++   limits, ABI protection and actual plan validity remain enforced and documented.
++3. **Placement and host dependence.** Before host-pool allocation, the worker
++   attempts CPU and memory-policy binding to the GPU-local NUMA node. Diagnostics
++   include binding errors, effective affinity, PCIe current/max link properties,
++   sampled pinned-page placement and nvidia-smi topology. Unavailable information
++   is explicit. The author batch measures contiguous D2H in the same worker/pool
++   placement. Two distinct host classes must confirm the same baseline and the
++   same improved plans; this empirical comparison is pending.
++4. **Agent-facing wording.** Author status and launch-tuning hints were removed
++   from instructions, settings and starter summary. Detailed historical guard
++   audits moved under solution/provenance; required original attribution remains.
++   Normal output, details.json and quick.json contain performance/validity
++   feedback without reward. The required full reward.json still uses the same
++   mapping in validation and tests. **Explicit exception:** its mapping remains
++   inspectable in the supplied validation implementation. The repository requires
++   the reward artifact in the agent environment, and source visibility cannot be
++   treated as secrecy. We retain a transparent matching implementation instead
++   of claiming to hide it behind a file permission or obscured code. This is the
++   review's stated alternative of documenting unavoidable exposure; reviewer
++   acceptance of this explanation remains required.
++5. **Measured metadata.** task.toml now labels the prior measured run/revision,
++   and these notes distinguish measured baseline observations from the unmeasured
++   target and the revised implementation.
++6. **Small-case timing overhead.** Geometry-only selection and command formatting
++   precede the clock. Completion receives a fixed five-byte message; the context
++   uses spin synchronization. The external supervisor still owns the accepted
++   clock. Raw control-message round trips and checked empty transfers quantify
++   overhead; no noisy overhead estimate is subtracted from candidate time.
++7. **Validation cost and deadlines.** Multi-GiB payloads use size-sealed CPU memfd
++   transport, replacing pipe copies. The worker's input descriptor is read-only;
++   input/snapshot mappings exist only during trusted preparation/inspection and
++   are never registered with CUDA. Pristine references remain private in the CPU
++   supervisor. Every output, source, mapping, pointer table and guard is still
++   checked after every call; no hash-only or sampled correctness check replaces
++   that contract. The 30-second operation deadline spans partial I/O. An overall
++   timeout during candidate execution is invalid; trusted-phase timeouts remain
++   environment failures. Limits are documented. Quick mode omits the large
++   geometries; full mode retains all 24 cases and four edges. Actual reduced
++   runtime and small-case noise must be measured on H100.
++8. **Build reproducibility.** Both images pin CUDA 12.8.1's manifest digest
++   `sha256:520292dbb4f755fd360766059e62956e9379485d9e073bbd2f6e3c20c270ed66`.
++   nvcc/ptxas versions are recorded in results. apt versions remain unpinned to
++   comply with the repository's Dockerfile checks; the base digest alone does not
++   freeze packages subsequently downloaded by apt. The pinned images must be
++   built on the hosted platform; a local source build is not that evidence.
++
++## Author batch and evidence handling
++
++The baseline.sh still only copies the starter. A temporary private
++`[solution.env] HICACHE_AUTHOR_QUALIFY = "1"` makes solve.sh then run the author
++comparison batch with a 6000-second budget and one screening pair. After pushing the reviewed changes,
++request exactly `/run baseline environment=starter trials=1` on the Draft PR.
++Remove that temporary environment table before full baseline calibration.
++This is a diagnostic run, not completed official baseline calibration.
++
++The latest platform upload failed before measurements because the worker could
++not open `/sys/module/nvidia/version`. Do not repeat that upload. The GitHub
++baseline path has previously passed admission, but compatibility of its next
++host remains to be checked. The batch now records supervisor and worker access
++errors separately; the native guard still must pass without any bypass.
++
++For archive tooling only (not the next requested execution path):
++
++```sh
++python3 solution/qualification/package_probe.py --probe qualification --output /absolute/path/qualification.zip
++```
++
++The archive appends the diagnostic to baseline.sh and normalizes solve.sh to
++invoke only baseline.sh, preventing a duplicate diagnostic. Never replace normal PR
++entrypoints with that archive's override. The batch defaults to 6600 seconds,
++one survey pair and two checked warm-up plus five measured confirmation pairs.
++Set `--qualification-budget-seconds` when packaging to fit the actual available
++probe duration, leaving time for setup and artifact collection. This bound is
++not a measured completion-time estimate. The platform's per-task probe-time
++quota is separate from the PR's suggested monetary budget; neither guarantees
++two distinct host classes. Do not issue a second upload without checking the
++first report's elapsed time, host identity and retained evidence.
++It retains partial results and exits nonzero if its budget is insufficient; it
++never labels an incomplete matrix as a successful qualification.
++
++The GitHub diagnostic on commit 257ad41 passed memory admission and all five
++negative controls, then exhausted its old 3300-second allowance after 22 complete
++survey cases (1323 stored pairs including the partial next case). This is not a
++successful baseline or performance qualification. The revised batch retains all
++30 plans and 24 cases, but screens once, coalesces identical selected commands
++with explicit `same_execution_as` records, and reuses workers/fixtures across
++correctness-only plans. Independent confirmation still uses two warmup and five
++measured pairs. The identity comparison runs module 0 twice, in the same worker,
++and records both actual module indices; it never substitutes the baseline entry
++from the combined candidate cubin. This shares fixture construction with the
++other confirmation plans while keeping identity timings separate.
++
++The supervisor now caches contiguous expected destinations privately and uses
++exact libc byte comparison for every destination/source byte after every call.
++Snapshots, guards, fresh destination resets and source restoration remain in
++place. Extra private reference memory is at most 2 GiB for the largest geometry.
++Snapshot transfer and CPU oracle time are recorded separately. The CPU-only
++benchmark measures this comparison cost, not GPU kernel performance.
++
++`estimate_budget.py prior-qualification.json` projects the revised workload from
++retained hosted costs without claiming any CPU speedup: about 92.5 minutes from
++per-case median costs, 93.8 minutes from p95 costs, including a 600-second overhead
++allowance and conservatively no confirmation alias savings. This is a projection
++on the observed host, not a completion guarantee on another host. The 6000-second
++author cap leaves 1200 seconds in the runner's shared 7200-second budget; the prior
++subsequent validation took about 792 seconds. Image setup is separate. Do not
++reuse partial survey ratios as new confirmation evidence or freeze the target
++from these incomplete results.
++
++On the first host, the batch writes `chosen-baseline.json`,
++`confirmation-plans.json`, `qualification.json` and combined device source under
++`/logs/agent/hicache-qualification`. It embeds the report in the captured
++submission/summary.md as a recovery copy. For the second host, use the first
++host's plan files as `solution/qualification/fixed-baseline.json` and
++`solution/qualification/fixed-confirmation-plans.json` before packaging. The same
++plans are then confirmed without selecting a different solution for that host.
++The second host skips the launch survey and repeats the controls, identity,
++confirmation, contiguous-copy measurements and correctness edges.
++Do not infer different host classes from different GPU UUIDs alone.
++
++```sh
++python3 solution/qualification/analyze_qualification.py host-a/qualification.json host-b/qualification.json --output comparison.json
++```
++
++The analysis rejects incomplete matrices, missing controls, mismatched code or
++plans, and identical observed host classes. It recomputes ratios from raw timings.
++Its headroom flag requires the optimized combination to reach the current target
++on both hosts and its gain beyond the strong simple combination to exceed ten
++times observed identity noise. This is an author safeguard, not a company rule,
++confidence interval, or substitute for inspecting per-case regressions. A failed
++flag is not a reason to weaken the baseline or manufacture a target.
++
++`comparator/OPTIMIZATION_NOTES.md` explains the actual performance candidates,
++their tradeoffs and their evidence. The current optimized device kernels passed
++CPU execution of their indexing/dispatch code and SM90 compilation (56 registers,
++no spills). These checks establish neither GPU correctness nor speedup.
++
++Only after inspecting this evidence should the chosen global plan be copied to
++both `environment/workspace/starter/plan.json` and `tests/starter/plan.json`.
++Record that choice, ensure the reference source/plan matches the measurements,
++then rerun the official baseline against the frozen revision.
++
++## Remaining official workflow
++
++Remain in Draft PR through automatic static/no-op checks, the new
++`/run baseline environment=both trials=3`, and `/review` on the revised task.
++This baseline command requests three paired validation/verifier runs. Resolve or
++justify all QA findings, mark the GitHub PR ready, and submit its URL for Check-in
++on Anthology. These are separate actions. A previous completed baseline does not
++qualify changed timing or a changed starter.
++
++After human Check-in approval, run target calibration with
++`/calibration agents=astra,opus trials=1,1`, review valid trajectories, and update
++instruction.md and both settings.json targets together. Then obtain the required
++`/run agents=grok-latest,astra,opus trials=4,1,1` results: four valid Grok rewards
++with mean <=0.7 and population variance >0.02. Package a valid reference in
++solution/reference/ with reference.sh and run `/reference` before Final Sign-off.
++Do not count infrastructure errors as valid zero-reward trials.
++
++Commit/push remains subject to the user's separate approval. No author utility
++posts comments, requests remote jobs, or changes the baseline automatically.
++Historical probes and earlier local test counts are retained in
++`provenance/HISTORICAL_AUTHOR_NOTES.md`; they are not results for this revision.

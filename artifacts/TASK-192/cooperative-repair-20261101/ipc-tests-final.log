@@ -1,0 +1,22 @@
+test_call_deadline_does_not_reset_on_partial_io (test_review_regressions.Deadlines) ... ok
+test_global_budget_counts_the_active_call_before_finally_runs (test_review_regressions.Deadlines) ... ok
+test_global_deadline_in_candidate_phase_does_not_blame_trusted_overhead (test_review_regressions.Deadlines) ... ok
+test_global_deadline_in_trusted_phase_is_environment_failure (test_review_regressions.Deadlines) ... ok
+test_select_timeout_rechecks_which_deadline_actually_expired (test_review_regressions.Deadlines) ... ok
+test_slow_submission_budget_overrun_is_invalid_even_during_inspection (test_review_regressions.Deadlines) ... ok
+test_trusted_overhead_budget_overrun_remains_environment_failure (test_review_regressions.Deadlines) ... ok
+test_notes_and_unused_files_cannot_invalidate_valid_compiler_inputs (test_review_regressions.SubmissionNotes) ... ok
+test_quick_contains_large_feedback_without_changing_full_weights (test_review_regressions.SubmissionNotes) ... ok
+test_required_compiler_inputs_still_reject_symlinks_and_abi_override (test_review_regressions.SubmissionNotes) ... ok
+test_armed_call_deadline_covers_silence_and_partial_response (test_review_regressions.TransportOracle) ... ok
+test_blocking_and_armed_ping_paths_share_the_trusted_worker (test_review_regressions.TransportOracle) ... ok
+test_full_checks_accept_indexed_copy_and_fresh_reset_on_each_call (test_review_regressions.TransportOracle) ... ok
+test_input_is_read_only_to_worker_and_sizes_are_sealed (test_review_regressions.TransportOracle) ... ok
+test_reused_storage_resets_both_calls_through_cpu_ipc (test_review_regressions.TransportOracle) ... ok
+test_reused_storage_still_rejects_no_copy_after_a_correct_baseline (test_review_regressions.TransportOracle) ... ok
+test_snapshot_detects_selected_unselected_source_and_no_copy_faults (test_review_regressions.TransportOracle) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 1.270s
+
+OK

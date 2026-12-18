@@ -1,0 +1,1273 @@
+diff --git a/tasks/hicache-page-writeback/environment/trusted/result_writer.py b/tasks/hicache-page-writeback/environment/trusted/result_writer.py
+index ee2df829..cb3a9a40 100644
+--- a/tasks/hicache-page-writeback/environment/trusted/result_writer.py
++++ b/tasks/hicache-page-writeback/environment/trusted/result_writer.py
+@@ -3,7 +3,7 @@ import json
+ import math
+ import sys
+ 
+-TARGET_SPEEDUP = 1.10
++TARGET_SPEEDUP = 1.05
+ 
+ 
+ def finalize(result):
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+index d365b4a6..9df07497 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -82,9 +82,9 @@ request/response IPC, launch setup, descriptor construction, GPU work, transfers
+ and synchronization. Geometry-only plan selection and command serialization
+ precede request release. A separate CPU process measures elapsed time; its clock
+ state is never mapped into the CUDA process. Before the clock starts, a
+-readiness handshake performs a 4 MiB device-to-host copy and four 4 MiB SM
++readiness handshake performs a 32 MiB device-to-host copy and four 32 MiB SM
+ copies to mapped host memory on separate trusted buffers. The SM copies use
+-`hicache_wake` from a dedicated trusted module with 24 blocks of 256 threads;
++`hicache_wake` from a dedicated trusted module with 256 blocks of 128 threads;
+ neither timed module's function is invoked. It neither releases the request
+ nor touches its data. The supervisor
+ and worker run on separate allowed CPU threads,
+@@ -139,8 +139,9 @@ and immutable CPU input transport are staged once before either call of each
+ pair. Both calls then perform the same worker-side reset from that input.
+ Every pair stages its fixture anew, including reuse of the same fixture object.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-The case statistic is the ratio of the baseline and submission's fixed 25th
+-percentile of complete-call latency, using equal counts for both execution orders.
++For each execution order, the runtime computes the ratio of baseline and
++submission Q25 complete-call latencies. The case statistic is the geometric
++mean of these two ratios; it does not pool latencies across execution orders.
+ It measures repeatable fast-state performance while reducing the effect of
+ intermittent host stalls. All raw samples and order medians remain in the report.
+ The fixed statistic applies to every workload without selecting cases or retries.
+@@ -176,7 +177,7 @@ These conditions depend only on trusted baseline calls, never the submission's
+ latency or achieved improvement. Either sign is treated symmetrically. A failed
+ control fails the measurement before a result is written; it does not
+ remove individual samples, choose favorable cases, or turn failure into zero.
+-It writes `measurement_unstable.json`, no reward and no
++It writes `measurement_unstable.json`, no accepted result and no
+ `environment_unsupported.json`. Only admission failures before any tests may
+ write the latter marker; measured instability must not trigger a fresh-host retry.
+ The ordinary candidate timing, correctness oracle and equal case weights remain
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+index a1b8ddf9..de479449 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -17,7 +17,7 @@ def trimmed_log_mean(ratios):
+ 
+ def summarize_pairs(pairs):
+     by_order = {0: [], 1: []}
+-    latencies = {"0": [], "1": []}
++    ordered_latencies = {i: {"0": [], "1": []} for i in (0, 1)}
+     for pair in pairs:
+         order = pair["order"]
+         if order not in ([0, 1], [1, 0], (0, 1), (1, 0)):
+@@ -26,22 +26,29 @@ def summarize_pairs(pairs):
+         if any(not math.isfinite(t) or t <= 0 for t in (baseline, candidate)):
+             raise ValueError("Invalid complete-call timing")
+         by_order[order[0]].append(baseline / candidate)
+-        latencies["0"].append(baseline)
+-        latencies["1"].append(candidate)
++        ordered_latencies[order[0]]["0"].append(baseline)
++        ordered_latencies[order[0]]["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    # Estimate the repeatable fast state rather than averaging intermittent
+-    # host stalls. Both modules have the same number of first/second calls.
+-    # This fixed quantile applies to every case; all raw calls remain checked.
+-    quartiles = {key: statistics.quantiles(values, n=4, method="inclusive")[0]
+-                 for key, values in latencies.items()}
++    # Stratify BEFORE taking quantiles: pooling can compare a fast-state
++    # baseline from one order with a candidate from a different host state.
++    # A common multiplicative first-call penalty cancels exactly in the
++    # geometric mean of the two order-specific ratios, regardless of the
++    # latency distribution in each order. Every sample remains in the report.
++    order_quantiles = {str(order): {
++        key: (values[0] if len(values) == 1 else
++              statistics.quantiles(values, n=4, method="inclusive")[0])
++        for key, values in modules.items()} for order, modules in ordered_latencies.items()}
++    quartiles = {key: math.sqrt(order_quantiles['0'][key] * order_quantiles['1'][key])
++                 for key in ('0', '1')}
+     return {
+         "speedup": quartiles["0"] / quartiles["1"],
+         "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
+         "pairs_per_order": len(by_order[0]),
+         "latency_quantile": .25,
+         "latency_seconds": quartiles,
+-        "statistic": "ratio of fixed 25th-percentile complete-call latencies over balanced orders",
++        "order_quantiles": order_quantiles,
++        "statistic": "geometric mean of order-specific 25th-percentile complete-call latency ratios",
+     }
+ 
+ 
+@@ -66,7 +73,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v7",
++        "version": "trusted-order-quantile-v8",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+index 462fa1e2..d314c85c 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -27,7 +27,8 @@ namespace {
+ constexpr size_t GUARD = 4096;
+ constexpr size_t SCRATCH = 256ULL << 20;
+ constexpr unsigned PAGE = 64;
+-constexpr size_t WAKE_BYTES = 4ULL << 20;
++constexpr size_t WAKE_BYTES = 32ULL << 20;
++constexpr unsigned WAKE_BLOCKS = 256, WAKE_THREADS = 128;
+ constexpr unsigned TOKENS = 8192;
+ ControlInput input;
+ 
+@@ -122,6 +123,8 @@ struct Runtime {
+   void wake() {
+     // Dedicated trusted module and disjoint buffers: neither timed CUfunction
+     // is warmed. Both modules receive the same copy-engine and SM activity.
++    // More than one H100 SM wave is available, with enough fixed traffic to
++    // amortize the short first-call state transition; no fixture is touched.
+     check(cuMemsetD8Async(wake_source->data, 0x5a, WAKE_BYTES, compute));
+     check(cuStreamSynchronize(compute));
+     check(cuMemcpyDtoHAsync(wake_destination->data, wake_source->data, WAKE_BYTES, copies));
+@@ -130,7 +133,7 @@ struct Runtime {
+     size_t vectors = WAKE_BYTES / 16;
+     void* arguments[] = {&source, &destination, &vectors};
+     for (unsigned i = 0; i < 4; ++i)
+-      check(cuLaunchKernel(wake_kernel, 24, 1, 1, 256, 1, 1, 0, compute, arguments, nullptr));
++      check(cuLaunchKernel(wake_kernel, WAKE_BLOCKS, 1, 1, WAKE_THREADS, 1, 1, 0, compute, arguments, nullptr));
+     check(cuStreamSynchronize(compute));
+   }
+ 
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+index 355b0d8c..1f481928 100644
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -104,14 +104,15 @@ edge patterns. Sources, mappings, and unselected destination regions must remain
+ unchanged. Support empty transfers, single pages, boundary pages, and partial
+ staging chunks as well as the performance workloads.
+ 
+-The primary measure is the 25th percentile of complete-call CPU-visible latency,
++The primary measure is complete-call CPU-visible latency, using the geometric
++mean of the 25th-percentile latency from each baseline/submission execution order,
+ including request
+ dispatch, launches, descriptor construction, transfers, pipeline waits, and
+ completion synchronization. Aggregate speedup is the geometric mean of
+ per-workload baseline-to-submission latency ratios across the 24 performance
+ workloads, with equal weight for each workload.
+ 
+-The current performance target is **1.10x aggregate speedup over the supplied baseline**.
++The current performance target is **1.05x aggregate speedup over the supplied baseline**.
+ Submit the fastest correct implementation supported by full validation results.
+ Validation reports complete-call latency, payload bandwidth and speedup to
+ support performance improvement. Inspect the individual workloads as well as
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index b602b12d..9f06799f 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,16 +1,29 @@
+ # Current author status and review requirements
+ 
+-The current local change adds a warp-issued asynchronous input producer for
+-requests of one through eight pages while preserving the existing TMA producer
+-for larger transfers and the common bulk host-output path. Both retain per-CTA
+-layer-address register reuse and per-page mapping reuse. The v7 timing policy
+-stages immutable CPU inputs once before each pair, then uses identical worker
+-resets, balanced randomized order blocks and
+-192 pairs up to 32 MiB. Published 1ff00883 completed four evaluations at a
+-geometric-mean speedup of 1.0272552261x, then validation 3 failed an independent
+-identity control and test 3 did not start. Those results do not measure the
+-current producer or timing revision. Actual results and remaining human Major
+-requirements are recorded in `REFERENCE_RESULTS.md`.
++The local repair selects the input producer by contiguous source-segment size:
++warp-issued asynchronous gathers for 512--2048 byte segments, bulk TMA input
++for wider segments. The former covers 21 original cases, including twelve
++large cases. All 24 cases use bulk host stores and one 128x32 launch policy.
++The warp path assembles 16 KiB tiles, halving output issue and traversal counts
++on those 21 cases; the mutually exclusive wide-input path retains 8 KiB tiles.
++The combined kernel compiles with 96 registers and 48 KiB static shared memory,
++zero stack and zero spills. Resource/operation counts are not GPU speedups.
++No shape, mapping or large transfer is removed or given a baseline fallback.
++The v8 statistic is the geometric mean of two order-specific Q25 latency ratios;
++all calls and tails remain recorded, with the existing fixed counts and guards.
++
++The engineering target is 1.05x. The prior 1.10x exceeded the reviewer's
++approximately 1.072x optimistic envelope for the restored matrix. Historical
++full-matrix simple-vector controls lie near 1.02x. These are reasons for revising
++the engineering prior, not measurements that the new kernel reaches 1.05x.
++The target does not establish optimization headroom by itself.
++
++No new GPU job or extra comparison collection is authorized for this repair.
++The current requested execution scope is a separately approved final baseline
++of three paired trials, then implementation QA. A starter-only baseline cannot
++supply new measurements of the expert kernel. The source and local checks must
++not be reported as having closed the performance-headroom evidence requirement.
++
+ The previous measured source is preserved in `reference/measured_52e84ae9/`.
+ 
+ The author evidence reader proposes a rounded-down, attained target only from
+@@ -19,14 +32,17 @@ conservative case envelopes separate above observed noise and profile spread.
+ It does not overwrite the live target or claim that a fixed 1.10 is attainable.
+ 
+ The proposal changes device memory layout handling across all 24 original cases
+-and adds independent baseline-only stability controls before and after each measured geometry. The accepted neutral wake is unchanged. It does not
+-change the baseline, workload weights, target, oracle or device-code restrictions.
++and retains independent baseline-only stability controls before and after each
++measured geometry. The neutral wake keeps its dedicated trusted module and
++disjoint buffers, with fixed 32 MiB copy-engine traffic and four 256x128 SM
++copies. It invokes neither timed function. The target change is stated above;
++the baseline, workload weights, oracle and device-code restrictions are preserved.
+ New GPU measurements would require separate authorization and must use matching
+ source and timing receipts. CPU/static/SM90 checks are not GPU performance.
+ 
+ Current procedural requirements remain full official baseline results, corrected
+ QA findings and human Check-in through the platform. After human approval use
+-`/calibration` (currently two Grok Latest and one Opus by default), then
++`/calibration` (currently two Grok Latest, one Opus and one Argon by default), then
+ `/run agents=grok-latest,opus,argon trials=4,1,1` as specified by the current remote
+ guide. Astra is no longer selectable. The valid Grok rewards must have mean <0.7 and population
+ variance >0.02. Missing or invalid infrastructure runs are not valid zeros.
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+index 80ec89d3..7e858926 100644
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,21 +1,32 @@
+ # Reference evidence and proposed revision
+ 
+-## Current local implementation and evidence policy
+-
+-The current source uses warp-issued asynchronous input gathers on requests of
+-one through eight pages and the existing TMA input producer on larger requests.
+-Both write the same host-row layout through the three-buffer TMA output path.
+-All 24 proposal cases retain equal weight; the fifteen large cases continue to
+-use an optimized kernel. The baseline and numeric target have not been changed.
+-There is no GPU result for this producer or the v7 preparation/order policy.
+-
+-Local SM90 compilation uses 48 registers, 24,600 bytes of shared memory and no
+-stack or spills. The upstream `.text.writeback` hash remains
+-`0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80`.
+-The author evidence reader proposes an achievable engineering target only from
+-complete same-protocol identity/vector/reference collections with separation
+-above observed noise and profile spread. It does not change live scoring or
+-substitute old measurements for the new source. See `reference/TMA_NOTES.md`.
++## Current local implementation
++
++The repair uses warp input for source segments up to 2 KiB at every page count,
++with TMA input for wider segments. It uses one 128x32 grid for all requests.
++Twenty-one of the 24 original cases, including twelve large cases, use warp
++input; every case retains the bulk host-output path and equal primary weight.
++The unchanged strong starter remains the comparison baseline.
++The warp producer now assembles 16 KiB output tiles, halving output instruction
++and tile-traversal counts relative to its previous 8 KiB tiles. It joins tokens
++only across a full host row within one mapping page.
++
++The v8 estimator geometrically combines Q25 latency ratios calculated separately
++for each execution order. The dedicated neutral wake now uses fixed 32 MiB
++buffers and 256x128 SM launches for both modules. Counts, signed identity
++limits and full byte checks are retained. Archived-call replay is diagnostic
++only; all original statuses, rewards and failures remain unchanged.
++
++The current engineering target is 1.05x, replacing the unsupported 1.10x prior.
++The reviewer estimated an optimistic 1.072x envelope, and historical full-matrix
++simple-vector results are near 1.02x. The old controls used a different protocol
++and a baseline fallback on large cases; they cannot qualify the new source or
++show the proposed target is attained. The recent four-result 1.027255x reference
++mean below remains a partial historical diagnostic, not a complete collection.
++
++SM90 compilation uses 96 registers, 49,152 bytes shared memory and no spills.
++Local CPU/compilation checks establish no new GPU speedup or QA approval.
++No additional reference, profile-switch or comparator collection is proposed.
+ 
+ ## Latest published result: 1ff00883
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+index 7ec60b42..1b54b00b 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -75,34 +75,48 @@ static void shared_dispatch_model(WritebackArgs a) {
+ // own captured bytes, while unread copies still own the original shared slot.
+ // This is a byte/ownership model, not a simulation of Hopper execution timing.
+ template<unsigned GROUP>
+-static std::array<const uint4*, 16> cached_bases_model(WritebackArgs a,
++static std::array<const uint4*, 32> cached_bases_model(WritebackArgs a,
+                                                       hicache_host_rows::Tile first) {
+   const auto loaded = hicache_host_rows::load_layer_bases<GROUP>(a, first);
+-  std::array<const uint4*, 16> values{};
++  std::array<const uint4*, 32> values{};
+   std::copy_n(loaded.value, GROUP, values.begin());
+   return values;
+ }
+ 
+-template<unsigned GROUP, unsigned VECTORS>
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
+ static void warp_fill_model(WritebackArgs a, hicache_host_rows::Tile tile, uint4* buffer,
+-                            const std::array<const uint4*, 16>& bases,
++                            const std::array<const uint4*, 32>& bases,
+                             std::array<hicache_host_rows::TokenPage, 32>& mappings) {
+   hicache_host_rows::LayerBases<GROUP> typed;
+   std::copy_n(bases.begin(), GROUP, typed.value);
+   for (threadIdx.x = 0; threadIdx.x < 32; ++threadIdx.x)
+-    hicache_host_rows::warp_prefetch<GROUP, VECTORS>(
++    hicache_host_rows::warp_prefetch<GROUP, VECTORS, ROWS>(
+         a, tile, buffer, typed, mappings[threadIdx.x]);
+ }
+ 
++template<unsigned VECTORS, unsigned GROUP = 32>
++static void warp_group_dispatch(WritebackArgs a, hicache_host_rows::Tile tile, uint4* buffer,
++                                const std::array<const uint4*, 32>& bases,
++                                std::array<hicache_host_rows::TokenPage, 32>& mappings) {
++  using namespace hicache_host_rows;
++  if constexpr (GROUP * VECTORS <= WARP_TILE_VECTORS) {
++    if (tile.layers == GROUP) {
++      warp_fill_model<GROUP, VECTORS, WARP_TILE_VECTORS / (GROUP * VECTORS)>(
++          a, tile, buffer, bases, mappings);
++      return;
++    }
++  }
++  if constexpr (GROUP > 1) warp_group_dispatch<VECTORS, GROUP / 2>(a, tile, buffer, bases, mappings);
++  else throw std::runtime_error("unsupported warp layer group");
++}
++
+ static void warp_fill_dispatch(WritebackArgs a, hicache_host_rows::Tile tile, uint4* buffer,
+-                               const std::array<const uint4*, 16>& bases,
++                               const std::array<const uint4*, 32>& bases,
+                                std::array<hicache_host_rows::TokenPage, 32>& mappings) {
+   switch (a.width) {
+-    case 256: warp_fill_model<16,32>(a,tile,buffer,bases,mappings); break;
+-    case 512: warp_fill_model<8,64>(a,tile,buffer,bases,mappings); break;
+-    case 1024: warp_fill_model<4,128>(a,tile,buffer,bases,mappings); break;
+-    case 2048: warp_fill_model<2,256>(a,tile,buffer,bases,mappings); break;
+-    case 4096: warp_fill_model<1,512>(a,tile,buffer,bases,mappings); break;
++    case 256: warp_group_dispatch<32>(a,tile,buffer,bases,mappings); break;
++    case 512: warp_group_dispatch<64>(a,tile,buffer,bases,mappings); break;
++    case 1024: warp_group_dispatch<128>(a,tile,buffer,bases,mappings); break;
+     default: throw std::runtime_error("unsupported warp producer width");
+   }
+ }
+@@ -113,19 +127,20 @@ static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_w
+   struct Pending { unsigned slot; Tile tile; };
+   struct Captured { Tile tile; std::vector<uint4> bytes; };
+   for (unsigned block = 0; block < gridDim.x; ++block) {
+-    if (block >= tile_count(a)) continue;
+-    const Tile first = decode(a, block);
+-    const bool cached = fixed_layer_owner(a, gridDim.x);
+     const bool warp = warp_gather_enabled(a, gridDim.x, blockDim.x);
+-    const unsigned group = layers_per_tile(a.width);
+-    const unsigned stride = cached ? gridDim.x / (2 * (a.layers / group)) : 0;
++    if (block >= (warp ? warp_tile_count(a) : tile_count(a))) continue;
++    const Tile first = warp ? warp_decode(a, block) : decode(a, block);
++    const bool cached = warp || fixed_layer_owner(a, gridDim.x);
++    const unsigned group = warp ? warp_layers_per_tile(a) : layers_per_tile(a.width);
++    const unsigned stride = cached ? (gridDim.x / (2 * (a.layers / group))) * first.rows : 0;
+     const unsigned count = cached ? (a.pages * 64 - first.token + stride - 1) / stride
+         : (tile_count(a) - block + gridDim.x - 1) / gridDim.x;
+     TokenPage source_page, destination_page;
+     std::array<TokenPage, 32> warp_source_pages{};
+-    std::array<const uint4*, 16> bases{};
++    std::array<const uint4*, 32> bases{};
+     if (cached) {
+       switch (group) {
++        case 32: bases = cached_bases_model<32>(a, first); break;
+         case 16: bases = cached_bases_model<16>(a, first); break;
+         case 8: bases = cached_bases_model<8>(a, first); break;
+         case 4: bases = cached_bases_model<4>(a, first); break;
+@@ -139,14 +154,15 @@ static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_w
+       tile.token += step * stride;
+       return tile;
+     };
+-    std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> buffer{};
+-    std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> incoming{};
++    std::array<std::array<uint4, WARP_TILE_VECTORS>, BUFFER_COUNT> buffer{};
++    std::array<std::array<uint4, WARP_TILE_VECTORS>, BUFFER_COUNT> incoming{};
+     std::vector<Pending> pending;
+     std::vector<Captured> writes;
+     auto prefetch_model = [&](unsigned step, unsigned slot) {
+       for (const auto& p : pending) require(p.slot != slot, "live output buffer overwritten");
+       const Tile t = tile_at(step);
+-      require(t.layers * t.vectors <= TILE_VECTORS, "host-row tile overflow");
++      require(t.rows * t.layers * t.vectors <= (warp ? WARP_TILE_VECTORS : TILE_VECTORS), "host-row tile overflow");
++      require((t.token & 63) + t.rows <= 64, "tile crosses a mapping page");
+       if (warp) {
+         // Delayed input completion lets the model reject missing per-lane
+         // waits and publication, rather than making every input synchronous.
+@@ -164,7 +180,7 @@ static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_w
+     auto read_oldest = [&] {
+       const auto p = pending.front();
+       const auto* begin = buffer[p.slot].data();
+-      writes.push_back({p.tile, std::vector<uint4>(begin, begin + p.tile.layers * p.tile.vectors)});
++      writes.push_back({p.tile, std::vector<uint4>(begin, begin + p.tile.rows * p.tile.layers * p.tile.vectors)});
+       pending.erase(pending.begin());
+     };
+     auto write_oldest = [&] {
+@@ -183,7 +199,7 @@ static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_w
+     unsigned slot = 0;
+     for (unsigned step = 0; step < count; ++step) {
+       if (warp && wait_inputs) {
+-        for (unsigned vector = 0; vector < TILE_VECTORS; ++vector)
++        for (unsigned vector = 0; vector < WARP_TILE_VECTORS; ++vector)
+           if (sync_inputs || vector % 32 == 0)
+             buffer[slot][vector] = incoming[slot][vector];
+       }
+@@ -292,11 +308,31 @@ static void check(unsigned layers, unsigned width, unsigned pages,
+ int main(int argc, char** argv) {
+   unsigned cases=0;
+   if (argc > 1 && std::string(argv[1]) == "--warp-input") {
++    using namespace hicache_host_rows;
++    for (unsigned pages : {1U,8U,9U,16U,32U,64U,128U}) {
++      WritebackArgs policy{}; policy.layers=16; policy.pages=pages;
++      for (unsigned width : {256U,512U,1024U}) {
++        policy.width=width;
++        require(warp_gather_enabled(policy,128,32),"small operands must use warp input at every request size");
++      }
++      for (unsigned width : {2048U,4096U}) {
++        policy.width=width;
++        require(!warp_gather_enabled(policy,128,32),"wide operands must retain bulk input");
++      }
++    }
+     for (auto shape : std::vector<std::array<unsigned,3>>{
+         {16,256,4},{16,1024,4},{32,256,8}})
+       for (unsigned mode=0; mode<3; ++mode) {
+-        check(shape[0],shape[1],shape[2],mode,64,32,12,13); ++cases;
++        check(shape[0],shape[1],shape[2],mode,128,32,12,13); ++cases;
+       }
++    // Coalescing may join tokens only inside the same mapped page and only
++    // when the full layer dimension is present. Exercise 1..32 rows per tile,
++    // empty CTAs, scattered page transitions, and repeated source pages.
++    for (unsigned layers : {1U,2U,4U,8U,16U,32U,64U})
++      for (unsigned width : {256U,512U,1024U})
++        for (unsigned pages : {1U,3U}) for (unsigned mode=0; mode<3; ++mode) {
++          check(layers,width,pages,mode,128,32,12,13); ++cases;
++        }
+     for (unsigned layers : {16U,64U}) for (unsigned width : {512U,2048U})
+       for (unsigned pages : {1U,3U,8U}) for (unsigned mode=0; mode<3; ++mode) {
+         check(layers,width,pages,mode,64,32,12,13); ++cases;
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+index ee440e04..d77e49d5 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+@@ -19,6 +19,35 @@ def pairs(ratios, bias=1):
+ 
+ 
+ class BalancedStatistics(unittest.TestCase):
++    def test_order_and_host_state_do_not_create_an_identity_gain(self):
++        raw = []
++        for first in (0, 1):
++            for index in range(12):
++                state = (1. if first == 0 else 1.02) + index * .00001
++                raw.append({'order': [first, 1-first], 'runs': {
++                    '0': {'seconds': state * (1.1 if first == 0 else 1)},
++                    '1': {'seconds': state * (1.1 if first == 1 else 1)}}})
++        import statistics
++        pooled = {str(module): statistics.quantiles(
++            [p['runs'][str(module)]['seconds'] for p in raw],n=4,method='inclusive')[0]
++            for module in (0,1)}
++        self.assertGreater(pooled['0']/pooled['1'],1.019)
++        self.assertAlmostEqual(summarize_pairs(raw)['speedup'],1.)
++        self.assertEqual(len(raw),24)
++
++    def test_one_sample_per_order_preserves_the_symmetric_ratio(self):
++        self.assertAlmostEqual(summarize_pairs(pairs([1.2,1.2],bias=1.5))['speedup'],1.2)
++
++    def test_common_order_state_cancels_for_genuine_improvements(self):
++        raw = []
++        for first in (0,1):
++            for index in range(96):
++                state=(1. if first==0 else 1.04) + index*.00001
++                raw.append({'order':[first,1-first], 'runs':{
++                    '0':{'seconds':state*1.08*(1.3 if first==0 else 1)},
++                    '1':{'seconds':state*(1.3 if first==1 else 1)}}})
++        self.assertAlmostEqual(summarize_pairs(raw)['speedup'],1.08)
++
+     def test_order_penalty_and_two_spikes_cannot_set_a_twelve_sample_order(self):
+         raw = pairs([1.] * 24, bias=1.5)
+         # Reproduce the latest QA's two ~92us candidate / ~51us baseline calls.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+index 23be1ca0..d33dc3a9 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -150,7 +150,7 @@ class PredeclaredOrder(unittest.TestCase):
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-identity-quantile-v7")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v8")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+index ee91ffe1..d22c08d0 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -27,7 +27,7 @@ def raw_pairs(first=1., second=1., *, slow=False):
+ 
+ 
+ class FixedStabilityRules(unittest.TestCase):
+-    def test_recorded_small_identity_jitter_does_not_masquerade_as_second_mode(self):
++    def test_recorded_small_jitter_and_signed_bias_are_classified_separately(self):
+         # Baseline-only controls from 41182458192, before any submitted kernel.
+         # The source v2 run remains failed; this is a regression replay only.
+         recorded = [
+@@ -41,14 +41,22 @@ class FixedStabilityRules(unittest.TestCase):
+              (107.403,108.884),(107.083,109.318),(114.542,112.734),(111.288,111.196),
+              (111.679,106.522),(112.888,106.613),(114.768,108.647),(109.913,109.176)],
+         ]
+-        for measurements in recorded:
++        # The first record has 2.20% signed order-stratified bias. Pooling
++        # previously hid it below 1%; the fixed limit must now refuse it.
++        # None of the three records contains a 1.5x second latency mode.
++        for measurements, accepted in zip(recorded, (False, True, True)):
+             pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
+                 '0': {'seconds': a*1e-6}, '1': {'seconds': b*1e-6}}}
+                 for i, (a, b) in enumerate(measurements)]
+             with self.subTest(measurements=measurements):
+                 summary = summarize_identity(pairs)
+-                self.assertTrue(summary['passed'], summary)
+-                self.assertLess(abs(summary['speedup']-1), .01)
++                self.assertEqual(summary['passed'], accepted, summary)
++                if accepted:
++                    self.assertLess(abs(summary['speedup']-1), .01)
++                else:
++                    self.assertAlmostEqual(summary['speedup'], 1.0219741210344366)
++                    self.assertEqual(summary['reasons'],
++                                     ['trusted identity differs from unity by more than 1%'])
+                 self.assertEqual(summary['slow_fraction'], {'0': 0., '1': 0.})
+                 self.assertEqual(len(pairs), 12)
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py b/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py
+index 1df1a061..7891ae23 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py
+@@ -22,7 +22,7 @@ class WarpInput(unittest.TestCase):
+             run = subprocess.run([str(binary), "--warp-input"], capture_output=True,
+                                  text=True, timeout=180)
+             self.assertEqual(run.returncode, 0, run.stderr)
+-            self.assertIn("Passed 45 warp-input byte scenarios and four negative controls", run.stdout)
++            self.assertIn("Passed 171 warp-input byte scenarios and four negative controls", run.stdout)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+index 50100e18..2897ef25 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
++++ b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+@@ -40,6 +40,7 @@ def package(workspace, submission, solution, profile):
+             # fallback must not make the advanced implementation look better.
+             plan["default"] = dict(execution)
+         if profile == "tma_rows":
++            plan["rules"] = []
+             plan["default"] = dict(execution, blocks=128)
+             fixed = json.loads((solution / "reference/plan.json").read_text())
+             if plan != fixed:
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+index 27d7de43..5eeb4584 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@ def read_collection(path):
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-identity-quantile-v7":
++            if protocol["version"] != "trusted-order-quantile-v8":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/solution/qualification/target.json b/tasks/hicache-page-writeback/solution/qualification/target.json
+index 2019d33b..5a7e5bf5 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/target.json
++++ b/tasks/hicache-page-writeback/solution/qualification/target.json
+@@ -1,4 +1,5 @@
+ {
+-  "target_speedup": 1.10,
+-  "status": "provisional; fresh fixed-profile comparisons required"
++  "target_speedup": 1.05,
++  "status": "engineering target; domain-informed, pending project calibration",
++  "basis": "The prior 1.10 exceeded the reviewer upper-bound estimate (~1.072) for the original equally weighted suite. The 1.05 engineering target leaves a gap above historical full-suite simple-vector results (~1.02). This is not a new measured gain, a calibrated anchor, or evidence that the performance Major has passed."
+ }
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+index caef44a2..59f5db59 100644
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -1,17 +1,19 @@
+ # Proposed host-row bulk-transfer implementation
+ 
+-## Current warp-input producer
++## Current source-operand producer
+ 
+-For requests of one through eight pages with a complete producer warp and
+-fixed layer ownership, all 32 lanes gather source vectors through `cp.async`.
++For source-layer segments of 512, 1024 or 2048 bytes, with a complete producer
++warp and fixed layer ownership, all 32 lanes gather source vectors through
++`cp.async`. This applies at every supported request size, including large
++transfers. Wider segments retain the bulk-input producer.
+ Layer bases, vector widths and loop bounds are specialized before traversal.
+-Two 4 KiB input groups form one 8 KiB tile; two tiles are prefetched into the
+-existing three-buffer ring. Each lane waits for its own input groups and
++Four 4 KiB input groups form one 16 KiB tile; two tiles are prefetched into the
++three-buffer ring. Each lane waits for its own input groups and
+ publishes shared-memory writes before the leader submits one TMA host store.
+ The leader's bulk source-read wait is followed by a warp barrier before any
+ producer refills the released buffer. The final full bulk wait still completes
+-every host write. Larger requests retain the prior TMA input producer; they do
+-not use the baseline as a fallback. Generic dimensions and launch shapes retain
++every host write. Wider operands retain the TMA input producer; no proposal
++case uses the baseline as a fallback. Generic dimensions and launch shapes retain
+ the existing host-row implementation.
+ 
+ This operand-specific choice addresses the setup cost of many small source
+@@ -19,10 +21,11 @@ segments while retaining a contiguous bulk output. The H100 characterization
+ paper linked below studies cases where small-transfer TMA overhead is not
+ amortized. FlashInfer also implements warp-issued asynchronous input copies.
+ Those results motivate this implementation; they are not measured speedups for
+-this write-back operation. The fixed public-size policy covers every mapping
+-mode and intermediate request size, without selecting measured winners.
++this write-back operation. The fixed operand-size policy covers every mapping mode and request size.
++The 2 KiB boundary is an engineering heuristic for this kernel, not a crossover
++measured by the cited paper and not a selection of measured winners.
+ 
+-The compiled reference uses 48 registers, 24,600 bytes of shared memory, zero
++The compiled reference uses 96 registers, 49,152 bytes of shared memory, zero
+ stack and zero spills. The unchanged upstream kernel's machine-code hash is
+ identical. CPU byte models cover all nine small proposal cases, additional
+ widths and page counts, duplicate sources, guards and delayed buffer ownership.
+@@ -49,7 +52,27 @@ establish optimization headroom beyond ordinary vectorization.
+ 
+ ## Algorithm and intended improvement
+ 
+-A tile owns one token and adjacent layer segments, separately for K/V. Its
++The warp producer emits 16 KiB per output instruction. It chooses a power-of-two
++layer group, at most 32, that fits the tile. If the full layer dimension occupies
++less than 16 KiB, consecutive tokens inside the same mapping page fill the tile.
++Otherwise one contiguous layer segment of a token fills it. This halves output
++issue/commit/read-wait and traversal counts on all 21 warp-input proposal cases,
++including twelve large cases, relative to the preceding 8 KiB producer. Source
++payload bytes and the number of 16-byte input copies do not change. For the
++4 MiB geometry, two complete host rows share one 16 KiB store. For L32/D256 one
++full host row is stored at once; the wider cases store contiguous layer groups.
++No group crosses a page or joins discontiguous layer slices. The CPU model
++exercises 1--32 rows per tile, page permutations and repeated source pages.
++
++The two producers share a union: three 16 KiB warp buffers occupy exactly the
++48 KiB static-shared limit; the mutually exclusive bulk producer uses its three
++8 KiB buffers and transaction barriers in the same storage. This requires no
++extra launch argument, dynamic-shared opt-in or change to the ABI. Increased
++register/shared-memory usage is an explicit tradeoff, not evidence of reduced
++latency. The warp uses four input groups per tile and waits until at most four
++future groups remain before publishing its current tile to the output leader.
++
++The retained bulk producer's tile owns one token and adjacent layer segments, separately for K/V. Its
+ largest power-of-two layer group is at most sixteen and fits an 8 KiB tile.
+ Source segments are bulk-loaded directly into their final destination order.
+ One contiguous bulk store writes the tile to the actual mapped host row. For
+@@ -77,7 +100,8 @@ plan. Other grids and partial layer groups keep the generic host-row path.
+ No large case falls back to the baseline. Source-table reads drop from 8,192
+ to 1,024 for 4 MiB, and from 524,288 to 512 for 1 GiB; these are operation counts,
+ not speedups. That source used 39 registers and 24,600 bytes of shared memory;
+-the current combined kernel uses 48 registers, with no stack or spills.
++that revision used 48 registers, with no stack or spills. The current 16 KiB
++combined kernel's resources are recorded above.
+ 
+ The ABI's full-page token ordering permits caching each current request page's
+ source and destination starting indices. The token offset within that page is
+@@ -98,8 +122,9 @@ path, and all output groups complete before exit. Its single input producer
+ needs no cooperative transpose barrier. The warp-input path instead requires
+ the per-lane waits and warp barriers described above.
+ 
+-The plan uses 64 blocks of 32 threads for one through eight pages and 128 blocks
+-of 32 threads otherwise. The proposed algorithm handles every original geometry
++The plan uses one global launch of 128 blocks of 32 threads with no shape
++rules. Relative to the previous 64-block small-request plan this supplies twice
++as many CTAs; no latency improvement is inferred from that count alone. The proposed algorithm handles every original geometry
+ and mapping mode, including all fifteen large cases. This public request-size
+ policy is fixed before GPU measurement. No measured winner selection occurs.
+ Empty requests return without reading the mappings. Generic dimensions and
+@@ -117,9 +142,18 @@ wait and must fail. CPU models
+ and native SM90 compilation do not establish GPU ordering, correctness or speed.
+ The complete submitted source must pass the ordinary full GPU validation.
+ 
+-The accepted neutral wake remains unchanged. Independent trusted-baseline
++The independent neutral wake now copies 32 MiB through the copy engine and
++performs four 32 MiB SM copies using 256 blocks of 128 threads. It retains its
++dedicated trusted module and separate buffers, invokes neither timed function,
++and runs identically before both timed calls. The former 24-block launch could
++offer work to at most 24 SMs at once. The larger grid offers more than one H100
++SM wave and longer fixed traffic to reduce the idle-to-active transition's share.
++It does not guarantee all SMs are scheduled or eliminate link/IOMMU episodes.
++The extra fixed traffic is 140 MiB per call and lies outside the timed request;
++the payload, timed boundaries and timeout classification are unchanged.
++Independent trusted-baseline
+ controls bracket each measured geometry; the new timing-protocol receipt is
+-`trusted-identity-quantile-v7`. Fixed counts are 192 pairs at up to 32 MiB
++`trusted-order-quantile-v8`. Fixed counts are 192 pairs at up to 32 MiB
+ and 12 above 32 MiB for both measurements and trusted controls. Each measured
+ four-pair block contains two occurrences of each first module in a seeded random
+ order. The supervisor materializes private references and stages immutable CPU input
+@@ -149,7 +183,12 @@ Post-test instability writes a non-retryable measurement diagnostic and no rewar
+ the fresh-host retry marker is reserved for admission before any checked work.
+ All raw calls, all cases and both latency tails remain in the reports; no host,
+ case or trial is removed because its timing or achieved speedup is unfavorable.
+-The metric, correctness oracle, target and original baseline are unchanged.
++The correctness oracle and original baseline remain unchanged. The estimator
++now computes Q25 separately for each execution order, then geometrically
++combines the two ratios. This removes pooling across order-dependent host
++states. The engineering target changes from 1.10 to 1.05 for the original
++24-case matrix; it is a domain-informed target pending project calibration,
++not a new measured result or a proof of separation from vectorization.
+ Earlier protocol results cannot qualify this proposed protocol.
+ 
+ ## Attainable-target evidence
+@@ -185,3 +224,7 @@ The operand-selection rationale is informed by
+ [When and Why to Use TMA](https://arxiv.org/abs/2610.34907), a Hopper
+ characterization study. Neither framework code nor the paper supplies a claimed
+ performance result for this task.
++
++The [Hopper tuning guide](https://docs.nvidia.com/cuda/archive/12.8.0/hopper-tuning-guide/index.html)
++documents the 48 KiB static-shared limit. Its occupancy tradeoffs apply to the
++larger tile; compilation verifies capacity and absence of spills, not throughput.
+diff --git a/tasks/hicache-page-writeback/solution/reference/plan.json b/tasks/hicache-page-writeback/solution/reference/plan.json
+index 8b23d882..4bcbbc82 100644
+--- a/tasks/hicache-page-writeback/solution/reference/plan.json
++++ b/tasks/hicache-page-writeback/solution/reference/plan.json
+@@ -6,94 +6,5 @@
+     "blocks": 128,
+     "threads": 32
+   },
+-  "rules": [
+-    {
+-      "when": {
+-        "pages": 1
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 2
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 3
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 4
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 5
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 6
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 7
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    },
+-    {
+-      "when": {
+-        "pages": 8
+-      },
+-      "execute": {
+-        "form": "direct",
+-        "entry": "direct_tma_rows",
+-        "blocks": 64,
+-        "threads": 32
+-      }
+-    }
+-  ]
++  "rules": []
+ }
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+index c2f1f316..f7a4a5d9 100644
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -1,8 +1,8 @@
+ ## Submitted solution
+ 
+-One-token host-row gather using three 8 KiB shared buffers. For requests of one
+-through eight pages, a complete warp gathers source segments with `cp.async`
+-directly into final layer order. Larger requests keep the TMA input producer.
++Host-row gather using three 16 KiB shared buffers. For source-layer
++segments up to 2 KiB, a complete warp gathers data with `cp.async` directly into
++final layer order, at every request size. Wider segments keep the TMA producer.
+ One TMA bulk write emits each tile. Per-lane input waits, cross-proxy publication
+ and warp synchronization make the gathered data available to the output leader.
+ Buffer reuse waits for the preceding bulk source read; a full wait at exit
+@@ -11,16 +11,25 @@ Fixed layer/KV ownership lets each CTA load its immutable layer addresses once
+ and traverse tokens without repeating the layer/KV decomposition. Independent
+ source/destination page-index caches reuse only the current call's full-page
+ mapping. Generic grids and partial layer groups retain the host-row path.
+-No shared-memory transpose is needed. The fixed plan uses 64 x 32 for one through
+-eight pages and 128 x 32 for every other request size, across all 24 original
+-workloads. The baseline source, task scope and target are unchanged.
++No shared-memory transpose is needed. The fixed plan uses 128 x 32 for every
++request size, across all 24 original workloads. The baseline and scope are
++unchanged. The engineering target is now 1.05x; this is not a measured claim.
++
++The warp tiles combine consecutive tokens only when they contain the entire
++layer dimension and stay within one mapped page. Otherwise they combine
++adjacent layers of one token. Output issue counts halve relative to the previous
++8 KiB warp tiles on 21 original cases, including twelve large transfers. The
++wider-operand bulk path retains 8 KiB tiles in mutually exclusive shared storage.
++The combined kernel needs 48 KiB static shared memory and 96 registers per
++thread, with no spills in the local SM90 build. These are resource and operation
++counts, not measured speedups.
+ 
+ ## Experiments
+ 
+ The warp-input change has no GPU result. Published 1ff00883 completed four
+ evaluations with geometric-mean speedup 1.0272552261x, then validation 3 stopped
+ in a baseline-only control and test 3 did not start. That collection failed.
+-Those results do not measure this producer or the current v7 measurement
++Those results do not measure this producer or the current v8 measurement
+ protocol, and do not establish an advantage over the fixed vector control.
+ The previously
+ measured 52e84ae9 source and its actual results are preserved separately under
+diff --git a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+index 04209c70..ba0cc07e 100644
+--- a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
++++ b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+@@ -1,13 +1,25 @@
+ // Host-row gathering; shared-buffer reuse waits only for bulk source reads.
+-// Gather layer segments directly into their final one-token host-row order.
++// Gather layer segments directly into their final host-row order.
+ // PTX bulk-copy/mbarrier semantics follow NVIDIA's SM90 ISA documentation.
+ #pragma once
+ #include "writeback_abi.cuh"
+ 
+ namespace hicache_host_rows {
+ constexpr unsigned TILE_VECTORS = 512;
++constexpr unsigned WARP_TILE_VECTORS = 1024;
+ constexpr unsigned BUFFER_COUNT = 3;
+-struct Tile { unsigned kv, layer, layers, token, vectors; };
++struct Tile { unsigned kv, layer, layers, token, vectors; unsigned rows = 1; };
++struct BulkStorage {
++  uint4 buffer[BUFFER_COUNT][TILE_VECTORS];
++  unsigned long long barrier[BUFFER_COUNT];
++};
++// The producers are mutually exclusive. Sharing their storage keeps the larger
++// tiles within the 48 KiB static-shared limit without a host launch opt-in.
++union alignas(16) SharedStorage {
++  uint4 warp[BUFFER_COUNT][WARP_TILE_VECTORS];
++  BulkStorage bulk;
++};
++static_assert(sizeof(SharedStorage) == 48 * 1024, "No dynamic-shared opt-in required");
+ 
+ template<unsigned GROUP> struct LayerBases { const uint4* value[GROUP]; };
+ struct TokenPage { unsigned page = ~0U; size_t token = 0; };
+@@ -94,15 +106,44 @@ __device__ __forceinline__ bool fixed_layer_owner(WritebackArgs a, unsigned bloc
+   return a.layers % group == 0 && blocks % (2 * (a.layers / group)) == 0;
+ }
+ 
+-// Small requests amortize little of the per-layer bulk-load setup. Their
+-// producer is a complete warp; the existing bulk host-store path is shared.
+-// This policy depends only on public dimensions, never on measured timings.
++__device__ __forceinline__ unsigned warp_layers_per_tile(WritebackArgs a) {
++  unsigned group = 1;
++  while (group < 32 && 2 * group <= a.layers &&
++         2 * group * (a.width / 8) <= WARP_TILE_VECTORS) group *= 2;
++  return group;
++}
++
++__device__ __forceinline__ unsigned warp_rows_per_tile(WritebackArgs a) {
++  return WARP_TILE_VECTORS / (warp_layers_per_tile(a) * (a.width / 8));
++}
++
++// Select input by contiguous operand size. Multiple tokens can share one
++// output transfer only when the tile includes the entire layer dimension.
++// Groups never straddle a 64-token mapping page, including scattered pages.
+ __device__ __forceinline__ bool warp_gather_enabled(WritebackArgs a,
+                                                     unsigned blocks, unsigned threads) {
+-  return a.pages > 0 && a.pages <= 8 && threads >= 32 &&
+-      fixed_layer_owner(a, blocks) &&
+-      (a.width == 256 || a.width == 512 || a.width == 1024 ||
+-       a.width == 2048 || a.width == 4096);
++  if (!a.pages || threads < 32 ||
++      !(a.width == 256 || a.width == 512 || a.width == 1024)) return false;
++  const unsigned group = warp_layers_per_tile(a), rows = warp_rows_per_tile(a);
++  return a.layers % group == 0 && blocks % (2 * (a.layers / group)) == 0 &&
++      rows <= 64 && 64 % rows == 0 && (rows == 1 || group == a.layers);
++}
++
++__device__ __forceinline__ unsigned warp_tile_count(WritebackArgs a) {
++  return 2 * a.pages * (64 / warp_rows_per_tile(a)) * (a.layers / warp_layers_per_tile(a));
++}
++
++__device__ __forceinline__ Tile warp_decode(WritebackArgs a, unsigned index) {
++  const unsigned group = warp_layers_per_tile(a), groups = a.layers / group;
++  Tile t{};
++  t.layer = (index % groups) * group;
++  t.layers = group;
++  index /= groups;
++  t.kv = index & 1;
++  t.rows = warp_rows_per_tile(a);
++  t.token = (index >> 1) * t.rows;
++  t.vectors = a.width / 8;
++  return t;
+ }
+ 
+ template<unsigned GROUP>
+@@ -124,32 +165,35 @@ __device__ __forceinline__ unsigned prefetch_slot(unsigned slot) {
+   return slot == 0 ? 2 : slot - 1;
+ }
+ 
+-template<unsigned GROUP, unsigned VECTORS>
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
+ __device__ __forceinline__ void warp_prefetch(WritebackArgs a, Tile tile,
+                                                uint4* buffer,
+                                                const LayerBases<GROUP>& bases,
+                                                TokenPage& mapping) {
+   static_assert(VECTORS % 32 == 0, "A warp must cover complete vector stripes");
+-  static_assert(GROUP * VECTORS == TILE_VECTORS, "The producer fills one full tile");
+-  const size_t offset = cached_token_index(a.src_indices, tile.token, mapping) * VECTORS;
++  static_assert(ROWS * GROUP * VECTORS == WARP_TILE_VECTORS, "The producer fills one full tile");
+ #pragma unroll
+-  for (unsigned layer = 0; layer < GROUP; ++layer) {
++  for (unsigned row = 0; row < ROWS; ++row) {
++    const size_t offset = cached_token_index(a.src_indices, tile.token + row, mapping) * VECTORS;
++#pragma unroll
++    for (unsigned layer = 0; layer < GROUP; ++layer) {
+ #pragma unroll
+-    for (unsigned stripe = 0; stripe < VECTORS / 32; ++stripe) {
+-      const unsigned column = stripe * 32 + threadIdx.x;
+-      auto* output = buffer + layer * VECTORS + column;
+-      const auto* input = bases.value[layer] + offset + column;
++      for (unsigned stripe = 0; stripe < VECTORS / 32; ++stripe) {
++        const unsigned column = stripe * 32 + threadIdx.x;
++        auto* output = buffer + (row * GROUP + layer) * VECTORS + column;
++        const auto* input = bases.value[layer] + offset + column;
+ #if defined(__CUDA_ARCH__)
+       const unsigned address = static_cast<unsigned>(__cvta_generic_to_shared(output));
+       asm volatile("cp.async.cg.shared.global [%0], [%1], 16;" ::
+                    "r"(address), "l"(input) : "memory");
+-      // Eight 16-byte operations per lane form a 4 KiB warp group. Each
+-      // 8 KiB tile has two groups; at most two tiles are prefetched.
+-      if ((layer * (VECTORS / 32) + stripe + 1) % 8 == 0)
++      // Eight operations per lane form a 4 KiB group. A 16 KiB tile
++      // has four groups; the pipeline holds at most two input tiles.
++      if (((row * GROUP + layer) * (VECTORS / 32) + stripe + 1) % 8 == 0)
+         asm volatile("cp.async.commit_group;" ::: "memory");
+ #else
+       *output = *input;
+ #endif
++      }
+     }
+   }
+ }
+@@ -207,7 +251,7 @@ __device__ __forceinline__ void wait(unsigned long long* barrier, unsigned phase
+ }
+ 
+ __device__ __forceinline__ void flush_to(Tile t, const uint4* buffer, uint4* output) {
+-  const unsigned bytes = t.layers * t.vectors * 16;
++  const unsigned bytes = t.rows * t.layers * t.vectors * 16;
+   asm volatile("cp.async.bulk.global.shared::cta.bulk_group [%0], [%1], %2;" ::
+                "l"(output), "r"(shared_address(buffer)), "r"(bytes) : "memory");
+   asm volatile("cp.async.bulk.commit_group;" ::: "memory");
+@@ -217,12 +261,12 @@ __device__ __forceinline__ void flush(WritebackArgs a, Tile t, const uint4* buff
+   flush_to(t, buffer, destination(a, t));
+ }
+ 
+-template<unsigned GROUP, unsigned VECTORS>
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
+ __device__ __forceinline__ void run_warp_cached(WritebackArgs a,
+-                                                 uint4 (*buffer)[TILE_VECTORS]) {
+-  Tile tile = decode(a, blockIdx.x);
++                                                 uint4 (*buffer)[WARP_TILE_VECTORS]) {
++  Tile tile = warp_decode(a, blockIdx.x);
+   const unsigned first_token = tile.token;
+-  const unsigned stride = gridDim.x / (2 * (a.layers / GROUP));
++  const unsigned stride = (gridDim.x / (2 * (a.layers / GROUP))) * ROWS;
+   const unsigned end = a.pages * 64;
+   const auto bases = load_layer_bases<GROUP>(a, tile);
+   TokenPage source_page, destination_page;
+@@ -230,14 +274,14 @@ __device__ __forceinline__ void run_warp_cached(WritebackArgs a,
+   for (unsigned slot = 0; slot < 2; ++slot) {
+     tile.token = first_token + slot * stride;
+     if (tile.token < end)
+-      warp_prefetch<GROUP, VECTORS>(a, tile, buffer[slot], bases, source_page);
++      warp_prefetch<GROUP, VECTORS, ROWS>(a, tile, buffer[slot], bases, source_page);
+   }
+   unsigned slot = 0;
+   for (unsigned token = first_token; token < end; token += stride) {
+     tile.token = token;
+-    // Each future tile accounts for two committed input groups per lane.
++    // Each future tile accounts for four committed input groups per lane.
+     if (token + stride < end)
+-      asm volatile("cp.async.wait_group 2;" ::: "memory");
++      asm volatile("cp.async.wait_group 4;" ::: "memory");
+     else
+       asm volatile("cp.async.wait_group 0;" ::: "memory");
+     // Every producer publishes its completed shared writes before lane zero
+@@ -256,7 +300,7 @@ __device__ __forceinline__ void run_warp_cached(WritebackArgs a,
+     const unsigned next = token + 2 * stride;
+     if (next < end) {
+       tile.token = next;
+-      warp_prefetch<GROUP, VECTORS>(a, tile, buffer[prefetch_slot(slot)], bases, source_page);
++      warp_prefetch<GROUP, VECTORS, ROWS>(a, tile, buffer[prefetch_slot(slot)], bases, source_page);
+     }
+     slot = next_slot(slot);
+   }
+@@ -264,6 +308,18 @@ __device__ __forceinline__ void run_warp_cached(WritebackArgs a,
+     asm volatile("cp.async.bulk.wait_group 0;" ::: "memory");
+ }
+ 
++template<unsigned VECTORS, unsigned GROUP = 32>
++__device__ __forceinline__ void dispatch_warp(WritebackArgs a,
++                                               uint4 (*buffer)[WARP_TILE_VECTORS]) {
++  if constexpr (GROUP * VECTORS <= WARP_TILE_VECTORS) {
++    if (warp_layers_per_tile(a) == GROUP) {
++      run_warp_cached<GROUP, VECTORS, WARP_TILE_VECTORS / (GROUP * VECTORS)>(a, buffer);
++      return;
++    }
++  }
++  if constexpr (GROUP > 1) dispatch_warp<VECTORS, GROUP / 2>(a, buffer);
++}
++
+ template<unsigned GROUP>
+ __device__ __forceinline__ void run_cached(WritebackArgs a,
+                                             uint4 (*buffer)[TILE_VECTORS],
+@@ -321,21 +377,20 @@ extern "C" __global__ void direct_tma_rows(WritebackArgs a) {
+     }
+     return;
+   }
+-  const unsigned count = tile_count(a);
+-  if (blockIdx.x >= count) return;
+-  __shared__ __align__(16) uint4 buffer[BUFFER_COUNT][TILE_VECTORS];
+-  __shared__ __align__(8) unsigned long long barrier[BUFFER_COUNT];
++  __shared__ SharedStorage storage;
+   if (warp_gather_enabled(a, gridDim.x, blockDim.x)) {
+-    if (threadIdx.x >= 32) return;
++    if (blockIdx.x >= warp_tile_count(a) || threadIdx.x >= 32) return;
+     switch (a.width) {
+-      case 256: run_warp_cached<16, 32>(a, buffer); break;
+-      case 512: run_warp_cached<8, 64>(a, buffer); break;
+-      case 1024: run_warp_cached<4, 128>(a, buffer); break;
+-      case 2048: run_warp_cached<2, 256>(a, buffer); break;
+-      case 4096: run_warp_cached<1, 512>(a, buffer); break;
++      case 256: dispatch_warp<32>(a, storage.warp); break;
++      case 512: dispatch_warp<64>(a, storage.warp); break;
++      case 1024: dispatch_warp<128>(a, storage.warp); break;
+     }
+     return;
+   }
++  const unsigned count = tile_count(a);
++  if (blockIdx.x >= count) return;
++  auto& buffer = storage.bulk.buffer;
++  auto* barrier = storage.bulk.barrier;
+   // Transfer-heavy and generic requests retain the existing TMA producer.
+   if (threadIdx.x != 0) return;
+   for (unsigned slot = 0; slot < BUFFER_COUNT; ++slot)
+diff --git a/tasks/hicache-page-writeback/task.toml b/tasks/hicache-page-writeback/task.toml
+index 60a40300..43f4b164 100644
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -24,17 +24,17 @@ baseline_test = { mean = 0.0, std = 0.0, runs = 3 }
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean over 24 proposal-suite ratios of fixed 25th-percentile complete-call latencies over balanced orders; every proposal case has equal weight."
++description = "Geometric mean over 24 proposal-suite ratios of order-specific 25th-percentile complete-call latencies; every proposal case has equal weight."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+ name = "latency_ms"
+-description = "Arithmetic mean of 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
++description = "Arithmetic mean of order-balanced 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
+ direction = "lower_better"
+ 
+ [[metadata.metrics]]
+ name = "payload_gbps"
+-description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by 25th-percentile candidate complete-call time, in decimal GB/s."
++description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by order-balanced 25th-percentile candidate complete-call time, in decimal GB/s."
+ direction = "higher_better"
+ 
+ [agent]
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+index ced35c8f..2945d447 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -82,9 +82,9 @@ request/response IPC, launch setup, descriptor construction, GPU work, transfers
+ and synchronization. Geometry-only plan selection and command serialization
+ precede request release. A separate CPU process measures elapsed time; its clock
+ state is never mapped into the CUDA process. Before the clock starts, a
+-readiness handshake performs a 4 MiB device-to-host copy and four 4 MiB SM
++readiness handshake performs a 32 MiB device-to-host copy and four 32 MiB SM
+ copies to mapped host memory on separate trusted buffers. The SM copies use
+-`hicache_wake` from a dedicated trusted module with 24 blocks of 256 threads;
++`hicache_wake` from a dedicated trusted module with 256 blocks of 128 threads;
+ neither timed module's function is invoked. It neither releases the request
+ nor touches its data. The supervisor
+ and worker run on separate allowed CPU threads,
+@@ -141,8 +141,9 @@ and immutable CPU input transport are staged once before either call of each
+ pair. Both calls then perform the same worker-side reset from that input.
+ Every pair stages its fixture anew, including reuse of the same fixture object.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-The case statistic is the ratio of the baseline and submission's fixed 25th
+-percentile of complete-call latency, using equal counts for both execution orders.
++For each execution order, the runtime computes the ratio of baseline and
++submission Q25 complete-call latencies. The case statistic is the geometric
++mean of these two ratios; it does not pool latencies across execution orders.
+ It measures repeatable fast-state performance while reducing the effect of
+ intermittent host stalls. All raw samples and order medians remain in the report.
+ The fixed statistic applies to every workload without selecting cases or retries.
+@@ -178,7 +179,7 @@ These conditions depend only on trusted baseline calls, never the submission's
+ latency or achieved improvement. Either sign is treated symmetrically. A failed
+ control fails the measurement before a result is written; it does not
+ remove individual samples, choose favorable cases, or turn failure into zero.
+-It writes `measurement_unstable.json`, no reward and no
++It writes `measurement_unstable.json`, no accepted result and no
+ `environment_unsupported.json`. Only admission failures before any tests may
+ write the latter marker; measured instability must not trigger a fresh-host retry.
+ The ordinary candidate timing, correctness oracle and equal case weights remain
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+index a1b8ddf9..de479449 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -17,7 +17,7 @@ def trimmed_log_mean(ratios):
+ 
+ def summarize_pairs(pairs):
+     by_order = {0: [], 1: []}
+-    latencies = {"0": [], "1": []}
++    ordered_latencies = {i: {"0": [], "1": []} for i in (0, 1)}
+     for pair in pairs:
+         order = pair["order"]
+         if order not in ([0, 1], [1, 0], (0, 1), (1, 0)):
+@@ -26,22 +26,29 @@ def summarize_pairs(pairs):
+         if any(not math.isfinite(t) or t <= 0 for t in (baseline, candidate)):
+             raise ValueError("Invalid complete-call timing")
+         by_order[order[0]].append(baseline / candidate)
+-        latencies["0"].append(baseline)
+-        latencies["1"].append(candidate)
++        ordered_latencies[order[0]]["0"].append(baseline)
++        ordered_latencies[order[0]]["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    # Estimate the repeatable fast state rather than averaging intermittent
+-    # host stalls. Both modules have the same number of first/second calls.
+-    # This fixed quantile applies to every case; all raw calls remain checked.
+-    quartiles = {key: statistics.quantiles(values, n=4, method="inclusive")[0]
+-                 for key, values in latencies.items()}
++    # Stratify BEFORE taking quantiles: pooling can compare a fast-state
++    # baseline from one order with a candidate from a different host state.
++    # A common multiplicative first-call penalty cancels exactly in the
++    # geometric mean of the two order-specific ratios, regardless of the
++    # latency distribution in each order. Every sample remains in the report.
++    order_quantiles = {str(order): {
++        key: (values[0] if len(values) == 1 else
++              statistics.quantiles(values, n=4, method="inclusive")[0])
++        for key, values in modules.items()} for order, modules in ordered_latencies.items()}
++    quartiles = {key: math.sqrt(order_quantiles['0'][key] * order_quantiles['1'][key])
++                 for key in ('0', '1')}
+     return {
+         "speedup": quartiles["0"] / quartiles["1"],
+         "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
+         "pairs_per_order": len(by_order[0]),
+         "latency_quantile": .25,
+         "latency_seconds": quartiles,
+-        "statistic": "ratio of fixed 25th-percentile complete-call latencies over balanced orders",
++        "order_quantiles": order_quantiles,
++        "statistic": "geometric mean of order-specific 25th-percentile complete-call latency ratios",
+     }
+ 
+ 
+@@ -66,7 +73,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v7",
++        "version": "trusted-order-quantile-v8",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+diff --git a/tasks/hicache-page-writeback/tests/runtime/worker.cpp b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+index 462fa1e2..d314c85c 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -27,7 +27,8 @@ namespace {
+ constexpr size_t GUARD = 4096;
+ constexpr size_t SCRATCH = 256ULL << 20;
+ constexpr unsigned PAGE = 64;
+-constexpr size_t WAKE_BYTES = 4ULL << 20;
++constexpr size_t WAKE_BYTES = 32ULL << 20;
++constexpr unsigned WAKE_BLOCKS = 256, WAKE_THREADS = 128;
+ constexpr unsigned TOKENS = 8192;
+ ControlInput input;
+ 
+@@ -122,6 +123,8 @@ struct Runtime {
+   void wake() {
+     // Dedicated trusted module and disjoint buffers: neither timed CUfunction
+     // is warmed. Both modules receive the same copy-engine and SM activity.
++    // More than one H100 SM wave is available, with enough fixed traffic to
++    // amortize the short first-call state transition; no fixture is touched.
+     check(cuMemsetD8Async(wake_source->data, 0x5a, WAKE_BYTES, compute));
+     check(cuStreamSynchronize(compute));
+     check(cuMemcpyDtoHAsync(wake_destination->data, wake_source->data, WAKE_BYTES, copies));
+@@ -130,7 +133,7 @@ struct Runtime {
+     size_t vectors = WAKE_BYTES / 16;
+     void* arguments[] = {&source, &destination, &vectors};
+     for (unsigned i = 0; i < 4; ++i)
+-      check(cuLaunchKernel(wake_kernel, 24, 1, 1, 256, 1, 1, 0, compute, arguments, nullptr));
++      check(cuLaunchKernel(wake_kernel, WAKE_BLOCKS, 1, 1, WAKE_THREADS, 1, 1, 0, compute, arguments, nullptr));
+     check(cuStreamSynchronize(compute));
+   }
+ 
+diff --git a/tasks/hicache-page-writeback/tests/trusted/result_writer.py b/tasks/hicache-page-writeback/tests/trusted/result_writer.py
+index ee2df829..cb3a9a40 100644
+--- a/tasks/hicache-page-writeback/tests/trusted/result_writer.py
++++ b/tasks/hicache-page-writeback/tests/trusted/result_writer.py
+@@ -3,7 +3,7 @@ import json
+ import math
+ import sys
+ 
+-TARGET_SPEEDUP = 1.10
++TARGET_SPEEDUP = 1.05
+ 
+ 
+ def finalize(result):

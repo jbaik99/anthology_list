@@ -1,0 +1,41 @@
+{
+  "sources": [
+    {
+      "title": "Avoiding the Ordering Trap in Systems Performance Measurement",
+      "url": "https://www.usenix.org/system/files/atc23-duplyakin.pdf",
+      "year": 2023,
+      "application": "Motivates explicit randomized ordering and tests of order dependence. The proposed balanced four-pair policy is our adaptation, not a result demonstrated for this H100 task."
+    },
+    {
+      "title": "Rigorous Benchmarking in Reasonable Time",
+      "url": "https://kar.kent.ac.uk/33611/45/p63-kaliber.pdf",
+      "year": 2013,
+      "application": "Plan repetitions from the sources and magnitude of uncertainty. The 192-pair proposal uses trusted baseline observations; the normal sample-size approximation is labeled and requires fresh validation."
+    },
+    {
+      "title": "Scientific Benchmarking of Parallel Computing Systems",
+      "url": "https://spcl.inf.ethz.ch/Publications/.pdf/hoefler-scientific-benchmarking.pdf",
+      "year": 2015,
+      "application": "Report uncertainty and preserve experimental details. Avoid mixing independent host variation with a tight within-run confidence interval."
+    },
+    {
+      "title": "FlashInfer benchmark implementation",
+      "url": "https://github.com/flashinfer-ai/flashinfer/blob/main/flashinfer/testing/utils.py",
+      "blob_sha": "7415c99970808c178e04eb30db656c2d9683b8a8",
+      "application": "Examined warmup, CUDA-event, graph and CUPTI implementations. Their GPU timing paths cannot substitute for the approved complete-call CPU measure; no graph replay or device-clock score is adopted."
+    },
+    {
+      "title": "Triton benchmark implementation",
+      "url": "https://github.com/triton-lang/triton/blob/main/python/triton/testing.py",
+      "blob_sha": "5c8cd467418169e4ff50196ddc5ed91562f42566",
+      "application": "Examined duration-based repetitions and CUDA-graph launch amortization. The task keeps fixed, equally applied sample counts and all per-call checks rather than adopting graph amortization."
+    },
+    {
+      "title": "MultiPath Memory Access: Breaking Host-GPU Bandwidth Bottlenecks in LLM Services",
+      "url": "https://arxiv.org/abs/2512.16056",
+      "application": "Peer-GPU relay bandwidth gains depend on a multi-GPU server. The task permits one GPU, so these gains are not offered as a solution or claimed performance evidence."
+    }
+  ],
+  "not_task_instructions": true,
+  "no_external_implementation_copied": true
+}

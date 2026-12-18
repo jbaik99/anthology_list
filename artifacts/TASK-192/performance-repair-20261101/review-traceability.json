@@ -1,0 +1,47 @@
+{
+  "pr": "https://github.com/anthology-research/inference-optimization-1/pull/297",
+  "remote_head": "1ff008834bc940ef62a38ebc466d28319f8e4577",
+  "local_patch": "local-ready.patch",
+  "local_validation": "local-ready.json",
+  "findings": [
+    {
+      "review_id": 4416472708,
+      "subject": "Signed identity bias and first-call state",
+      "code": ["environment/workspace/runtime/evaluate.py", "environment/workspace/runtime/timing_order.py", "environment/workspace/runtime/cpu_bulk.py", "tests/runtime/evaluate.py", "tests/runtime/timing_order.py", "tests/runtime/cpu_bulk.py"],
+      "implemented": "Symmetric fresh CPU transport loads, private oracle materialization before transport, randomized balanced four-pair blocks, 192 checked pairs through 32 MiB, and joined CPU bulk work on cores separate from timing. The already accepted separate wake module remains unchanged.",
+      "preserved": "Q25 complete-call metric, all raw samples, every output check, 1% case and 0.3% aggregate identity limits, 1.5x slow-call and 20% second-mode limits. No favorable resampling or post-test host retry.",
+      "required_evidence": "Six valid full identity evaluations under the new protocol; inspect signed per-case and aggregate bias as well as per-order ratios. CPU tests do not substitute for this."
+    },
+    {
+      "review_id": 4416472713,
+      "qa_comment": 6540091386,
+      "subject": "Optimization beyond standard vectorization and attainable target",
+      "code": ["solution/reference/tma_rows.cuh", "solution/qualification/official_evidence.py", "solution/author_checks/direct_methods_test.cpp", "solution/author_checks/test_warp_input.py", "solution/author_checks/test_attainable_target.py"],
+      "implemented": "Warp-issued asynchronous input gather with register-cached layer addresses and per-page mappings, pipelined through three shared buffers into TMA host stores. Large transfers retain the optimized TMA producer, with no baseline fallback. Fixed vector control covers all 24 cases. The author evidence reader refuses overlapping or noisy control/reference evidence rather than proposing an arbitrary target.",
+      "preserved": "Original 24 equal weights, all fifteen large cases, frozen strong baseline and its machine code, complete input-dependent copy, final host-write completion, current target pending empirical selection.",
+      "required_evidence": "Comparable complete fixed-vector and reference collections, with at least three physical GPUs per profile, plus full identity collection. Choose an attained target separated from controls above measured cross-host spread. The old four-result 1.027255x mean is historical and does not measure this kernel."
+    },
+    {
+      "subject": "Destination poison exposed an invertible answer",
+      "code": ["environment/workspace/runtime/fixtures.py", "tests/runtime/fixtures.py", "solution/author_checks/test_cpu_contract.py"],
+      "implemented": "Retain independent random destination contents and resample accidental answer matches. Remove answer XOR poison. CPU negative control rejects recovering output by destination inversion; every selected word remains a non-answer. Existing no-copy and already-present-answer controls are preserved."
+    },
+    {
+      "qa_comment": 6540091386,
+      "subject": "Readable result normalization note",
+      "status": "Existing known visibility exception remains explicit; no reviewer acceptance is fabricated. Both result helpers and their mapping are unchanged."
+    },
+    {
+      "qa_comment": 6540091386,
+      "subject": "Non-Gen5 development timing note",
+      "status": "Existing representative-timing flag, prominent validation warning and instruction warning preserved; qualification rejects non-representative results."
+    }
+  ],
+  "execution_constraints": {
+    "authorized": "Local implementation and CPU verification only",
+    "not_performed": ["commit", "push", "PR body edit", "PR command comment", "paid GPU run", "portal status change"],
+    "validation_budget": "7000 seconds unchanged. Conservative modeled totals in runtime-budget-projection.json can exceed this limit before credit for CPU parallel work; local serial-fallback benchmark does not establish cloud budget compliance. Report actual runtime in any authorized official run.",
+    "baseline_order": "Finalize device profile, target and task files before final baseline. Changing environment, tests or solution afterward invalidates baseline input hashes. A baseline used to select a changed target requires a fresh final baseline; do not promise three commands alone finish the process.",
+    "workflow": "After sufficient current evidence, request advisory /review, address all findings, and request human Check-in review through the portal. Existing PR is already non-draft; that is not human approval."
+  }
+}

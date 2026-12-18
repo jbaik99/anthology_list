@@ -1,0 +1,4 @@
+Command: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/hicache-cpu-check-deps python3 -m unittest discover -s tasks/hicache-page-writeback/solution/author_checks -p test_*.py -q
+Observed result: Ran 49 tests in 1.239s
+OK; exit code 0
+CPU-only; no hosted GPU execution.

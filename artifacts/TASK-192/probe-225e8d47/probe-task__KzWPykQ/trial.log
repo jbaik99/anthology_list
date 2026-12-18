@@ -1,0 +1,5 @@
+Selected strategy: _DaytonaDirect
+Building environment from /work/probe-225e8d47-2f62-468c-9371-6f947a2f6e0c/probe-task/environment/Dockerfile
+Running healthcheck: test -x /opt/hicache/worker && test -f /workspace/writeback_abi.cuh
+Healthcheck passed
+Collecting main service artifacts

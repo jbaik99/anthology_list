@@ -1,0 +1,10 @@
+fix(hicache): audit proprietary 610 driver and restore large-copy baseline
+
+Admit only the source-audited proprietary NVIDIA 610.43.02 variant while
+retaining access-disable flags and all per-worker memory isolation probes.
+Keep page-fused execution for one through four pages and use unchanged
+upstream source and launch settings for empty or larger requests.
+
+Record hosted reference gains, large-copy regressions and the unsupported
+trial without treating the incomplete workflow as successful calibration.
+Verify dispatch, exact driver matching and unchanged SM90 entry machine code.

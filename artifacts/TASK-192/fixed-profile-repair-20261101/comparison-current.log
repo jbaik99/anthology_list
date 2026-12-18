@@ -1,0 +1,11 @@
+test_bad_sample_counts_are_rejected (test_fixed_comparison.FixedComparison) ... ok
+test_comparison_uses_only_the_same_rounds_for_both_implementations (test_fixed_comparison.FixedComparison) ... ok
+test_complete_permutations_and_pair_orders_are_fixed_and_balanced (test_fixed_comparison.FixedComparison) ... ok
+test_missing_control_cannot_pass (test_fixed_comparison.FixedComparison) ... ok
+test_parallel_and_serial_fixture_generation_have_identical_full_bytes (test_fixed_comparison.FixedComparison) ... ok
+test_vector_source_is_the_frozen_simple_control (test_fixed_comparison.FixedComparison) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.054s
+
+OK

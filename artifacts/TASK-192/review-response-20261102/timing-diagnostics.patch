@@ -1,0 +1,369 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -29,6 +29,7 @@
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
+ from cpu_bulk import BulkCPU, bulk_cpus
++from timing_diagnostics import TimingObservation
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -386,6 +387,7 @@
+             bulk.assert_idle()
+         if armed is None:
+             armed = self.settings.get("timing_mode", "armed") == "armed"
++        observation = TimingObservation(getattr(getattr(self, "process", None), "pid", None))
+         if armed:
+             # ARM performs a neutral GPU/PCIe wakeup on trusted scratch before
+             # timing. It receives neither RUN nor candidate arguments.
+@@ -397,6 +399,7 @@
+         self.operation_started = time.monotonic()
+         self.operation_deadline = self.operation_started + self.settings["call_timeout_seconds"]
+         self.active_io = armed
++        observation.before_clock()
+         start = time.perf_counter_ns()
+         try:
+             self.send(command)
+@@ -411,6 +414,7 @@
+             self.active_io = False
+         if not math.isfinite(elapsed) or elapsed <= 0:
+             raise EnvironmentFailure("Invalid supervisor clock reading")
++        self.last_timing_diagnostics = observation.finish(elapsed)
+         return elapsed
+ 
+     def link_reference(self, pages, warmups=2, repetitions=5):
+@@ -481,7 +485,8 @@
+                 raise InvalidSubmission(f"Source changed during inspection: K/V={kv}")
+         self.last_inspect_cost = {"snapshot_seconds": snapshotted - started,
+                                   "oracle_seconds": time.monotonic() - snapshotted}
+-        return {"copies": int(parts[2]), "chunks": int(parts[3])}
++        return {"copies": int(parts[2]), "chunks": int(parts[3]),
++                "cpu_timing_diagnostics": getattr(self, "last_timing_diagnostics", {})}
+ 
+     def diagnostics(self):
+         result = {"ipc_roundtrip_seconds": self.ping_seconds, "device": self.device,
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py
+@@ -0,0 +1,68 @@
++"""CPU-only timing diagnostics. No observation affects acceptance or scoring.
++
++The worker scheduling window includes ARM/wake and the timed call. Supervisor
++CPU counters bracket only the timed call. Neither is a GPU execution timer.
++Unsupported procfs counters are recorded as unavailable, without host refusal.
++"""
++from pathlib import Path
++import resource
++
++
++def worker_schedule(pid):
++    if type(pid) is not int or pid <= 0:
++        return {"available": False, "reason": "worker pid unavailable"}
++    try:
++        fields = (Path("/proc") / str(pid) / "schedstat").read_text().split()
++        if len(fields) != 3:
++            raise ValueError("schedstat requires three counters")
++        run, wait, slices = map(int, fields)
++        if min(run, wait, slices) < 0:
++            raise ValueError("negative scheduler counter")
++        return {"available": any((run, wait, slices)), "running_ns": run,
++                "waiting_ns": wait, "timeslices": slices}
++    except (OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def supervisor_usage():
++    try:
++        value = resource.getrusage(resource.RUSAGE_THREAD)
++        return {"available": True, "cpu_seconds": value.ru_utime + value.ru_stime,
++                "voluntary_switches": value.ru_nvcsw,
++                "involuntary_switches": value.ru_nivcsw}
++    except (AttributeError, OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def counter_difference(before, after, keys):
++    result = {key: after[key] - before[key] for key in keys}
++    if any(value < 0 for value in result.values()):
++        return {"available": False, "reason": "scheduler counter decreased"}
++    return {"available": True, **result}
++
++
++class TimingObservation:
++    def __init__(self, worker_pid):
++        self.worker_pid = worker_pid
++        self.worker_before = worker_schedule(worker_pid)
++
++    def before_clock(self):
++        self.supervisor_before = supervisor_usage()
++
++    def finish(self, elapsed):
++        # Read CPU counters after the authoritative external wall clock stops.
++        supervisor_after = supervisor_usage()
++        worker_after = worker_schedule(self.worker_pid)
++        supervisor = ({"available": False, "reason": "thread usage unavailable"}
++            if not self.supervisor_before.get("available", True) or not supervisor_after.get("available", True) else
++            counter_difference(self.supervisor_before, supervisor_after,
++                ("cpu_seconds", "voluntary_switches", "involuntary_switches")))
++        worker = ({"available": False, "reason": "worker schedstat unavailable"}
++            if not self.worker_before["available"] or not worker_after["available"] else
++            counter_difference(self.worker_before, worker_after,
++                ("running_ns", "waiting_ns", "timeslices")))
++        return {"score_source": "external_supervisor_wall_clock",
++                "external_seconds": elapsed,
++                "supervisor_timed_call": supervisor,
++                "worker_arm_and_call": worker,
++                "worker_window_includes_arm": True}
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-cpu-observation",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "timing_diagnostics.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,7 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v8")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v9-cpu-observation")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py b/tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py
+@@ -0,0 +1,72 @@
++"""Observe scheduler counters without changing the fixed stability decision."""
++from pathlib import Path
++import sys
++import unittest
++from unittest import mock
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK/'environment/workspace/runtime'))
++import timing_diagnostics as diag
++from stability import CONTROL_PAIRS, summarize_identity
++
++
++class TimingDiagnostics(unittest.TestCase):
++    def test_reads_worker_counters_without_cuda_or_worker_messages(self):
++        with mock.patch.object(Path, 'read_text', return_value='100 200 3\n') as read:
++            self.assertEqual(diag.worker_schedule(123), {
++                'available': True, 'running_ns': 100, 'waiting_ns': 200, 'timeslices': 3})
++            read.assert_called_once_with()
++
++    def test_unavailable_malformed_and_disabled_counters_do_not_refuse_a_host(self):
++        self.assertFalse(diag.worker_schedule(None)['available'])
++        for value in ('0 0 0', '1 2', '-1 2 3', 'not counters'):
++            with self.subTest(value=value), mock.patch.object(Path, 'read_text', return_value=value):
++                self.assertFalse(diag.worker_schedule(123)['available'])
++        with mock.patch.object(Path, 'read_text', side_effect=PermissionError()):
++            self.assertFalse(diag.worker_schedule(123)['available'])
++
++    def test_cpu_usage_and_waiting_are_kept_in_explicitly_different_windows(self):
++        counters = [{'available': True, 'running_ns': 100, 'waiting_ns': 200, 'timeslices': 3},
++                    {'available': True, 'running_ns': 110, 'waiting_ns': 500, 'timeslices': 4}]
++        usage = [{'cpu_seconds': 1., 'voluntary_switches': 2, 'involuntary_switches': 3},
++                 {'cpu_seconds': 1.0002, 'voluntary_switches': 2, 'involuntary_switches': 4}]
++        with mock.patch.object(diag, 'worker_schedule', side_effect=counters), \
++             mock.patch.object(diag, 'supervisor_usage', side_effect=usage):
++            observation = diag.TimingObservation(123)
++            observation.before_clock()
++            value = observation.finish(.003)
++        self.assertEqual(value['external_seconds'], .003)
++        self.assertAlmostEqual(value['supervisor_timed_call']['cpu_seconds'], .0002)
++        self.assertEqual(value['supervisor_timed_call']['involuntary_switches'], 1)
++        self.assertEqual(value['worker_arm_and_call']['waiting_ns'], 300)
++        self.assertTrue(value['worker_window_includes_arm'])
++        self.assertEqual(value['score_source'], 'external_supervisor_wall_clock')
++
++    def test_missing_host_thread_usage_does_not_fail_validation(self):
++        with mock.patch.object(diag.resource, 'getrusage', side_effect=OSError('unsupported')):
++            observation = diag.TimingObservation(None)
++            observation.before_clock()
++            value = observation.finish(.003)
++        self.assertFalse(value['supervisor_timed_call']['available'])
++        self.assertEqual(value['external_seconds'], .003)
++
++    def test_counter_reset_is_unavailable_rather_than_negative_wait(self):
++        self.assertFalse(diag.counter_difference({'x': 5}, {'x': 4}, ('x',))['available'])
++
++    def test_scheduler_diagnostics_cannot_change_the_score_or_refusal(self):
++        for slow in (False, True):
++            pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
++                '0': {'seconds': 2. if slow and i < 4 else 1.},
++                '1': {'seconds': 1.}}} for i in range(CONTROL_PAIRS)]
++            before = summarize_identity(pairs)
++            for pair in pairs:
++                for value in pair['runs'].values():
++                    value['cpu_timing_diagnostics'] = {'external_seconds': 0.,
++                        'supervisor_timed_call': {'cpu_seconds': 999.},
++                        'worker_arm_and_call': {'waiting_ns': 10**20}}
++            self.assertEqual(summarize_identity(pairs), before)
++            self.assertEqual(before['passed'], not slow)
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v8":
++            if protocol["version"] != "trusted-order-quantile-v9-cpu-observation":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -29,6 +29,7 @@
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
+ from cpu_bulk import BulkCPU, bulk_cpus
++from timing_diagnostics import TimingObservation
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -386,6 +387,7 @@
+             bulk.assert_idle()
+         if armed is None:
+             armed = self.settings.get("timing_mode", "armed") == "armed"
++        observation = TimingObservation(getattr(getattr(self, "process", None), "pid", None))
+         if armed:
+             # ARM performs a neutral GPU/PCIe wakeup on trusted scratch before
+             # timing. It receives neither RUN nor candidate arguments.
+@@ -397,6 +399,7 @@
+         self.operation_started = time.monotonic()
+         self.operation_deadline = self.operation_started + self.settings["call_timeout_seconds"]
+         self.active_io = armed
++        observation.before_clock()
+         start = time.perf_counter_ns()
+         try:
+             self.send(command)
+@@ -411,6 +414,7 @@
+             self.active_io = False
+         if not math.isfinite(elapsed) or elapsed <= 0:
+             raise EnvironmentFailure("Invalid supervisor clock reading")
++        self.last_timing_diagnostics = observation.finish(elapsed)
+         return elapsed
+ 
+     def link_reference(self, pages, warmups=2, repetitions=5):
+@@ -481,7 +485,8 @@
+                 raise InvalidSubmission(f"Source changed during inspection: K/V={kv}")
+         self.last_inspect_cost = {"snapshot_seconds": snapshotted - started,
+                                   "oracle_seconds": time.monotonic() - snapshotted}
+-        return {"copies": int(parts[2]), "chunks": int(parts[3])}
++        return {"copies": int(parts[2]), "chunks": int(parts[3]),
++                "cpu_timing_diagnostics": getattr(self, "last_timing_diagnostics", {})}
+ 
+     def diagnostics(self):
+         result = {"ipc_roundtrip_seconds": self.ping_seconds, "device": self.device,
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py b/tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py
+@@ -0,0 +1,68 @@
++"""CPU-only timing diagnostics. No observation affects acceptance or scoring.
++
++The worker scheduling window includes ARM/wake and the timed call. Supervisor
++CPU counters bracket only the timed call. Neither is a GPU execution timer.
++Unsupported procfs counters are recorded as unavailable, without host refusal.
++"""
++from pathlib import Path
++import resource
++
++
++def worker_schedule(pid):
++    if type(pid) is not int or pid <= 0:
++        return {"available": False, "reason": "worker pid unavailable"}
++    try:
++        fields = (Path("/proc") / str(pid) / "schedstat").read_text().split()
++        if len(fields) != 3:
++            raise ValueError("schedstat requires three counters")
++        run, wait, slices = map(int, fields)
++        if min(run, wait, slices) < 0:
++            raise ValueError("negative scheduler counter")
++        return {"available": any((run, wait, slices)), "running_ns": run,
++                "waiting_ns": wait, "timeslices": slices}
++    except (OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def supervisor_usage():
++    try:
++        value = resource.getrusage(resource.RUSAGE_THREAD)
++        return {"available": True, "cpu_seconds": value.ru_utime + value.ru_stime,
++                "voluntary_switches": value.ru_nvcsw,
++                "involuntary_switches": value.ru_nivcsw}
++    except (AttributeError, OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def counter_difference(before, after, keys):
++    result = {key: after[key] - before[key] for key in keys}
++    if any(value < 0 for value in result.values()):
++        return {"available": False, "reason": "scheduler counter decreased"}
++    return {"available": True, **result}
++
++
++class TimingObservation:
++    def __init__(self, worker_pid):
++        self.worker_pid = worker_pid
++        self.worker_before = worker_schedule(worker_pid)
++
++    def before_clock(self):
++        self.supervisor_before = supervisor_usage()
++
++    def finish(self, elapsed):
++        # Read CPU counters after the authoritative external wall clock stops.
++        supervisor_after = supervisor_usage()
++        worker_after = worker_schedule(self.worker_pid)
++        supervisor = ({"available": False, "reason": "thread usage unavailable"}
++            if not self.supervisor_before.get("available", True) or not supervisor_after.get("available", True) else
++            counter_difference(self.supervisor_before, supervisor_after,
++                ("cpu_seconds", "voluntary_switches", "involuntary_switches")))
++        worker = ({"available": False, "reason": "worker schedstat unavailable"}
++            if not self.worker_before["available"] or not worker_after["available"] else
++            counter_difference(self.worker_before, worker_after,
++                ("running_ns", "waiting_ns", "timeslices")))
++        return {"score_source": "external_supervisor_wall_clock",
++                "external_seconds": elapsed,
++                "supervisor_timed_call": supervisor,
++                "worker_arm_and_call": worker,
++                "worker_window_includes_arm": True}
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-cpu-observation",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "timing_diagnostics.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(

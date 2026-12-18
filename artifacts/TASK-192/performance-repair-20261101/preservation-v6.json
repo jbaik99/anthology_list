@@ -1,0 +1,50 @@
+{
+  "environment/workspace/starter/kernels.cu": {
+    "unchanged": true,
+    "sha256": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13"
+  },
+  "environment/workspace/starter/plan.json": {
+    "unchanged": true,
+    "sha256": "c5deecb4c3c8bc2032dfe83c4e17b005e4ef35ec091b2f49a6ad520bafa9e777"
+  },
+  "environment/workspace/writeback_abi.cuh": {
+    "unchanged": true,
+    "sha256": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a"
+  },
+  "instruction.md": {
+    "unchanged": true,
+    "sha256": "d2fa758930e5e8c8ca96ef42698e5a6c9dab9c94241b580611365988227e0ad1"
+  },
+  "environment/trusted/result_writer.py": {
+    "unchanged": true,
+    "sha256": "58a47fcd53681db89e989340b38d1f5d64de6bb99d3a434f4a5dec58e5d0acf6"
+  },
+  "tests/trusted/result_writer.py": {
+    "unchanged": true,
+    "sha256": "58a47fcd53681db89e989340b38d1f5d64de6bb99d3a434f4a5dec58e5d0acf6"
+  },
+  "solution/reference/plan.json": {
+    "unchanged": true,
+    "sha256": "8d394e2e9b88ae961d1d252b27f75fa944996ed540429915777a01d76e80264a"
+  },
+  "solution/reference/profile.json": {
+    "unchanged": true,
+    "sha256": "a7787f9b5fd9cf2c863828a8da9e91af0fd2093cc7d78eb45c6fab27ceffd0fc"
+  },
+  "environment/workspace/runtime/worker.cpp": {
+    "unchanged": true,
+    "sha256": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b"
+  },
+  "tests/runtime/worker.cpp": {
+    "unchanged": true,
+    "sha256": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b"
+  },
+  "environment/workspace/runtime/wake.cu": {
+    "unchanged": true,
+    "sha256": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba"
+  },
+  "tests/runtime/wake.cu": {
+    "unchanged": true,
+    "sha256": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba"
+  }
+}

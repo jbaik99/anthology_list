@@ -1,0 +1,38 @@
+{
+  "gpu_execution": false,
+  "source_sha256": "ef9e81ce9043a112c4044a0decf359d179be19cc8ba6add893c46d052e716655",
+  "commands": [
+    {
+      "command": [
+        "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+        "-std=c++17",
+        "-O3",
+        "-arch=compute_90",
+        "--ptx",
+        "--relocatable-device-code=false",
+        "-I",
+        "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+        "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/combined.cu",
+        "-o",
+        "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/combined.ptx"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+        "-v",
+        "-O3",
+        "-arch=sm_90",
+        "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/combined.ptx",
+        "-o",
+        "/home/ubuntu/anthology/artifacts/TASK-192/pr-ready-5j4137aq/combined.cubin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'gather_page_reuse' for 'sm_90'\nptxas info    : Function properties for gather_page_reuse\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 283.570 ms\nptxas info    : Compiling entry function 'direct_shared_pipeline' for 'sm_90'\nptxas info    : Function properties for direct_shared_pipeline\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 32 registers, used 1 barriers, 32768 bytes smem\nptxas info    : Compile time = 265.564 ms\nptxas info    : Compiling entry function 'direct_page_stream8' for 'sm_90'\nptxas info    : Function properties for direct_page_stream8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 562.225 ms\nptxas info    : Compiling entry function 'direct_page_stream4' for 'sm_90'\nptxas info    : Function properties for direct_page_stream4\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 48 registers, used 0 barriers\nptxas info    : Compile time = 317.926 ms\nptxas info    : Compiling entry function 'gather_warp' for 'sm_90'\nptxas info    : Function properties for gather_warp\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 164.370 ms\nptxas info    : Compiling entry function 'direct_warp_wt' for 'sm_90'\nptxas info    : Function properties for direct_warp_wt\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 141.018 ms\nptxas info    : Compiling entry function 'direct_warp_cg' for 'sm_90'\nptxas info    : Function properties for direct_warp_cg\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 145.301 ms\nptxas info    : Compiling entry function 'direct_vector' for 'sm_90'\nptxas info    : Function properties for direct_vector\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 28 registers, used 0 barriers\nptxas info    : Compile time = 12.059 ms\nptxas info    : Compiling entry function 'gather' for 'sm_90'\nptxas info    : Function properties for gather\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 24 registers, used 0 barriers\nptxas info    : Compile time = 15.687 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.443 ms\n"
+    }
+  ]
+}

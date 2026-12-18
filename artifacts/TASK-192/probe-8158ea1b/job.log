@@ -1,0 +1,6 @@
+Selected strategy: _DaytonaDirect
+Creating new AsyncDaytona client
+Building environment from /work/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65/probe-task/environment/Dockerfile
+Running healthcheck: test -x /opt/hicache/worker && test -f /workspace/writeback_abi.cuh
+Healthcheck passed
+Collecting main service artifacts

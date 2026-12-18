@@ -1,0 +1,76 @@
+{
+  "validation": {
+    "version": "trusted-order-paired-median-v12",
+    "settings": {
+      "pairs": 12,
+      "warmup_pairs": 2,
+      "scratch_bytes": 268435456,
+      "build_timeout_seconds": 300,
+      "call_timeout_seconds": 30,
+      "io_timeout_seconds": 180,
+      "full_timeout_seconds": 7000,
+      "small_pairs": 192,
+      "small_payload_bytes": 4194304,
+      "medium_pairs": 192,
+      "medium_payload_bytes": 33554432,
+      "regression_pairs": 6
+    },
+    "source_sha256": {
+      "worker.cpp": "e48ff63c38adc1e4adec35f1205f61a4eec4e09907317d0b034c60c2760a162c",
+      "wake.cu": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+      "timing_stats.py": "656854bbacbd7feb39c1c96f5e934e9e7fae643a40cfc0ef31ccd36aeb70494e",
+      "timing_order.py": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+      "fixtures.py": "49775002603039f1d1906ad288c2efe8bf0eb65e0550143b0ebe024788d7ffe8",
+      "stability.py": "b27cd2cf9e3fef4ced263051e663e440930ffba04ae0abba7e4a753906ca484b",
+      "cpu_bulk.py": "d19e28a32303bd8d72a498cff7e2a183e1e3edc886ee5b8734992c432e88079e",
+      "transport.py": "1a3217a5a56501a6f606e264d8777040227c74b67e99496dd601762b6cffcc34",
+      "bytecheck.py": "c9d5951d7065c78d9d1871ca998710e8185615c4845a1fb61215a59bce3d6bd0",
+      "cpu_placement.py": "5cbdd4f4d15051c99a5a8e570acdd8bb6c52bbd0b569a232baddac85e952b5e0",
+      "completion.h": "8f9be78fa209af01f6dcaa10833cd307243de5e1f3b97089c02ba26046b95757",
+      "native_io.cpp": "789446c13328e6a8817617c4cf4a51d11db48a7748455fbb6673084ff2dea0be",
+      "native_io.py": "664a05f9fe8e001d9259b719f332e9bdb97b2465d516d4802f92451fa950f51f",
+      "active_link.h": "3755cb209e7f82d1c479508eae070d48d6e7cd4b403f9863370899334751980e",
+      "placement.h": "743706c8b289d2841eb60c44b2680656515a9f69a2f655f9cc637bee2ca032a2"
+    },
+    "supervisor_worker_sha256": "6d191eede861a85a07976fc0c5bc679a5ab4c5e64d8c9de83fe49a58bfeb2b28",
+    "supervisor_sha256": "0a84e31ab227fafd8b396a11da66c175ba57daa7e96605546c5e9f769bcc18f9",
+    "sha256": "2ad375e9543035a83fe09304e93775451dfdca94ec35b177db2811c50dc67b78"
+  },
+  "test": {
+    "version": "trusted-order-paired-median-v12",
+    "settings": {
+      "pairs": 12,
+      "warmup_pairs": 2,
+      "scratch_bytes": 268435456,
+      "build_timeout_seconds": 300,
+      "call_timeout_seconds": 30,
+      "io_timeout_seconds": 180,
+      "full_timeout_seconds": 7000,
+      "small_pairs": 192,
+      "small_payload_bytes": 4194304,
+      "medium_pairs": 192,
+      "medium_payload_bytes": 33554432,
+      "regression_pairs": 6
+    },
+    "source_sha256": {
+      "worker.cpp": "e48ff63c38adc1e4adec35f1205f61a4eec4e09907317d0b034c60c2760a162c",
+      "wake.cu": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+      "timing_stats.py": "656854bbacbd7feb39c1c96f5e934e9e7fae643a40cfc0ef31ccd36aeb70494e",
+      "timing_order.py": "58b72ec4ff367c6f4089ef0747aeb38e9238636f5329688edc9bafc11d0e115f",
+      "fixtures.py": "49775002603039f1d1906ad288c2efe8bf0eb65e0550143b0ebe024788d7ffe8",
+      "stability.py": "b27cd2cf9e3fef4ced263051e663e440930ffba04ae0abba7e4a753906ca484b",
+      "cpu_bulk.py": "d19e28a32303bd8d72a498cff7e2a183e1e3edc886ee5b8734992c432e88079e",
+      "transport.py": "1a3217a5a56501a6f606e264d8777040227c74b67e99496dd601762b6cffcc34",
+      "bytecheck.py": "c9d5951d7065c78d9d1871ca998710e8185615c4845a1fb61215a59bce3d6bd0",
+      "cpu_placement.py": "5cbdd4f4d15051c99a5a8e570acdd8bb6c52bbd0b569a232baddac85e952b5e0",
+      "completion.h": "8f9be78fa209af01f6dcaa10833cd307243de5e1f3b97089c02ba26046b95757",
+      "native_io.cpp": "789446c13328e6a8817617c4cf4a51d11db48a7748455fbb6673084ff2dea0be",
+      "native_io.py": "664a05f9fe8e001d9259b719f332e9bdb97b2465d516d4802f92451fa950f51f",
+      "active_link.h": "3755cb209e7f82d1c479508eae070d48d6e7cd4b403f9863370899334751980e",
+      "placement.h": "743706c8b289d2841eb60c44b2680656515a9f69a2f655f9cc637bee2ca032a2"
+    },
+    "supervisor_worker_sha256": "6d191eede861a85a07976fc0c5bc679a5ab4c5e64d8c9de83fe49a58bfeb2b28",
+    "supervisor_sha256": "0a84e31ab227fafd8b396a11da66c175ba57daa7e96605546c5e9f769bcc18f9",
+    "sha256": "2ad375e9543035a83fe09304e93775451dfdca94ec35b177db2811c50dc67b78"
+  }
+}

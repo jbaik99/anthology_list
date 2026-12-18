@@ -1,0 +1,41 @@
+{
+  "host": {
+    "system": "Linux",
+    "node": "vcn1",
+    "release": "6.8.0-1060-oracle",
+    "version": "#63~22.04.1-Ubuntu SMP Mon Aug 10 14:47:57 UTC 2026",
+    "machine": "aarch64",
+    "processor": "aarch64"
+  },
+  "scope": "CPU oracle only; no GPU speedup claim",
+  "result": {
+    "geometry": [
+      32,
+      1024,
+      16
+    ],
+    "reference_build_seconds": 0.8872039089910686,
+    "extra_reference_bytes": 1073741824,
+    "samples": {
+      "previous": [
+        0.3448863341473043,
+        0.3406471749767661,
+        0.3559856368228793,
+        0.34930581506341696,
+        0.3463814281858504
+      ],
+      "cached_memcmp": [
+        0.2386749042198062,
+        0.23635956272482872,
+        0.23918550927191973,
+        0.24073384376242757,
+        0.24045296106487513
+      ]
+    },
+    "median_seconds": {
+      "previous": 0.3463814281858504,
+      "cached_memcmp": 0.23918550927191973
+    },
+    "cpu_comparison_speedup": 1.448170623882002
+  }
+}

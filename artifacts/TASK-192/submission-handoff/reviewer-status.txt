@@ -1,0 +1,16 @@
+Draft for review discussion; not sent. Add actual baseline revision/results first.
+
+TASK-192 implements the requested fresh-destination and per-invocation checks,
+and replaces the failed capability-only HMM gate with the process-local guard
+adapted from PR #165. CPU tests and source compilation pass; hosted results
+must still qualify this revision.
+
+The unresolved task-quality question is sustained headroom beyond ordinary
+direct launch tuning and staged copying. Existing probes do not establish that,
+and the 1.20x target remains provisional. A passing baseline self-comparison
+would establish validity and measurement stability, not attainable improvement.
+I will not present this as Ready for Check-in until that concern is resolved.
+If the simple methods exhaust useful gains, I propose incorporating the obvious
+improvement into the starter and agreeing on a revised workload, or rescoping
+the task. Either change requires affected baseline/qualification evidence to
+be regenerated; increasing the target alone would not fix the problem.

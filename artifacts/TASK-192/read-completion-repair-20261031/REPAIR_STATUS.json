@@ -1,0 +1,37 @@
+{
+  "base_head": "3aed330591f3d7fd9b26595295d025f8f79cd3b7",
+  "patch_sha256": "d284a8879731e841c625697611767bb10df926d2897c1184e4eac4da751b8aec",
+  "changed_files": 22,
+  "strong_baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+  "static": {
+    "PASS": 25,
+    "WARNING": 1,
+    "FAIL": 0
+  },
+  "cpu": {
+    "kernel_repair_full_suite": {
+      "passed": 140
+    },
+    "v4_full_suite_before_updating_warmup_expectations": {
+      "passed": 137,
+      "failed": 3,
+      "failure_cause": "Old hard-coded 24-pair expectations; runtime now executes declared 192 pairs."
+    },
+    "final_affected_suite": {
+      "passed": 31,
+      "failed": 0
+    },
+    "unique_cases_covered_after_repairs": 142
+  },
+  "gpu_executed": false,
+  "committed": false,
+  "pushed": false,
+  "pr_body_changed": false,
+  "ready_state_changed": false,
+  "open_requirements": [
+    "Matching-v4 identity/vector/reference hosted evidence",
+    "Reference vs simple-vector gap exceeding host spread",
+    "Attainable engineering target from measured solution tiers",
+    "Reviewer disposition of readable result normalization"
+  ]
+}

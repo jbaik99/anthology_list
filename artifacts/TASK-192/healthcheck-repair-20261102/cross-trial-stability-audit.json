@@ -1,0 +1,296 @@
+{
+  "all_six_gpu_uuids_distinct": true,
+  "same_geometry_controls": [
+    {
+      "trial": 1,
+      "split": "validation",
+      "status": "valid",
+      "source": "run-1/harbor-primary-output/41366487760-baseline-validation-1/calibration-task__rTobH59/verifier/details.json",
+      "gpu_uuid": "GPU-839ef776-fdb3-7c17-8148-47f77956f12d",
+      "pci": "00000000:8D:00.0",
+      "identity_speedup": 0.9985229847067515,
+      "slow_fraction": {
+        "0": 0.0,
+        "1": 0.0
+      },
+      "slow_counts": {
+        "0": 0,
+        "1": 0
+      },
+      "pair_count": 192,
+      "timing_placement": {
+        "supervisor_cpu": 0,
+        "worker_cpu": 2,
+        "supervisor_core": [
+          "0",
+          "0"
+        ],
+        "worker_core": [
+          "0",
+          "1"
+        ]
+      },
+      "ipc_roundtrip_seconds": [
+        4.549e-06,
+        2.4701e-05,
+        4.256e-06,
+        4.514e-06,
+        7.83e-06,
+        6.186e-06,
+        4.227e-06
+      ],
+      "blocking_ipc_roundtrip_seconds": [
+        1.8437e-05,
+        2.5033e-05,
+        2.7316e-05,
+        2.3781e-05,
+        2.3232e-05,
+        2.0187e-05,
+        2.1328e-05
+      ]
+    },
+    {
+      "trial": 1,
+      "split": "test",
+      "status": "valid",
+      "source": "run-1/harbor-test-output/41366487760-baseline-test-1/calibration-test-task__7ykVo4A/verifier/details.json",
+      "gpu_uuid": "GPU-8d923473-4352-c1ad-9237-89d2f81c7e4e",
+      "pci": "00000000:2C:00.0",
+      "identity_speedup": 1.0023304710862015,
+      "slow_fraction": {
+        "0": 0.19270833333333334,
+        "1": 0.16666666666666666
+      },
+      "slow_counts": {
+        "0": 37,
+        "1": 32
+      },
+      "pair_count": 192,
+      "timing_placement": {
+        "supervisor_cpu": 0,
+        "worker_cpu": 1,
+        "supervisor_core": [
+          "0",
+          "0"
+        ],
+        "worker_core": [
+          "0",
+          "1"
+        ]
+      },
+      "ipc_roundtrip_seconds": [
+        3.287e-06,
+        2.947e-06,
+        3.05e-06,
+        2.784e-06,
+        3.538e-06,
+        3.039e-06,
+        6.617e-06
+      ],
+      "blocking_ipc_roundtrip_seconds": [
+        0.002685791,
+        0.003689688,
+        1.2097e-05,
+        0.003398807,
+        0.003712833,
+        1.264e-05,
+        0.004381734
+      ]
+    },
+    {
+      "trial": 2,
+      "split": "validation",
+      "status": "valid",
+      "source": "run-2/harbor-primary-output/41366487760-baseline-validation-2/calibration-task__pczJqZz/verifier/details.json",
+      "gpu_uuid": "GPU-1afed28f-c096-a262-c1f1-d635267ae29e",
+      "pci": "00000000:4A:00.0",
+      "identity_speedup": 0.9987778793123064,
+      "slow_fraction": {
+        "0": 0.0,
+        "1": 0.0
+      },
+      "slow_counts": {
+        "0": 0,
+        "1": 0
+      },
+      "pair_count": 192,
+      "timing_placement": {
+        "supervisor_cpu": 0,
+        "worker_cpu": 1,
+        "supervisor_core": [
+          "0",
+          "0"
+        ],
+        "worker_core": [
+          "0",
+          "1"
+        ]
+      },
+      "ipc_roundtrip_seconds": [
+        1.8748e-05,
+        5.911e-06,
+        2.838e-06,
+        4.657e-06,
+        2.674e-06,
+        2.691e-06,
+        2.75e-06
+      ],
+      "blocking_ipc_roundtrip_seconds": [
+        9.097e-06,
+        1.4693e-05,
+        1.4689e-05,
+        1.0968e-05,
+        1.0302e-05,
+        9.688e-06,
+        7.883e-06
+      ]
+    },
+    {
+      "trial": 2,
+      "split": "test",
+      "status": "valid",
+      "source": "run-2/harbor-test-output/41366487760-baseline-test-2/calibration-test-task__Tj3okhP/verifier/details.json",
+      "gpu_uuid": "GPU-6803f0f4-6ce6-0e38-8426-042a2d4ad595",
+      "pci": "00000000:DB:00.0",
+      "identity_speedup": 0.9989761223058001,
+      "slow_fraction": {
+        "0": 0.0,
+        "1": 0.0
+      },
+      "slow_counts": {
+        "0": 0,
+        "1": 0
+      },
+      "pair_count": 192,
+      "timing_placement": {
+        "supervisor_cpu": 52,
+        "worker_cpu": 53,
+        "supervisor_core": [
+          "1",
+          "0"
+        ],
+        "worker_core": [
+          "1",
+          "1"
+        ]
+      },
+      "ipc_roundtrip_seconds": [
+        5.698e-06,
+        3.876e-06,
+        5.059e-06,
+        3.585e-06,
+        3.57e-06,
+        3.522e-06,
+        3.398e-06
+      ],
+      "blocking_ipc_roundtrip_seconds": [
+        1.7401e-05,
+        1.704e-05,
+        1.3966e-05,
+        1.4258e-05,
+        1.3888e-05,
+        1.4258e-05,
+        1.4121e-05
+      ]
+    },
+    {
+      "trial": 3,
+      "split": "validation",
+      "status": "valid",
+      "source": "run-3/harbor-primary-output/41366487760-baseline-validation-3/calibration-task__2tVXDuH/verifier/details.json",
+      "gpu_uuid": "GPU-6c3255cf-80a5-ce63-45c7-fc3f16317913",
+      "pci": "00000000:00:11.0",
+      "identity_speedup": 1.000304356727895,
+      "slow_fraction": {
+        "0": 0.005208333333333333,
+        "1": 0.010416666666666666
+      },
+      "slow_counts": {
+        "0": 1,
+        "1": 2
+      },
+      "pair_count": 192,
+      "timing_placement": {
+        "supervisor_cpu": 0,
+        "worker_cpu": 1,
+        "supervisor_core": [
+          "0",
+          "0"
+        ],
+        "worker_core": [
+          "0",
+          "1"
+        ]
+      },
+      "ipc_roundtrip_seconds": [
+        4.25e-06,
+        4.494e-06,
+        4.925e-06,
+        5.091e-06,
+        2.5614e-05,
+        7.293e-06,
+        9.288e-06
+      ],
+      "blocking_ipc_roundtrip_seconds": [
+        1.9738e-05,
+        1.784e-05,
+        2.407e-05,
+        1.6506e-05,
+        8.5737e-05,
+        3.2378e-05,
+        1.8728e-05
+      ]
+    },
+    {
+      "trial": 3,
+      "split": "test",
+      "status": "measurement_unstable",
+      "source": "run-3/harbor-test-output/41366487760-baseline-test-3/calibration-test-task__aqpYPJk/verifier/details.json",
+      "gpu_uuid": "GPU-0693b9b0-a60a-39c3-f700-de049d5edefb",
+      "pci": "00000000:23:00.0",
+      "identity_speedup": 0.9997459470936422,
+      "slow_fraction": {
+        "0": 0.21875,
+        "1": 0.21875
+      },
+      "slow_counts": {
+        "0": 42,
+        "1": 42
+      },
+      "pair_count": 192,
+      "timing_placement": {
+        "supervisor_cpu": 0,
+        "worker_cpu": 1,
+        "supervisor_core": [
+          "0",
+          "0"
+        ],
+        "worker_core": [
+          "0",
+          "1"
+        ]
+      },
+      "ipc_roundtrip_seconds": [
+        3.374e-06,
+        3.623e-06,
+        2.931e-06,
+        3.19e-06,
+        2.972e-06,
+        2.946e-06,
+        2.924e-06
+      ],
+      "blocking_ipc_roundtrip_seconds": [
+        0.003699558,
+        0.003681559,
+        0.003694872,
+        0.003699413,
+        0.00370871,
+        0.003699423,
+        0.00368223
+      ]
+    }
+  ],
+  "conclusion": "Test1 also has 37/192 delayed baseline-slot calls (19.2708%) and 32/192 delayed second-slot calls (16.6667%). Test3 has 42/192 in each. A single good identity result or startup-only repair does not establish stable execution across admitted hosts. Distinct GPU UUIDs do not support the hypothesis that these six evaluations were sharing one GPU. Root causation still requires separate CPU scheduling/IPC/driver/device diagnostics.",
+  "production_changes": false,
+  "new_commands_posted": false
+}

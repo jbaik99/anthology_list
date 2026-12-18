@@ -1,0 +1,11 @@
+QUALIFY memory-admission elapsed=0.5s
+Traceback (most recent call last):
+  File "/solution/qualification/qualify.py", line 360, in main
+    run(args, report, publish)
+  File "/solution/qualification/qualify.py", line 195, in run
+    report["memory_admission"] = evaluate.preflight_memory(directory, deadline)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/runtime/evaluate.py", line 67, in preflight_memory
+    raise EnvironmentUnsupported(f"Memory admission refused ({kind}): {detail[-16000:]}")
+evaluate.EnvironmentUnsupported: Memory admission refused (mapped): ENV_UNSUPPORTED: {"adapter":"unselected","adapter_source_commit":"","module_flavor":"unverified","proprietary_package_sha256":"","started":false,"verified":false,"failed":true,"error":"Cannot read loaded-driver identity: /sys/module/nvidia/version","nvidia":{"version":"","srcversion":"","build_note_hex":""},"nvidia_uvm":{"version":"","srcversion":"","build_note_hex":""},"proc_driver_version":"","mps_pipe_directory":"/proc/self/fd/-1/hicache-mps-disabled","libcuda_path":"","cuda_api_version":0,"uvm_device_major":0,"uvm_device_minor":0,"devices":[],"initializations":[],"startup_fd_leases":0}
+

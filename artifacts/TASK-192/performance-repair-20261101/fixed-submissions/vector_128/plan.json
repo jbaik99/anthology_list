@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "default": {
+    "form": "direct",
+    "entry": "direct_vector",
+    "blocks": 128,
+    "threads": 256
+  },
+  "rules": [
+    {
+      "when": {
+        "pages": 1
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 2
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 3
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 4
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 5
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 6
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 7
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    },
+    {
+      "when": {
+        "pages": 8
+      },
+      "execute": {
+        "form": "direct",
+        "entry": "direct_vector",
+        "blocks": 128,
+        "threads": 256
+      }
+    }
+  ]
+}

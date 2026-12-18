@@ -1,0 +1,12 @@
+{
+  "head": "17f1b755c3550c539b641842039b64de58bf38c5",
+  "ci_run": 41181082286,
+  "failed_stage": "PR scope, before unified static checks",
+  "cause": "static-results.json and static-results.md committed outside tasks/",
+  "fix": "Both generated root reports backed up outside repository and removed from working tree; task code unchanged.",
+  "trusted_pipeline_release": "30a3d601762924278ae8102ba5c836aa6e18511d",
+  "trusted_and_local_static_tree_sha": "fcf6887bce9fa9dff8b138098ecd10b1ef9eafae",
+  "candidate_scope": "PASS: one task; zero non-task paths",
+  "candidate_whitespace": "PASS",
+  "remote_fix_committed_or_pushed": false
+}

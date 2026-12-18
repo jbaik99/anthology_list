@@ -1,0 +1,1707 @@
+{
+  "checked_date": "2026-11-02 Asia/Seoul",
+  "scope": "Read-only research; task source, PR contents, comments and GPU state unchanged.",
+  "coverage": {
+    "closed_pr_inventory": 228,
+    "headroom_search_results": 124,
+    "detailed": [
+      {
+        "n": 308,
+        "state": "closed",
+        "comments": 56
+      },
+      {
+        "n": 155,
+        "state": "closed",
+        "comments": 19
+      },
+      {
+        "n": 80,
+        "state": "closed",
+        "comments": 59
+      },
+      {
+        "n": 304,
+        "state": "closed",
+        "comments": 46
+      },
+      {
+        "n": 302,
+        "state": "closed",
+        "comments": 5
+      },
+      {
+        "n": 371,
+        "state": "open",
+        "comments": 18
+      },
+      {
+        "n": 209,
+        "state": "open",
+        "comments": 47
+      },
+      {
+        "n": 235,
+        "state": "open",
+        "comments": 106
+      },
+      {
+        "n": 90,
+        "state": "open",
+        "comments": 262
+      },
+      {
+        "n": 206,
+        "state": "open",
+        "comments": 210
+      },
+      {
+        "n": 79,
+        "state": "open",
+        "comments": 316
+      },
+      {
+        "n": 207,
+        "state": "open",
+        "comments": 262
+      },
+      {
+        "n": 127,
+        "state": "open",
+        "comments": 92
+      },
+      {
+        "n": 260,
+        "state": "open",
+        "comments": 93
+      },
+      {
+        "n": 169,
+        "state": "open",
+        "comments": 255
+      },
+      {
+        "n": 337,
+        "state": "open",
+        "comments": 26
+      },
+      {
+        "n": 299,
+        "state": "closed",
+        "comments": 4
+      },
+      {
+        "n": 228,
+        "state": "closed",
+        "comments": 4
+      },
+      {
+        "n": 120,
+        "state": "open",
+        "comments": 167
+      },
+      {
+        "n": 118,
+        "state": "open",
+        "comments": 171
+      },
+      {
+        "n": 147,
+        "state": "open",
+        "comments": 76
+      },
+      {
+        "n": 344,
+        "state": "open",
+        "comments": 46
+      },
+      {
+        "n": 156,
+        "state": "open",
+        "comments": 291
+      },
+      {
+        "n": 268,
+        "state": "open",
+        "comments": 70
+      },
+      {
+        "n": 286,
+        "state": "open",
+        "comments": 68
+      },
+      {
+        "n": 379,
+        "state": "open",
+        "comments": 12
+      }
+    ],
+    "limits": "All closed PR titles/statuses inventoried. Detailed discussion inspection covers selected task PRs, not every infrastructure PR. Open PRs with review decisions are distinguished from actually closed PRs; check-in approval is not final acceptance."
+  },
+  "closed_pr_inventory": [
+    {
+      "number": 377,
+      "title": "fix(trial-timeline): remove evaluation wording from injected val.sh header",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/377"
+    },
+    {
+      "number": 376,
+      "title": "docs: state the mean reward requirement as at most 0.7",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/376"
+    },
+    {
+      "number": 373,
+      "title": "fix(alerts): give each burst page a 4-hour dedup bucket",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/373"
+    },
+    {
+      "number": 372,
+      "title": "feat(alerts): page only for real outages; probe a provider twice",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/372"
+    },
+    {
+      "number": 370,
+      "title": "fix(trials): give Anthropic Grok Build trials a 3600 s idle timeout",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/370"
+    },
+    {
+      "number": 369,
+      "title": "fix(trials): stop false \"never started\" and refusal-as-failure comments",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/369"
+    },
+    {
+      "number": 368,
+      "title": "feat(trial-runner): fall back to the other sandbox provider",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/368"
+    },
+    {
+      "number": 367,
+      "title": "fix(release): trust a short page of pending runs over total_count",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/367"
+    },
+    {
+      "number": 366,
+      "title": "fix(alerts): treat a deleted command comment as withdrawn, not an outage",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/366"
+    },
+    {
+      "number": 365,
+      "title": "Replace the Grok trial cap with capacity handling and remove legacy reruns",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/365"
+    },
+    {
+      "number": 363,
+      "title": "feat(trial-runner): publish an xAI queue snapshot for the metrics page",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/363"
+    },
+    {
+      "number": 362,
+      "title": "Add Gemini Argon to default /calibration",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/362"
+    },
+    {
+      "number": 361,
+      "title": "fix(trial-runner): retry a trial whose Daytona call hits a 502 or 503",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/361"
+    },
+    {
+      "number": 360,
+      "title": "Route Opus trials through the model relay for provider fallback",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/360"
+    },
+    {
+      "number": 358,
+      "title": "feat(trial-runner): queue xAI jobs until the 45-trial cap has room",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/358"
+    },
+    {
+      "number": 357,
+      "title": "Page on-call when trials or slash commands fail on infra",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/357"
+    },
+    {
+      "number": 355,
+      "title": "Retry trials that die on Bedrock 503s via Harbor update",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/355"
+    },
+    {
+      "number": 354,
+      "title": "Resume Grok trials after a provider error chunk via Harbor update",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/354"
+    },
+    {
+      "number": 353,
+      "title": "Remove Grok timeout workaround via Harbor update",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/353"
+    },
+    {
+      "number": 352,
+      "title": "Run Opus delivery trials on Claude Code again",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/352"
+    },
+    {
+      "number": 351,
+      "title": "chore(qa): run the review harness from anthology #2535 + #2515",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/351"
+    },
+    {
+      "number": 350,
+      "title": "fix(trial-runner): let a reconcile pass finish and reach every owed run",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/350"
+    },
+    {
+      "number": 349,
+      "title": "Count a trial graded after an agent timeout as reported",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/349"
+    },
+    {
+      "number": 348,
+      "title": "Pin Grok Build 1.0.67 for grok-build trials",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/348"
+    },
+    {
+      "number": 347,
+      "title": "Fix Argon reasoning and rerun two more trial failures",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/347"
+    },
+    {
+      "number": 346,
+      "title": "chore(qa): run the review harness from anthology #2532",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/346"
+    },
+    {
+      "number": 341,
+      "title": "Add the Contribution Guide text to CONTRIBUTING.md",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/341"
+    },
+    {
+      "number": 339,
+      "title": "experiment: increased M256 SwiGLU row reuse",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/339"
+    },
+    {
+      "number": 338,
+      "title": "experiment: M64 full-row fused SwiGLU projection",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/338"
+    },
+    {
+      "number": 335,
+      "title": "Skip the no-op run when its inputs are unchanged",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/335"
+    },
+    {
+      "number": 333,
+      "title": "Cap Argon context and output budgets from the model roster",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/333"
+    },
+    {
+      "number": 331,
+      "title": "Cap Grok trials at 45 and rerun infrastructure failures",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/331"
+    },
+    {
+      "number": 330,
+      "title": "Fix Argon trial startup with updated Harbor pricing",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/330"
+    },
+    {
+      "number": 329,
+      "title": "fix(trial-runner): retry a trial whose Modal sandbox shut down",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/329"
+    },
+    {
+      "number": 326,
+      "title": "Replace Astra with Gemini Argon for trial runs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/326"
+    },
+    {
+      "number": 324,
+      "title": "Bump Harbor for successful completed-turn CLI cleanup",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/324"
+    },
+    {
+      "number": 322,
+      "title": "Add ledger=on option to /calibration for agent measurement logs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/322"
+    },
+    {
+      "number": 317,
+      "title": "Restrict calibration rollouts to Grok and Opus",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/317"
+    },
+    {
+      "number": 315,
+      "title": "ci(qa-review): run the QA harness from the anthology monorepo",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/315"
+    },
+    {
+      "number": 314,
+      "title": "test(trial-timeline): pin each trial's model on a mixed grok-build roster",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/314"
+    },
+    {
+      "number": 312,
+      "title": "Update Harbor pin to stop completed Grok CLI hangs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/312"
+    },
+    {
+      "number": 311,
+      "title": "fix(trial-timeline): label trials by model, not the grok-build harness",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/311"
+    },
+    {
+      "number": 310,
+      "title": "Allow Opus and Astra in /light with one trial per agent",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/310"
+    },
+    {
+      "number": 309,
+      "title": "Fetch exact task commits and report failed reference dispatch",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/309"
+    },
+    {
+      "number": 308,
+      "title": "Add pairformer-triangle-attention task",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/308"
+    },
+    {
+      "number": 306,
+      "title": "Count a trial that scored after an agent timeout as reported",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/306"
+    },
+    {
+      "number": 304,
+      "title": "Add exact batched top-k/top-p filtering optimization task",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/304"
+    },
+    {
+      "number": 302,
+      "title": "[ADD] fixed-state-parallel-hmm-viterbi task",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/302"
+    },
+    {
+      "number": 299,
+      "title": "Add PyTorch windowed transformer inference task (initial implementation)",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/299"
+    },
+    {
+      "number": 298,
+      "title": "fix: allow read-only downloads of archived jobs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/298"
+    },
+    {
+      "number": 296,
+      "title": "DO NOT MERGE: hosted int8-KV negative control for #132",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/296"
+    },
+    {
+      "number": 293,
+      "title": "Update Harbor pin and remove obsolete Grok recovery configuration",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/293"
+    },
+    {
+      "number": 292,
+      "title": "Route future calibration models through Grok Build",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/292"
+    },
+    {
+      "number": 291,
+      "title": "Route all delivery /run models through Grok Build",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/291"
+    },
+    {
+      "number": 289,
+      "title": "feat(trial-timeline): timelines from val.sh and the agent's own measurements",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/289"
+    },
+    {
+      "number": 288,
+      "title": "fix(trials): publish mixed-count calibration records loudly; re-collect on the current release",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/288"
+    },
+    {
+      "number": 284,
+      "title": "feat(trials): trial timeline charts for /run, /calibration, backfill and /peek",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/284"
+    },
+    {
+      "number": 283,
+      "title": "feat(trial-runner): run the GPU no-op's on-demand fallback on Modal",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/283"
+    },
+    {
+      "number": 282,
+      "title": "Require a calibration attempt, not success, before /run",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/282"
+    },
+    {
+      "number": 279,
+      "title": "feat(runner): add a sandbox provider switch for the Daytona outage",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/279"
+    },
+    {
+      "number": 270,
+      "title": "fix(pipeline): read PRs over REST with a GraphQL fallback; refuse an unreadable head as an API error (AF-34, AF-35, AF-36)",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/270"
+    },
+    {
+      "number": 269,
+      "title": "Allow custom agents and trial counts for calibration",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/269"
+    },
+    {
+      "number": 267,
+      "title": "Add Grok-only supplements for existing calibrations",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/267"
+    },
+    {
+      "number": 264,
+      "title": "feat(trial-runner): retry unsupported sandboxes and record GPU state (AF-32)",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/264"
+    },
+    {
+      "number": 262,
+      "title": "Update calibration roster and add default /run roster",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/262"
+    },
+    {
+      "number": 258,
+      "title": "Allow task-specific setup hosts alongside required Grok hosts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/258"
+    },
+    {
+      "number": 255,
+      "title": "Archive published jobs into rotating Modal volumes",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/255"
+    },
+    {
+      "number": 249,
+      "title": "Protect active trials from deployment retirement and preserve recovery evidence",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/249"
+    },
+    {
+      "number": 248,
+      "title": "chore: bump Harbor fork to fe83df3 (rebuild a reused failed Daytona build)",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/248"
+    },
+    {
+      "number": 247,
+      "title": "Raise the /review evidence download cap from 64 MiB to 1 GiB",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/247"
+    },
+    {
+      "number": 246,
+      "title": "Bump Grok Build to 1.0.62",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/246"
+    },
+    {
+      "number": 245,
+      "title": "Require fresh static checks before trials, baseline, and anti-cheat",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/245"
+    },
+    {
+      "number": 244,
+      "title": "Reject do-not-cheat boilerplate in task instructions",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/244"
+    },
+    {
+      "number": 240,
+      "title": "Recover stranded jobs when pinned Modal versions expire",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/240"
+    },
+    {
+      "number": 233,
+      "title": "feat(review): inventory available workflow evidence",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/233"
+    },
+    {
+      "number": 230,
+      "title": "Fix baseline replay with a protected workspace parent",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/230"
+    },
+    {
+      "number": 228,
+      "title": "task: multiscale kv cache scoring",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/228"
+    },
+    {
+      "number": 222,
+      "title": "Carry completed calibration across pushes",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/222"
+    },
+    {
+      "number": 221,
+      "title": "Allow /light before calibration while keeping /run gated",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/221"
+    },
+    {
+      "number": 220,
+      "title": "Restrict /light to one Grok Latest trial",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/220"
+    },
+    {
+      "number": 219,
+      "title": "refactor(review): retire the rubric review",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/219"
+    },
+    {
+      "number": 218,
+      "title": "Drop the Improvement column from /run trials results",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/218"
+    },
+    {
+      "number": 217,
+      "title": "Cap /light at 2 hours and clarify trial comments",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/217"
+    },
+    {
+      "number": 216,
+      "title": "fix(qa): give reviews only task requirements and design context as references",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/216"
+    },
+    {
+      "number": 214,
+      "title": "Label aggregate rewards and population variance consistently",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/214"
+    },
+    {
+      "number": 213,
+      "title": "Require explicit performance targets in engineering-ticket instructions",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/213"
+    },
+    {
+      "number": 212,
+      "title": "/light",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/212"
+    },
+    {
+      "number": 211,
+      "title": "Restore /run batches to 4 Grok, 1 Astra, 1 Opus",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/211"
+    },
+    {
+      "number": 210,
+      "title": "fix: keep only review.json in QA review artifacts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/210"
+    },
+    {
+      "number": 208,
+      "title": "fix(noop): name the failed Dockerfile step in the no-op verdict",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/208"
+    },
+    {
+      "number": 203,
+      "title": "Limit manual rollout batches to 2 Grok, 1 Astra, 1 Opus",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/203"
+    },
+    {
+      "number": 202,
+      "title": "Remove automatic per-commit rubric review from task PRs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/202"
+    },
+    {
+      "number": 201,
+      "title": "Restore trial permissions and reviewer approvals",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/201"
+    },
+    {
+      "number": 200,
+      "title": "Clean up samples and review docs for the session-limit policy",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/200"
+    },
+    {
+      "number": 199,
+      "title": "Support 12-hour agents with 13-hour sandbox lifetimes",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/199"
+    },
+    {
+      "number": 198,
+      "title": "fix(review): use high effort for implementation QA",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/198"
+    },
+    {
+      "number": 197,
+      "title": "chore: bump Harbor fork to 83cc60a (save Daytona build logs)",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/197"
+    },
+    {
+      "number": 196,
+      "title": "feat(trial-runner): run GPU no-op validation on Daytona spot GPUs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/196"
+    },
+    {
+      "number": 194,
+      "title": "feat(qa): let PR authors with write access run /review",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/194"
+    },
+    {
+      "number": 193,
+      "title": "fix(deps): bump pyjwt and drop emSign/AAA roots in the trial-runner image",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/193"
+    },
+    {
+      "number": 191,
+      "title": "Add workspace-wide review for task time-limit disclosures",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/191"
+    },
+    {
+      "number": 190,
+      "title": "Remove instruction session limits and require 12-hour agent timeouts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/190"
+    },
+    {
+      "number": 179,
+      "title": "Gate agent rollouts on /calibration with countdown timer",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/179"
+    },
+    {
+      "number": 178,
+      "title": "Dismiss reviewer pool approvals and block their paid-trial sign-off",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/178"
+    },
+    {
+      "number": 177,
+      "title": "Update trial admission policy",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/177"
+    },
+    {
+      "number": 174,
+      "title": "Redirect GitHub probe requests to the platform",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/174"
+    },
+    {
+      "number": 173,
+      "title": "fix: adopt Harbor fix for premature Daytona build timeouts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/173"
+    },
+    {
+      "number": 171,
+      "title": "Sync samples to draft tasks and remove reference provenance manifests",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/171"
+    },
+    {
+      "number": 170,
+      "title": "fix: restrict sandbox cleanup to IO1",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/170"
+    },
+    {
+      "number": 168,
+      "title": "Default /reference to three trials",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/168"
+    },
+    {
+      "number": 167,
+      "title": "fix: clean up sandboxes after shared runner jobs finish",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/167"
+    },
+    {
+      "number": 166,
+      "title": "Add packaged reference submissions and /reference runs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/166"
+    },
+    {
+      "number": 164,
+      "title": "fix: capture Daytona build logs in validation artifacts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/164"
+    },
+    {
+      "number": 163,
+      "title": "fix(overview): keep an unchanged category label on every push",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/163"
+    },
+    {
+      "number": 155,
+      "title": "feat: add exact-binary-colbert-maxsim-topk-h100",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/155"
+    },
+    {
+      "number": 154,
+      "title": "fix(noop): cap validation at thirty minutes",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/154"
+    },
+    {
+      "number": 153,
+      "title": "fix: pin Harbor with preinstalled task CLIs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/153"
+    },
+    {
+      "number": 152,
+      "title": "fix(qa-review): skip an unset secret and post a new comment per /review",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/152"
+    },
+    {
+      "number": 151,
+      "title": "fix(comments): remove repeated instructions and advisory copy",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/151"
+    },
+    {
+      "number": 150,
+      "title": "Require explicit /run options and support capped per-agent trial counts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/150"
+    },
+    {
+      "number": 149,
+      "title": "fix(comments): trim rubric copy and link probe artifacts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/149"
+    },
+    {
+      "number": 148,
+      "title": "Remove explicit calibration mode from the baseline pipeline",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/148"
+    },
+    {
+      "number": 146,
+      "title": "Simplify task-check comments to heading and status table",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/146"
+    },
+    {
+      "number": 145,
+      "title": "List rubric review checks under one Criteria section",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/145"
+    },
+    {
+      "number": 144,
+      "title": "Include the saved QA prompt in the evidence artifact",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/144"
+    },
+    {
+      "number": 143,
+      "title": "Pass the PR author to the QA action for HDE's task context",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/143"
+    },
+    {
+      "number": 142,
+      "title": "feat(trials): unlock custom reruns after initial six-rollout run",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/142"
+    },
+    {
+      "number": 141,
+      "title": "Run /review on HDE's Managed Agents when QA_HDE_URL is set",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/141"
+    },
+    {
+      "number": 139,
+      "title": "Lock /review to Opus 5.5, xhigh, inference-optimization-implementation-qa",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/139"
+    },
+    {
+      "number": 137,
+      "title": "fix(qa): only reviewers and admins may start a QA review",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/137"
+    },
+    {
+      "number": 135,
+      "title": "feat(config): route grok-build through the xAI relay",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/135"
+    },
+    {
+      "number": 126,
+      "title": "feat(qa): supply rollout evidence and PR history to reviews",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/126"
+    },
+    {
+      "number": 125,
+      "title": "Bypass rollout gates only for the NVFP4 and SR task ports",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/125"
+    },
+    {
+      "number": 122,
+      "title": "feat(qa): supply rubric results and baseline rollouts to reviews",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/122"
+    },
+    {
+      "number": 121,
+      "title": "Make anti-cheat optional for task review and trials",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/121"
+    },
+    {
+      "number": 117,
+      "title": "Track rubric findings across committed task reviews",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/117"
+    },
+    {
+      "number": 115,
+      "title": "Avoid rerunning static, rubric, and no-op after baseline writeback",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/115"
+    },
+    {
+      "number": 114,
+      "title": "Fall back to Claude Code Opus 5.5 after rubric reviewer failure",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/114"
+    },
+    {
+      "number": 109,
+      "title": "Tag rubric review sandboxes with the PR",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/109"
+    },
+    {
+      "number": 108,
+      "title": "feat(rubric): adopt the approved 27-check package review",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/108"
+    },
+    {
+      "number": 106,
+      "title": "Give Codex 10 stream retries on OpenRouter",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/106"
+    },
+    {
+      "number": 105,
+      "title": "Post rubric placeholder and skip comments as the app",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/105"
+    },
+    {
+      "number": 103,
+      "title": "Pin Harbor fix for Grok setup with preinstalled CA certificates",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/103"
+    },
+    {
+      "number": 102,
+      "title": "Remove DeepSeek from default anti-cheat roster",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/102"
+    },
+    {
+      "number": 99,
+      "title": "feat: limit non-admins to one active agent-trials run",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/99"
+    },
+    {
+      "number": 98,
+      "title": "Keep task-checks and no-op comments sticky across commits",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/98"
+    },
+    {
+      "number": 97,
+      "title": "feat(rubric): stage comment-linked Harbor evidence for reviewers",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/97"
+    },
+    {
+      "number": 95,
+      "title": "Stage pinned private Release assets before image builds",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/95"
+    },
+    {
+      "number": 93,
+      "title": "Require an explicit verifier build timeout",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/93"
+    },
+    {
+      "number": 92,
+      "title": "docs: update confidentiality notice",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/92"
+    },
+    {
+      "number": 88,
+      "title": "Clarify static-check issue comments with agreed detail copy",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/88"
+    },
+    {
+      "number": 87,
+      "title": "Require no-network for verifier execution",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/87"
+    },
+    {
+      "number": 86,
+      "title": "Disallow VM runtime in agent and verifier task options",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/86"
+    },
+    {
+      "number": 85,
+      "title": "Require exactly one GPU in both task environments",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/85"
+    },
+    {
+      "number": 84,
+      "title": "docs: sync task requirements with the contribution guide",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/84"
+    },
+    {
+      "number": 83,
+      "title": "Route inference through the xAI relay and protect trial credentials",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/83"
+    },
+    {
+      "number": 80,
+      "title": "Add gaussian-splat-rasterize task",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/80"
+    },
+    {
+      "number": 78,
+      "title": "Avoid false failures in verifier test-tool install checks",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/78"
+    },
+    {
+      "number": 77,
+      "title": "Remove the Dockerfile platform-pin ban",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/77"
+    },
+    {
+      "number": 76,
+      "title": "Avoid false failures in dependency install checks",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/76"
+    },
+    {
+      "number": 75,
+      "title": "Disallow extra agent tools and MCP servers",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/75"
+    },
+    {
+      "number": 74,
+      "title": "Keep the nproc check and reject --all CPU-count calls",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/74"
+    },
+    {
+      "number": 73,
+      "title": "Remove the fixed pytest version check",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/73"
+    },
+    {
+      "number": 72,
+      "title": "Remove the instruction absolute-path check",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/72"
+    },
+    {
+      "number": 71,
+      "title": "Remove the legacy baseline validation metadata check",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/71"
+    },
+    {
+      "number": 70,
+      "title": "Enforce the shared NVFP4 timer across tasks",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/70"
+    },
+    {
+      "number": 69,
+      "title": "Add baseline probe mode for script execution and artifact retrieval",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/69"
+    },
+    {
+      "number": 67,
+      "title": "Restrict setup network hosts to Grok Build downloads",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/67"
+    },
+    {
+      "number": 66,
+      "title": "Rename budget check to Timeout limits",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/66"
+    },
+    {
+      "number": 65,
+      "title": "feat(review): add a /review command that runs the QA agent",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/65"
+    },
+    {
+      "number": 64,
+      "title": "Publish baseline submissions and enforce two-hour execution budgets",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/64"
+    },
+    {
+      "number": 61,
+      "title": "Refresh both samples from RSI-1 task branches",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/61"
+    },
+    {
+      "number": 60,
+      "title": "Preserve rubric results when PR draft status changes",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/60"
+    },
+    {
+      "number": 59,
+      "title": "Gate paid commands by write access and restrict non-admin trials to Grok latest",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/59"
+    },
+    {
+      "number": 58,
+      "title": "Report no-op execution failures before missing rewards",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/58"
+    },
+    {
+      "number": 56,
+      "title": "Pin Harbor fix for Daytona H100 exact selector",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/56"
+    },
+    {
+      "number": 53,
+      "title": "fix(baseline): reject trial counts above three",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/53"
+    },
+    {
+      "number": 52,
+      "title": "feat(baseline): allow selected environments and trial counts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/52"
+    },
+    {
+      "number": 51,
+      "title": "Restore reviewer approval before baseline runs",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/51"
+    },
+    {
+      "number": 49,
+      "title": "Use Daytona sandboxes with seven-hour lifetime caps",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/49"
+    },
+    {
+      "number": 48,
+      "title": "Require explicit trial parameters and remove /rerun trials",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/48"
+    },
+    {
+      "number": 47,
+      "title": "Run default trials on grok-latest only",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/47"
+    },
+    {
+      "number": 46,
+      "title": "Make task execution manual and move anti-cheat before review",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/46"
+    },
+    {
+      "number": 45,
+      "title": "Run draft checks and author-requested baseline before reviewer approval",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/45"
+    },
+    {
+      "number": 44,
+      "title": "Test task: hello-world",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/44"
+    },
+    {
+      "number": 43,
+      "title": "Route Grok through xAI directly and add grok-latest",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/43"
+    },
+    {
+      "number": 42,
+      "title": "Install Harbor from the private polymath-harbor fork",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/42"
+    },
+    {
+      "number": 41,
+      "title": "Label trial sandboxes with their repository",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/41"
+    },
+    {
+      "number": 40,
+      "title": "docs: clarify timer reuse and align the task template",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/40"
+    },
+    {
+      "number": 39,
+      "title": "Tag Modal sandboxes with their PR and run",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/39"
+    },
+    {
+      "number": 38,
+      "title": "Validate verifier submission accounts and align resource review guidance",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/38"
+    },
+    {
+      "number": 37,
+      "title": "fix(static): enforce the submitted task package layout",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/37"
+    },
+    {
+      "number": 36,
+      "title": "Remove the benchmark canary from the task template",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/36"
+    },
+    {
+      "number": 35,
+      "title": "Raise agent time limit to 6 hours",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/35"
+    },
+    {
+      "number": 34,
+      "title": "Add Horizon-SWE no-canary static check",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/34"
+    },
+    {
+      "number": 33,
+      "title": "Require verifier output protection and no-network; review candidate isolation per xAI audit",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/33"
+    },
+    {
+      "number": 32,
+      "title": "Require explicit agent users and review candidate isolation",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/32"
+    },
+    {
+      "number": 31,
+      "title": "Forbid author fields in task metadata",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/31"
+    },
+    {
+      "number": 30,
+      "title": "Allow one anti-cheat agent timeout; block multiple timeouts",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/30"
+    },
+    {
+      "number": 29,
+      "title": "Fix model identities in anti-cheat and agent trial results",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/29"
+    },
+    {
+      "number": 28,
+      "title": "Enforce 16 CPU, 192 GiB RAM, and 100 GiB disk task caps",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/28"
+    },
+    {
+      "number": 27,
+      "title": "Fix Modal runner startup with flattened container paths",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/27"
+    },
+    {
+      "number": 26,
+      "title": "Fix draft task review placeholders and pending checks",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/26"
+    },
+    {
+      "number": 25,
+      "title": "Enforce the instruction budget and remaining-time suffix",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/25"
+    },
+    {
+      "number": 24,
+      "title": "Enforce task root layout and reformat the two samples",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/24"
+    },
+    {
+      "number": 23,
+      "title": "Fix PR validation and task rubric runtime setup",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/23"
+    },
+    {
+      "number": 22,
+      "title": "Share review and calibration trajectories with the project Harbor organization",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/22"
+    },
+    {
+      "number": 21,
+      "title": "Cap agent timeouts at 4 hours and verifier timeouts at 2 hours",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/21"
+    },
+    {
+      "number": 20,
+      "title": "Replace samples with the NVFP4 and SR precision tasks",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/20"
+    },
+    {
+      "number": 19,
+      "title": "Fix Modal deployment tag length during release promotion",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/19"
+    },
+    {
+      "number": 18,
+      "title": "Remove stale task checksum manifest requirement",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/18"
+    },
+    {
+      "number": 17,
+      "title": "docs: rewrite documentation section by section",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/17"
+    },
+    {
+      "number": 16,
+      "title": "Fix release validation without Harbor installed",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/16"
+    },
+    {
+      "number": 15,
+      "title": "Pin Harbor to merged fork-owned provider pricing",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/15"
+    },
+    {
+      "number": 14,
+      "title": "Support registry model and harness selections in trial commands",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/14"
+    },
+    {
+      "number": 13,
+      "title": "Allow reviewers and admins to use all contributor commands",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/13"
+    },
+    {
+      "number": 12,
+      "title": "Pin GPU environments to H100 SXM5 80GB",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/12"
+    },
+    {
+      "number": 11,
+      "title": "Restore selectable rollout models and delegate pricing to Harbor",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/11"
+    },
+    {
+      "number": 10,
+      "title": "Remove unused placeholders from task template",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/10"
+    },
+    {
+      "number": 9,
+      "title": "Align task README guidance with package checks",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/9"
+    },
+    {
+      "number": 8,
+      "title": "Cap agent and verifier environments at 1 GPU, 32 CPUs, 256 GiB RAM, and 400 GiB storage",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/8"
+    },
+    {
+      "number": 7,
+      "title": "Require the remaining-time timer for every task",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/7"
+    },
+    {
+      "number": 6,
+      "title": "Refresh outdated check catalog and instruction guidance",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/6"
+    },
+    {
+      "number": 5,
+      "title": "Restrict task GPUs to H100 and clear legacy README",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/5"
+    },
+    {
+      "number": 4,
+      "title": "Test task: carps-star-discrepancy-subset-select",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/4"
+    },
+    {
+      "number": 3,
+      "title": "Port Scale's pipeline to Inference Optimization 1 (plan Tasks 0-24)",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/3"
+    },
+    {
+      "number": 2,
+      "title": "Inference Optimization 1 migration: spec and implementation plan",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/2"
+    },
+    {
+      "number": 1,
+      "title": "Inference Optimization 1 migration: spec and implementation plan",
+      "state": "closed",
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/1"
+    }
+  ],
+  "evidence": [
+    {
+      "pr": 308,
+      "title": "Add pairformer-triangle-attention task",
+      "state": "closed",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/308#issuecomment-6559149055",
+      "author": "cognaiger9",
+      "created_at": "2026-11-01T14:16:36Z",
+      "body": "Thanks for measuring it properly. As I see it, the triangle-attention workload is at its ceiling: one fused projection kernel plus FlexAttention is 4–7% from the reference on both splits, NVIDIA's kernel lands at the same speed, and none of the in-scope fixes clears the bar. Folding `_project` into the starter leaves the library path at about 0.89, banning attention libraries leaves plain Triton at 0.73–0.76, and no α keeps the library path at or below 0.7 while the reference still scores 1.0.\n\nSo my decision is to reject this task rather than rescope it on this PR. A different workload is a new task, and the triangle multiplicative update carries the same risk: its core is a batched GEMM with fused versions already public.\n\nNext step, if you want to continue: write the new workload up as a proposal that reuses this harness, and probe it before building anything. Could the gate be the library path plus one fused kernel at or below about 0.45 on both splits, rather than the library path alone? That stack is what caught this scope. The harness, generator and precision method here are solid and worth carrying over.\n\nIf you have any question about this, drop it here or in the support channel.\n"
+    },
+    {
+      "pr": 308,
+      "title": "Add pairformer-triangle-attention task",
+      "state": "closed",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/308#issuecomment-6559176775",
+      "author": "sxuff",
+      "created_at": "2026-11-01T14:18:55Z",
+      "body": "Thanks for the clear decision and the careful reviews. Agreed on the gate: before writing up the next workload, I'll probe the library path plus one fused kernel first, and only go ahead if it scores at or below about 0.45 on both splits. That proposal will reuse this harness, generator and precision method. Closing this PR.\r\n\r\n"
+    },
+    {
+      "pr": 127,
+      "title": "Add compute-budget-model-cascade task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/127#issuecomment-6476505108",
+      "author": "eauchs",
+      "created_at": "2026-10-28T17:53:13Z",
+      "body": "My read matches yours. The Task Design tab of the guide uses this exact case as its example of a task to rework: a fixed rule (the larger model for short questions) earns full reward, so nothing rewards better routing, and the fix it names is a target only better strategies reach, shown attainable by a reference. Your probes say no such strategy exists on this pool (89 % unanimous agreement, Phi lift 0.94-1.02), and lowering the multiplier would be anchor fitting. So retire and re-scope, not recalibrate: record the finding here and mark the task not proceeding. Whether the re-scope is a new proposal or a rework of this one is the admins' call (the proposal is locked), and a measured per-item signal has to exist before anything is packaged. I see no path you have not tested."
+    },
+    {
+      "pr": 207,
+      "title": "feat: Add adaptive-prefix-kv-cache-eviction task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/207#issuecomment-6552711426",
+      "author": "ShubhanYenuganti",
+      "created_at": "2026-11-01T03:10:07Z",
+      "body": "Hi @Omc12, after reviewing the latest results, unfortunately it doesn't look like a tune-up or a redesign of this task will get it to meet the task design requirements. Every Grok rollout builds the same eviction policy and lands within about 0.3 points of the others, so the variance sits far below the bar. The details are below.\r\n\r\n\r\nOne obvious policy family covers about two-thirds of the reward range, and every Grok rollout finds it. What's left above Grok is thin: about half of it comes from modeling the trace generator rather than from better eviction, and the rest is a few small generic levers. There is little real headroom for different rollouts to spread into, so changing the starter, the target or the scoring wouldn't fix it.\r\n\r\n| Grok /run rollouts on `8639cb7` | Mean | Variance | Bar |\r\n|---|---:|---:|---|\r\n| Four rollouts | 0.661 ✅ | 0.0009 ❌ | variance > 0.02 |\r\n\r\n### Rollouts counted\r\n\r\n**Grok, for the mean and variance (/run on `8639cb7`):**\r\n\r\n| Rollout | Reduction | Reward | Worked | Policy |\r\n|---|---:|---:|---:|---|\r\n| `g5xadpq` | 2.85% | 0.700 | 3.4 h | Frequency ranking, junk first, phase reset after a 30 s gap |\r\n| `mjTPErV` | 2.74% | 0.673 | 3.5 h | Fixed class order, recency, phase reset on the 4th system prompt |\r\n| `56fxKgM` | 2.66% | 0.655 | 3.8 h | Childless-only eviction, counts reset every 120 s |\r\n| `7wNRhNi` | 2.51% | 0.617 | 3.2 h | Per-block hit counts, phase reset, pinned system prompts |\r\n\r\n**Supporting:** two Grok /calibration rollouts on `8639cb7` scored 2.22% and 2.21% (0.545 and 0.543). Both stopped at about 3 hours despite being told to use the whole budget.\r\n\r\n**Frontier:** Astra reached 3.12% (0.766) on /run, and Opus reached 4.19% (1.0).\r\n\r\n**Left out:** a /run batch lost to API overload, one Opus and two Argon runs that hit API errors, and calibrations from before the starter change in `f86000f`.\r\n\r\n### One obvious policy covers most of the reward\r\n\r\n1. **Every rollout finds the same policy.** Every Grok rollout builds the same skeleton: evict junk and ad-hoc blocks first, reset the old phase when a new system prompt appears, rank the rest by frequency or recency, and evict system prompts last. In five of six Grok rollouts, one early version gave 76–99% of the gain.\r\n2. **The phase reset carries the score.** With it switched off, the best Grok policy scores −9.2%, worse than SLRU. Everything else Grok adds is worth ±0.17 points.\r\n3. **Opus starts in the same place.** Its first structural idea (evict only childless blocks, grouped per chain, weighted by role) reached 2.52% on dev at 0:37, about where Grok finishes.\r\n4. **More work and more time add little.** In one rollout, two hours and about 17 variants added 0.02 points. Both calibration rollouts, told to use the whole budget, scored lower than the /run rollouts.\r\n\r\n### Little real headroom above Grok\r\n\r\nGrok's mean leaves about 0.34 reward to the target. Of the 2.1 points Opus added after its first idea:\r\n\r\n| Lever | Gain on dev | Generalizes? |\r\n|---|---:|---|\r\n| Role weights and dead-orphan marking | +0.53 | Yes |\r\n| Unpinning stale system-prompt tails | +0.34 | Yes |\r\n| Rate estimator using the generator's class rates | +0.32 | No, generator-specific |\r\n| Document-size parity | +0.31 | No, generator-specific |\r\n| Carrying documents across the generator's phases | +0.20 | No, generator-specific |\r\n| Request-count mod-16 signal | +0.14 | No, generator-specific |\r\n| Tuning across several traces, and smaller items | +0.17 | Partly |\r\n\r\nThe two generic levers are worth about 0.19 reward together. The rest pays for reverse-engineering artificial patterns. The instruction allows reading the generator, so none of this is cheating, but it isn't headroom a better eviction policy can reach. Above the target there is little room left: the realistic online ceiling is about 4.9% on dev, against the 4.58% target.\r\n\r\nThe simulator is deterministic, so the small spread among Grok rollouts is all real policy difference. That confirms the convergence rather than hiding it."
+    },
+    {
+      "pr": 156,
+      "title": "Add the h100-shape-adaptive-swiglu-gating task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/156#issuecomment-6540137297",
+      "author": "niy-ati",
+      "created_at": "2026-10-31T06:34:09Z",
+      "body": "Re-reviewed at 470e0c0. Both blockers from my 29/10 review are resolved, and I checked the fix came from the right place.\r\n\r\n**F1, the floor pairing:** fixed. Scoring subtracts one pooled floor, the median over all eight floor blocks, from both sides; the paired residuals are kept only for the stability gate; and the B/C schedule is the mirrored palindrome so both sides average the same position. score.py, performance.py and the reward mapping are byte-identical across the two trees. The recalibrated starter self-baseline reads 0.985 to 1.015x with both signs on both splits, so the single-sign grid-wide offset I flagged is gone.\r\n\r\n**The 2.0x reachability, the real blocker:** resolved, and resolved the right way. At 79af011 the reference clears 2.0x in all six sessions (2.010 to 2.063x, mean 2.037x), and the starter baseline at the same head is still about 1.0x with reward mean 0.003 to 0.005. So the target was reached by a genuinely faster reference, the added split-K path, not by a slower baseline inflating the ratio. That is the thing I most wanted to see, and the receipts show it.\r\n\r\n**Strong areas**\r\n- Measurement integrity is now sound and the fix is real, not just asserted; the baseline is unchanged while the reference got faster.\r\n- The headroom is distributed, not a cliff. Your roofline table shows no case above 55% of its bandwidth floor, with the gains spread over several independent levers (small-M streaming, split-K collapse, wgmma/TMA on M64/256, fixed-cost mid shapes) and analytic ceilings of 2.16 to 2.69x. 2.0x sits below that, so the target is reachable but not trivial.\r\n- You disclosed the 2.4% low session and the test-1 group outlier rather than hiding them behind the zero clip. That is the right call.\r\n\r\n**What is left for calibration, in priority order**\r\n1. The margin over 2.0x is thin, and that is now the main risk. Your lowest session is 2.010x, about half a percent over the target, while the starter self-baseline swings about 2%. So near the ceiling the reward is noise: a near-reference solution scores roughly 0.95 to 1.0 depending on which session and node it lands on, not on its real quality. At /calibration set T below the reference's reliable per-session floor so the reference scores a clean 1.0 with margin, or widen the reference headroom above 2.0x with the split-K and wgmma levers you listed so 2.0x is not the razor's edge. Do not freeze T at a value the reference only just clears.\r\n2. Per-group and per-node robustness. Test-1 has one group at 1.0689 on the starter, 7% fast, which through the family-mean aggregation deflates a candidate's credit on that family. The other sessions are within 0.2%, so it reads as a node or session transient, but confirm at /calibration that the per-group self-speedup stays bounded across the node pool, the same way the other timed tasks had to, so a noisy node does not decide a trial.\r\n3. Then set T from the Grok and Opus trials, report the reward mean below 0.7 and variance above 0.02, and confirm the reference still scores 1 against the final T.\r\n\r\n**Net:** the two structural blockers are cleared and the fixes hold up, so this is ready for check-in and calibration. The open work is setting T with margin and the node robustness, both at /calibration."
+    },
+    {
+      "pr": 156,
+      "title": "Add the h100-shape-adaptive-swiglu-gating task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/156#pullrequestreview-5697282718",
+      "author": "niy-ati",
+      "created_at": "2026-10-29T11:58:08Z",
+      "body": "The implementation is honest and close. The reference is a genuine shape-adaptive split-K Triton kernel with source-dtype projection rounding, the oracle installs the baseline through `/workspace/baseline/baseline.sh`, the instruction restores the timing limits, the independent-reference wording and the `--cases` quick mode, and the agent and verifier evaluators are byte-identical. The `--cases` path is diagnostic only and writes no reward, and the readable reward mapping is fine since the formula and the 2.0x target are public and both images ship the same mapping. Those are settled.\n\nOne structural problem has to change before the task can calibrate a target.\n\nThe protocol correction pairs each measured side with its own floor blocks. Every floor block is the same trusted zero-output measurement, so the only thing separating the baseline-side floors from the candidate-side floors is where they sit in the session. The timed interval is roughly 520 us of fixed disclosure, cache eviction and output freeze against a scored residual of 20 to 80 us, so a common-mode floor drift of 1 to 2 us between the two sets shifts every case's ratio the same direction, and the geometric mean does not average out a bias shared by all 24 cases. Neither gate covers it: the raw 25% drift check is on the raw baseline blocks, and the paired-spread check is within the baseline side only.\n\nThis is already in the committed calibration. The starter measured against itself self-scores at reward mean 0.0186, std 0.0298 on the hidden split, reaching about 0.06 for identical code, against a reference near 0.66. A target set on top of that inherits the artifact. Fix the pairing, pooling one floor per case across all six floor blocks or using a symmetric floor schedule, mirror it across both evaluator trees, and rerun the paired baseline so the unchanged starter sits within about 2% with no single-sign floor offset across the grid.\n\nSeparately, and not a fix: the reference reaches about 1.66x against the 2.0x target, so attainability and real headroom still have to be shown before the target is frozen. The body already flags this."
+    },
+    {
+      "pr": 286,
+      "title": "Add batched weighted isotonic regression GPU task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/286#pullrequestreview-5694550803",
+      "author": "niy-ati",
+      "created_at": "2026-10-29T08:06:49Z",
+      "body": "This is a strong task and I am approving it for check-in. The timing protocol is the right design: output poisoning is ordered before the start event so it stays outside the device interval, the plan-dependent scratch reset and every declared launch sit between two real event-record nodes in one captured graph, and a single replay is timed with full-context synchronization before the time is read. That closes the host-enqueue-gap and the timed-poisoning findings at the source. Submission kernel faults and invalid launch configurations are classified as invalid now rather than infrastructure errors, successful calls keep only seed recipes so the disk no longer fills, and the summary and stray-file handling no longer invalidate otherwise correct source. The PTX audit holds: it rejects standalone global and const declarations, external functions, calls and runtime services, while allowing the global-space opcode qualifiers and pointer annotations a real async-copy kernel needs, so there is no route to persistent cross-call state or precomputed answers. The reference is a genuine packed-row PAVA with hierarchical chunk merging, and the protocol-v5 baseline and reference are both collected with the baseline written back.\n\nOn the one open item, the agent-visible scoring code and the public anchor expose the linear reward mapping and the 2x point. Keeping them is defensible, since the validation and test contract requires the offline endpoint to write the same numeric reward, so the mapping and target have to be reachable from the agent path, and the target is provisional anyway. I am accepting the disposition. The only thing worth tightening later is that development feedback needs the speedup metric and not the clipped score or the target, so once calibration sets the real target, keep that verifier-side and word the instruction's goal as an engineering aim rather than a point where credit stops.\n\nThree things still need to be shown at calibration and qualification, and the writeup is honest that they do. First, the empty-plan floor on the online shapes. The reset and launch floor sits inside the timed interval and is reported only as a diagnostic, not subtracted and not used for eligibility. Because it is a common additive term in both the baseline and the candidate, it compresses the ratio toward one on the short shapes rather than inflating it, so the risk is that genuine speedups there are understated. Inspect it on H100 and decide whether those cases need a floor bound or an eligibility rule. Second, same-code repeatability on H100. The single graph replay removes the host gaps, but scheduling and clock variation remain, so the earlier run-to-run swing needs to show stable before the target is frozen. Third, real headroom. Nothing yet shows that a standard cooperative implementation does not already capture most of the gain, so calibration needs an honest ladder with genuine solution diversity, and the target should come from that rather than the provisional 2x.\n\nApproving for check-in; the three items above are the calibration and qualification gates before final sign-off."
+    },
+    {
+      "pr": 235,
+      "title": "Add H100 fused residual RMSNorm optimization task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/235#issuecomment-6544430355",
+      "author": "niy-ati",
+      "created_at": "2026-10-31T14:06:33Z",
+      "body": "Re-reviewed at eec20c7. The reference pairing is fixed and all /reference trials are valid now, but the baseline swap has turned into the main problem, and I cannot pass this as it stands.\n\n**The baseline is a strawman, and it is the blocker.**\nenvironment/workspace/baseline/rmsnorm.py is now an unfused two-kernel baseline: _add_kernel writes the residual plus a full FP32 temporary, then _norm_kernel reads it back. That is about 16 B/element of traffic and an extra launch against 8 B/element for any fused kernel. But instruction.md:83 says \"Implement the operation as a fused GPU kernel.\" So the shipped baseline is deliberately weaker than the constraint the agent must meet, and the single mandated step, fusion, becomes the dominant reward lever. A frontier model writes the textbook fused kernel immediately, so the reward compresses near 0.7 to 0.9 and separates mostly by host noise rather than optimization skill. That fails the baseline-competent, no-single-obvious-lever and meaningful-spread checks together.\n\n**Reward 1 is not reachable.**\ntests/evaluate.py:75 sets EXPERT_TARGET = 1.7 with the comment \"test G about 1.46-1.54\", and /reference scores only 0.74 / 0.88 / 0.70 on test. T is set above the reference's own measured G, so nothing in the package reaches reward 1. The target has to sit at a reference that actually reaches 1.\n\n**What to do:** revert to a competent fused baseline, the earlier one-row-per-program Triton kernel or a standard fused implementation, so fusion is not the gate and the headroom comes from real work: tiling, vectorized loads, rows-per-CTA, occupancy and launch-latency. Then set T from a reference that genuinely reaches reward 1 under the fixed timing. If you keep the unfused baseline on purpose you would have to drop the \"must be fused\" constraint and justify why fusion alone is worth most of the reward, which I would not accept.\n\n**Instruction still contradicts the scorer.**\ninstruction.md:123 says intermediate off-grid shapes are \"correctness-only\" and :125 says correctness-only off-grid and held-out cases do not run the timing stage, but :133 and the scorer time and score held-out shapes at equal geometric weight, and the hidden G is sqrt(public x held-out), which is nowhere disclosed. Validation G of about 1.72 overstates the hidden G of about 1.54 with no explanation for the agent. You fixed 7, 103 and 133, but 123 and 125 still say the opposite of what the scorer does. Rewrite them to state which shapes are timed, how intermediate-M shapes are grouped, and that public and held-out get equal weight, and have val.sh time a public set of intermediate shapes so validation predicts hidden.\n\n**Metadata and stale text.**\ntask.toml:13 calls the reward a \"speedup\" when it is clip((G-1)/(T-1)); baseline_validation records the hard-coded 0.0 placeholder, which is meaningless; evaluate.py:952 still says \"T=2.0\" while T is 1.7; and the dead batch_size line and the /tests/baseline.py reference in the instruction are evaluator framing. Fix these together. For the dev copy, use a non-disclosing validation signal, report validation-G as a declared metric, so validation separates good kernels from bad without exposing the mapping, and annotate the placeholder.\n\nThe core fix is the baseline: make it a real fused kernel, rebuild the headroom from genuine kernel optimization, set T from a reference that reaches reward 1, and resolve the instruction-versus-scorer contradiction and the metadata. Once the baseline and target are right the ladder rungs follow, since everything re-measures against the new baseline."
+    },
+    {
+      "pr": 169,
+      "title": "Add adaptive prefill scheduling task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/169#pullrequestreview-5641444379",
+      "author": "cognaiger9",
+      "created_at": "2026-10-25T04:09:07Z",
+      "body": "My earlier comments are all addressed at 4d5d781, and the package is down to 15 MB. The two findings still open in the latest `/review` (headroom over the public comparator, and noise relative to the 0.04 span) were deferred to later calibration, but they need to be settled before rollouts: `/calibration` only moves the target, and the reference stays the same public heuristic. After the changes, rerun `/run baseline` and `/review` on the new head, then re-request review on the platform."
+    },
+    {
+      "pr": 90,
+      "title": "Add ragged-batch-decode-speedup task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/90#issuecomment-6552526817",
+      "author": "ShubhanYenuganti",
+      "created_at": "2026-11-01T02:50:02Z",
+      "body": "Hi @MuhammadHaziq1337\r\n\r\nAs built, the task misses the variance bar. Two things in the rollouts are already pretty promising:\r\n\r\n1. **The solutions differ a lot after the first engine.** Every Grok rollout builds the same base engine in its first 28–46 minutes. After that they split on INT8 use, the attention path, and how much speed they give up to pass the tail-KL check.\r\n2. **Grok's own calibration rollouts used levers the /run rollouts didn't.** One worked 7.5 hours and added a batch-1 INT8 kernel. Another reached S 3.25 in 72 minutes with a first engine that used more INT8.\r\n\r\n| Grok /run rollouts on `91a69a5` | Mean | Variance | Bar |\r\n|---|---:|---:|---|\r\n| Four rollouts | 0.458 ✅ | 0.0092 ❌ | variance > 0.02 |\r\n\r\n### Rollouts counted\r\n\r\n**Grok, for the mean and variance (/run on `91a69a5`):**\r\n\r\n| Rollout | S | Reward | First engine | What set it apart |\r\n|---|---:|---:|---|---|\r\n| `TkKN2G2` | 2.91 | 0.616 | 0:31 | INT8 LM head and gate/up |\r\n| `A5hehdU` | 2.36 | 0.437 | 0:40 | bf16; INT8 tested, not shipped |\r\n| `f3SLhsa` | 2.32 | 0.425 | 0:46 | bf16; about 0.4 S lost to tail-KL fixes |\r\n| `QBzZnwX` | 2.10 | 0.356 | 0:28 | bf16, paged FlashAttention |\r\n\r\n**Supporting (Grok /calibration on `bd7429e`, which has the same instruction and scoring):**\r\n\r\n| Rollout | S | Notes |\r\n|---|---:|---|\r\n| `iYTcVvD` | 3.25 | Not counted: an xAI capacity error cut it off mid-work. It reached 3.25 in 72 minutes with INT8 gate+up, the LM head and forced cuDNN attention. |\r\n| `7QUzUoR` | 3.18 in dev | Scored 0: workload D peaked at 44.3 GiB against the 42 GiB cap. It reached 3.18 after 7.5 hours with a batch-1 INT8 matrix-vector kernel. |\r\n\r\n**Frontier:** Opus calibrations reached S 4.53 on this commit and 4.48 on `bd7429e`. Argon reached 3.72 on /run before its provider failed mid-work.\r\n\r\n### Established\r\n\r\n- **The spread comes from real differences between solutions.** The same code moves only 0.01–0.02 reward between dev and hidden runs, and `TkKN2G2`'s lead is 60–100 times that.\r\n- **Every rollout builds the same base engine.** It has CUDA graphs per 256-token span, attention over each sequence's valid prefix, fused QKV and gate+up, and Triton norm/RoPE/SiLU kernels. It gives 88–90% of each /run rollout's gain, and each rollout had it by 0:28–0:46. Three of the four /run rollouts stopped by 1.6 hours.\r\n- **There is a lot of room above Grok.** After its first rewrite, each frontier rollout adds several distinct levers: INT8 KV cache, custom attention, a batch-1 GEMV, padding small batches, early loading of constant inputs, and side-stream speculation. The two Opus calibrations gained on different workloads (A and B vs C and D). T = 4.1 is reachable with room to spare.\r\n\r\n### Why a rework\r\n\r\nHere every rollout shares the base engine, and they only differ after it. Moving the base engine into the starter makes the score measure the part where rollouts already differ.\r\n\r\nThe cautious case assumes each rollout ends at the speed it reached on this run, even with a head start. Re-scored against a base-engine starter about 2.0–2.1× faster than today's:\r\n\r\n| New starter | Target | Grok /run rewards | Mean | Variance |\r\n|---|---|---|---:|---:|\r\n| today's | 4.1 | 0.36, 0.43, 0.44, 0.62 | 0.458 | 0.0092 |\r\n| ≈ 2.0× | 4.1 | 0.05, 0.15, 0.17, 0.43 | 0.200 | 0.0201 |\r\n| ≈ 2.1× | 4.1 | 0.00, 0.11, 0.13, 0.41 | 0.160 | 0.0222 |\r\n| ≈ 2.1× | 4.5 | 0.00, 0.09, 0.11, 0.34 | 0.134 | 0.0154 |\r\n\r\n\r\nWith the engine in the starter, Grok no longer spends 30–45 minutes rebuilding it. If it spends that time on the second-stage levers, as its calibration rollouts did, the spread grows more. If a fresh calibration pushes the target toward 4.5, the cautious case falls back under the bar, buts its much closer and reasonable to deliver on given the task's quality.\r\n\r\n### Next steps\r\n1. Decide what goes into the new starter, based on the rollout results and what I've outlined above. \r\n2. Rerun /baseline on the new commit.\r\n3. Run /calibration and set the target of your task from the top frontier result.\r\n4. Run `/run` and review the results."
+    },
+    {
+      "pr": 206,
+      "title": "Add batch-invariant-decode-layer-step task",
+      "state": "open",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/206#issuecomment-6506756328",
+      "author": "qflen",
+      "created_at": "2026-10-29T19:48:58Z",
+      "body": "Feasibility numbers, as promised. One rented H100 SXM, the hidden harness code and protocol, the four roster submissions next to the reference and the starter, geomean over the six hidden workloads.\n\nPer-call step time with the harness floor outside the timed region (CUDA events around `step`):\n\n| Implementation | us per call | ratio to reference |\n|---|---|---|\n| reference (the anchor) | 327.5 | 1.00 |\n| ZhFoXuu | 277.2 | 0.85 |\n| sQLPkct | 284.6 | 0.87 |\n| z7mqYH3 | 260.6 | 0.80 |\n| 8eF7HsB | 250.5 | 0.77 |\n| reference, graphs off | 424.0 | 1.30 |\n| starter | 34825 | 106 |\n\nWithout the floor the designs are 13 to 23 percent faster than the reference, with it 9 to 16 percent, mostly from per-call launch and latency work. Chaining layers 12 to 14 into one call shrinks the spread to 10 to 18 percent, and the cross-layer levers are worth almost nothing (weight prefetch into L2 at most 0.7 percent, one graph over three layers 5 to 7 percent). The multi-layer idea is dropped.\n\nTolerance tail (QA item 6), 19 seeds and 2.1 million rows per implementation: starter worst update row 3.06e-2, 5 rows above 2.5e-2, none above 4e-2; reference worst row 2.24e-2, none above 2.5e-2.\n\nInstead, inside this task: same scope, interface and protocol; today's batched graph-replaying reference becomes the starting implementation, so S = 1 sits where the hard work begins; a faster author reference becomes the anchor with TARGET_SCALE back at 1.0. Projected onto these four designs: rewards of roughly 0.4 to 0.7, mean near 0.55, variance still uncertain, and I will report it as measured. Unless you want this as a new proposal, I will push the rework and go through Needs New Trials.\n"
+    },
+    {
+      "pr": 80,
+      "title": "Add gaussian-splat-rasterize task",
+      "state": "closed",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/80#issuecomment-6275982693",
+      "author": "39ali",
+      "created_at": "2026-10-19T19:54:57Z",
+      "body": "Superseded by #91 (`gaussian-splat-inference`), which reframes this task as 3DGS model inference at the leads' request. Closing in favor of #91."
+    },
+    {
+      "pr": 304,
+      "title": "Add exact batched top-k/top-p filtering optimization task",
+      "state": "closed",
+      "merged": false,
+      "url": "https://github.com/anthology-research/inference-optimization-1/pull/304#issuecomment-6489896819",
+      "author": "akshat-sj",
+      "created_at": "2026-10-29T06:43:55Z",
+      "body": "Superseded by #318. Please use the replacement PR for this task."
+    }
+  ],
+  "documents": [
+    {
+      "path": "CONTRIBUTING.md",
+      "sha": "600bf89c531580e9a0a1035a152651c0bcdf0156",
+      "url": "https://github.com/anthology-research/inference-optimization-1/blob/main/CONTRIBUTING.md",
+      "sections": [
+        {
+          "start": 333,
+          "end": 345,
+          "body": "   1. Comment `/review` on your GitHub PR to run the AI task reviewer before marking your task **Ready for Check-in**.\n\n   2. The reviewer posts an Implementation QA comment with findings and file locations, as shown in the example below. Expand each finding to read the details.\n\n   3. Address every finding: fix the issue, or explain in a PR comment why it does not apply. After making changes, run `/review` again to check the updated task.\n\n      **![][image12]**\n\n   **Success Criteria:**\n\n1. An AI task review has been completed on the latest version of your task.\n\n2. Every finding is fixed or has a justification in the PR before you mark the task **Ready for Check-in**."
+        },
+        {
+          "start": 976,
+          "end": 993,
+          "body": "## Core Principles\n\nOutlined below are principles to keep in mind when designing your task. Each of these helps increase the likelihood of success when rollouts are run on your task. At a high level, the idea is not to seed difficulty manually; if you build a task with specific optimization(s) in mind that you want the agent to perform, the agent is likely smart enough to find it and saturate the task (score 1.0 across rollouts). The idea is to make the task as open-ended as possible, forcing the agent to innovate over the optimization surface, to maximize performance.\n\n| Good Principles |  |\n| ----- | :---- |\n| Broad optimization surface | The task provides many “levers” an agent can pull to optimize the target metric. |\n| Broad optimization headroom | Agents can implement many different types of optimizations across the optimization surface, and still have meaningful headroom. This does not affect difficulty, as each optimization should be non-trivial for agents to discover and/or implement.  |\n| Diversity in levers | Each optimization surface is meaningfully different from the others **Good example**: a task whose gains come from different kinds of work, such as cutting memory traffic, overlapping launches, and choosing a different algorithm **Bad example**: gains come from tuning variations of one known approach, such as tile sizes on a single kernel recipe. |\n| Distributed weight for optimizations | No single optimization yields significant performance gains relative to the total Optimization Headroom. In terms of reward, earning 0.4→0.7 always takes about as much effort as earning 0.7→1.0.  **Example**: in a GPU workload, basic kernel tuning gives an initial gain, but further gains need better data reuse, scheduling and different strategies for different batch sizes. |\n| Expressibility | Across the optimization surface, each lever must allow a broad space of solutions, not one (or very few). **Good example**: Speed up the model by lowering numeric precision while keeping its accuracy within a set tolerance. Which layers to lower, and by how much, is a trade-off with no known best answer for this model. Agents end up with different mixes, different speeds and different scores.  **Why**: Exponentially large solution space, with no clear method to find a winner **Bad example**: Speed up the server by tuning its batch size. The only freedom is a single number, so every agent sweeps it, finds the same best value and ends up with the same result.  **Why**: Discrete, small set of solutions with one clear winner |\n| No free performance gains | In optimization approaches the agent tries, there are no free, easy-to-achieve gains over the baseline. If there is an easy gain, it should come with significant constraints or trade-offs. |\n| **Principles to Avoid** |  |\n| Preordained optimizations | Whether a contributor seeds it or not, there should never be an “obvious path”. The task should not lend itself to a clear solution, difficulty gate, or specific optimization in mind. Exceptions can be a specific difficulty that has a broad optimization surface (many solutions), or clear potential solutions subject to a constraint so as to yield a diverse set of solutions.  **Common cases**: bug fixes, standard implementation, library substitution, or configuration change that captures nearly all the useful gains. |\n| Optimization importance | No single optimization should yield significant performance gains, such that: Any further optimization is insignificant After this single optimization, little to no headroom is left to improve the metric |\n| Stacking “fixes” | There are a handful of preordained optimizations the agents will fall into. Agents will end up with largely the same solution, with minor variations. The especially bad case of this is when these “fixes” are mutually exclusive to performance (each fix is isolated, so the agent is effectively solving two “Typical Tasks”). **Example**: an Optimization Headroom is covered through Optimization X and Optimization Y. Optimization X is easy to achieve and all agents reach it. Optimization Y is not, and only some agents get it. This may provide proper variance, but is **flawed**, as it creates a bimodal reward distribution: agents who got only X, and agents who got X and Y. |\n| False Variance | Variance should be caused by different solutions yielding different rewards across rollouts. Agents should not be able to gain meaningful reward from:  Insignificant performance increases (of a small magnitude) **Example**: All agents apply the same fix and land at 100–104 tok/s. Calibration put the anchors at B \\= 100 and T \\= 104, so a 2 tok/s difference in tuning moves the reward from 0 to 0.5. The rewards look spread out, but every agent submitted essentially the same solution. Noise in measurement **Example**: The same submission scores 98 tok/s on one run and 104 tok/s on the next. Two agents with identical solutions get different rewards depending only on which run was graded. |\n| Anchor fitting | Moving B or T so that rollout rewards meet the mean and variance requirements, instead of fixing the task. Anchors only rescale the spread of A across rollouts. They can’t create headroom or real differences between solutions. Every anchor change needs a reason other than “it makes the distribution pass”, for example that the baseline was measured incorrectly. **Example**: Rollouts average 0.95 reward, so T is doubled (with B \\= 0). The mean drops to about 0.48 and now passes, but the variance shrinks to a quarter. No agent’s solution changed: the task is still saturated, and nothing in it rewards going further. Moving `T` did not create more Optimization Headroom out of thin air. |"
+        },
+        {
+          "start": 1050,
+          "end": 1078,
+          "body": "### Rework Methodology\n\nThis section is meant to provide more case-by-case guidelines on how to go about reworking your task. Many reworks, however, will be task-specific, so feel free to rely on your reviewer for those.\n\n| Issue | Indicators | Mean | Var | Solution |\n| :---- | :---- | :---- | :---- | :---- |\n| Task is saturated, meaning all agents can score close to or at `T`, the Target Metric derived from `/calibration`. All agents clear the optimization headroom. | Via trajectory analysis, agent rollouts converge on the same/similar solution; Variance is attributed to measurement noise; Agents spend rollouts squeezing performance gains from minimal headroom (the Performance Metric is likely near-optimal) | High | Low | Task-dependent: look at broadening optimization headroom, optimization surfaces, difficulty, etc. Determine which steps are trivial for agents to solve, and either remove, harden, or add optimization headroom and surfaces. For example, fold the obvious fix into the starter, or revise the workload so measurable gains remain after it. If this cannot be done, flag it with your reviewer to decide whether to rescope or discard the task. |\n| Agents concentrate at the same solution or reward | Trajectory analysis; Similarity between submitted final solutions | Any | Low | Broaden: increase optimization headroom **and** surfaces. The task is too narrow and looks more like a “Typical Task” with *seeded* difficulty cruxes. If this cannot be done, flag it with your reviewer to decide whether to rescope or discard the task. Likely, some aspect(s) of the task are trivial for the agent to solve. Baseline may also be invalid. If all rollouts can reach the same solution, why is this not the starter method in `baseline.sh`? If the baseline is anchored to this value, does the task have enough meaningful optimization headroom? |\n|  |  |  |  |  |\n|  |  |  |  |  |\n| Task is too hard to get started: agents stall before reaching any lever. | Most rollouts score near baseline or at the same low value; trajectories show agents stuck on the same prerequisite, such as a required rewrite, a build, or passing correctness. | Low | Low | Lower `B`, not `T`; give a starter that already runs, so the first levers pay off early; correctness checks may be strict; give agents more information |\n| Variance comes from a pass/fail gate or correctness check, not from solution quality | Rewards split between high scores and 0; the 0s are fast solutions that narrowly fail a correctness or fidelity check. | Any | High | Determine if the gate is worth loosening or removing. If you keep the gate as is, make it deterministic and give agents the exact same check in `val.sh`. Leave tolerance for legitimate numeric differences. Don't loosen it to hide real errors. |\n| Measured performance inaccuracies | Re-running the same code moves the score about as much as the spread across rollouts. Dev (`val.sh`) and hidden scores disagree, or agents' own benchmarks disagree with `val.sh`. | Any | High | Fix the measurement before judging the task: more repetitions, warmup, and a hidden set drawn from the same distribution as dev; reduce variance; measure only what is optimized, removing sources of noise. Re-run `/calibration` afterwards. |\n\n### Pitfall: Reanchoring\n\nDuring the proposal stage, a contributor must outline 3 things (a hypothetical Target Metric is never used in the reward function, nor should it ever be present in any rollouts except for `/calibration`) to find the true `T`:\n\n1. Performance Metric\n2. Baseline solution\n3. Log or Linear reward function\n\nAfter this specification, the reward function in its exact form is decided purely by /run baseline and /calibration results.\n\nThus, resetting anchors is the knob to tune mean and/or variance requirements of the **reward**. This approach should **never** be used as a knob to tune if the mean/variance is caused by a fundamental task issue. There should always be a justification for resetting anchors, other than “it makes the reward mean and variance work”, as doing so changes the shape of the Optimization Headroom, introducing additional failure modes. In particular, raising `T` does not create more headroom.\n\n**Example:** if a task is saturated and all Grok rollouts score very high, **the task is too easy**. A contributor should not increase the baseline to “calibrate” variance, as then variance becomes measurement noise. In reality, this task has low variance as all agents trivially solve every rung of difficulty, converging on extremely similar solutions.\n\n*Confidential: Unauthorized distribution or use of project materials is strictly prohibited*"
+        }
+      ]
+    },
+    {
+      "path": "docs/TASK_REQUIREMENTS.md",
+      "sha": "963fa0907ba1e4c84c84c47b1f4a8e02e6fe9895",
+      "url": "https://github.com/anthology-research/inference-optimization-1/blob/main/docs/TASK_REQUIREMENTS.md",
+      "relevant_lines": [
+        {
+          "line": 174,
+          "text": "these baseline statistics (and the optional legacy baseline reward JSON), it"
+        },
+        {
+          "line": 389,
+          "text": "`/workspace/submission/`, using the same submission format required of the agent."
+        },
+        {
+          "line": 413,
+          "text": "Both evaluators must accept the same submission format and apply equivalent"
+        },
+        {
+          "line": 414,
+          "text": "validity checks, correctness criteria, metrics, and reward calculations. They"
+        },
+        {
+          "line": 430,
+          "text": "`/logs/verifier/reward.json` containing finite numeric values for:"
+        },
+        {
+          "line": 442,
+          "text": "performance target sets the ceiling (`1`). Clip rewards outside these endpoints."
+        },
+        {
+          "line": 464,
+          "text": "Validation and hidden evaluation must use equivalent scoring rules. Report"
+        },
+        {
+          "line": 760,
+          "text": "`COPY workspace/ /workspace/` (or equivalent `ADD`) in `environment/Dockerfile`."
+        }
+      ]
+    }
+  ]
+}
+

@@ -1,0 +1,18 @@
+{
+  "counts": {
+    "before": {
+      "static_global_u64_loads": 47,
+      "static_bulk_input_instructions": 21,
+      "static_bulk_output_instructions": 1
+    },
+    "after": {
+      "static_global_u64_loads": 29,
+      "static_bulk_input_instructions": 21,
+      "static_bulk_output_instructions": 1
+    }
+  },
+  "gpu_latency_measurements": null,
+  "unchanged_copy_work": true,
+  "matrix_unchanged": true,
+  "new_header_sha256": "f7bee6e7aec19056a12270c9ee5b96d4b7e55f84631e97e0ea1212003c532186"
+}

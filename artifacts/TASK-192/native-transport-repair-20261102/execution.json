@@ -1,0 +1,69 @@
+{
+  "state": "baseline_failed_pretest_link_admission",
+  "authorization": "User said \ud574\ubd10 after the explicit request to commit/push the 17-file patch, wait for automatic checks, run baseline both 3 trials once, then /review once only after six normal results. PR body changes excluded. No reference, profile switches, probe ZIP, extra GPU retries or platform submission.",
+  "base_head": "41001af28280fb4dba3b6b1bbdbec94c1985238d",
+  "patch_sha256": "162f0af17380affd98e927a3ea4849e4949c47e4cac4ca9421922154f479844f",
+  "commit": "33ad763cf2958ef9af87d2ad04a576afc8145816",
+  "push": true,
+  "baseline": {
+    "command_count": 1,
+    "state": "failure",
+    "command": "/run baseline environment=both trials=3",
+    "head": "33ad763cf2958ef9af87d2ad04a576afc8145816",
+    "intent_utc": "2026-11-02T09:14:41.645542+00:00",
+    "tool_result": "user rejected MCP tool call",
+    "updated_utc": "2026-11-02T09:14:59.565185+00:00",
+    "comment_id": 6573382609,
+    "result_comment_id": 6573421260,
+    "dispatch_run": 41419167585,
+    "dispatch_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41419167585",
+    "request_observed_on_pr": true,
+    "do_not_post_duplicate": true,
+    "result_run": 41435375440,
+    "archive_sha256": "408ef2fd3f7b7f334468302dc4cdbfda429470e42fcad5e64648c99d668a72d2",
+    "normal_results": 3,
+    "missing_results": [
+      [
+        "test",
+        2
+      ],
+      [
+        "validation",
+        3
+      ],
+      [
+        "test",
+        3
+      ]
+    ],
+    "audit": "/home/ubuntu/anthology/artifacts/TASK-192/active-link-repair-20261102/baseline-v10-audit.json"
+  },
+  "review": {
+    "command_count": 0,
+    "state": "not_requested_six_normal_results_condition_unmet"
+  },
+  "pr_body_changed": false,
+  "created_utc": "2026-11-02T08:58:06.851825+00:00",
+  "commit_message": "fix(hicache): use native pipes for supervised completion timing",
+  "updated_utc": "2026-11-02T11:41:38.713561+00:00",
+  "auto_checks": {
+    "static": "success",
+    "static_run": 41417952719,
+    "noop": "success",
+    "noop_run": 41418548170
+  },
+  "pending_local_repair": {
+    "state": "local_code_and_checks_complete_awaiting_publication_and_gpu_approval",
+    "path": "/home/ubuntu/anthology/artifacts/TASK-192/active-link-repair-20261102",
+    "file_count": 16,
+    "cpu_tests_passed": 119,
+    "static": {
+      "PASS": 25,
+      "WARNING": 1
+    },
+    "patch_sha256": "e7d061f042e6c2d35de10b70bccc9e1cb8ed99209105ca4d42ac12dfbab125e1",
+    "new_gpu_commands": 0,
+    "new_commits": 0,
+    "new_pushes": 0
+  }
+}

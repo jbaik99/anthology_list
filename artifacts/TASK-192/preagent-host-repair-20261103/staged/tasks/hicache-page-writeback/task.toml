@@ -1,0 +1,69 @@
+schema_version = "1.4"
+artifacts = ["/workspace/submission"]
+
+[task]
+name = "inference-optimization-1/hicache-page-writeback"
+description = "Reduce complete GPU-to-host KV-cache write-back latency while preserving every storage bit."
+
+[metadata]
+organization = "Anthology"
+
+[metadata.execution]
+submission_uid = 2000
+
+[metadata.reward]
+description = "Clipped linear normalization of geometric-mean paired proposal-suite complete-call speedup; target is provisional pending hosted qualification and agent calibration."
+direction = "higher_better"
+theoretical_best = 1.0
+# Measured by baseline collection 41498073106 on the d39640191 runtime.
+# The statistics-only writeback is f80c096. Standard deviations are sample std.
+# Preserve these recorded values until an official replacement is measured.
+baseline_validation = { mean = 0.00898151698495, std = 0.00798686108074, runs = 3, provider = "daytona" }
+baseline_test = { mean = 0.00309406742408, std = 0.0050451096846, runs = 3, provider = "daytona" }
+
+[[metadata.metrics]]
+name = "speedup"
+description = "Geometric mean over 24 equally weighted cases of exp((m0 + m1)/2), where each m is an execution-order median paired log baseline-to-submission latency ratio."
+direction = "higher_better"
+
+[[metadata.metrics]]
+name = "latency_ms"
+description = "Arithmetic mean over 24 primary cases of the geometric mean of the two order-specific log-space median candidate complete-call latencies."
+direction = "lower_better"
+
+[[metadata.metrics]]
+name = "payload_gbps"
+description = "Arithmetic mean over 24 primary cases of payload bytes divided by the corresponding order-balanced log-space median candidate complete-call latency, in decimal GB/s."
+direction = "higher_better"
+
+[agent]
+timeout_sec = 43200
+network_mode = "no-network"
+
+[environment]
+build_timeout_sec = 1800
+cpus = 8
+memory_mb = 32768
+storage_mb = 40960
+gpus = 1
+gpu_types = ["H100!"]
+network_mode = "allowlist"
+allowed_hosts = ["x.ai", "storage.googleapis.com"]
+
+[environment.healthcheck]
+command = "/opt/venv/bin/python -I /workspace/runtime/setup_check.py"
+timeout_sec = 120
+retries = 1
+
+[verifier]
+timeout_sec = 7200
+environment_mode = "separate"
+
+[verifier.environment]
+build_timeout_sec = 1800
+cpus = 8
+memory_mb = 32768
+storage_mb = 40960
+gpus = 1
+gpu_types = ["H100!"]
+network_mode = "no-network"

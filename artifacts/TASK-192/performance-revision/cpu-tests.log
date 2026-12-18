@@ -1,0 +1,3 @@
+Full CPU suite: 51 tests, 7.773s, OK, no skips.
+After target-source consistency change: analysis test 0.067s OK; entire-batch orchestration test 0.140s OK.
+CPU indexing uses actual optimized device indexing/dispatch with CPU memory substitutes; it does not execute CUDA/PTX.

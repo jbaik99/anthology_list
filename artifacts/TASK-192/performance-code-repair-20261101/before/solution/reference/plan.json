@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "default": {
+    "form": "direct",
+    "entry": "direct_tma_rows",
+    "blocks": 128,
+    "threads": 32
+  },
+  "rules": []
+}

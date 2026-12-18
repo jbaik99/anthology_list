@@ -1,0 +1,74 @@
+{
+  "base_head": "c4cc99a4f12e660f1bd3c69cd3f4fe0fb26a711a",
+  "source_files": {
+    "tasks/hicache-page-writeback/environment/trusted/result_writer.py": "0853063e35e01fbca5df26fb670306bcbf5f7614522a1971334e7f26d3752969",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md": "362b64193c12a31508a3492c48972465634bde9ce0590d424a009f3a7643e795",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py": "9bba550d67f44560e48a79d771fe1ce3db9ecc2869c16d7221463b07a5a6fa4e",
+    "tasks/hicache-page-writeback/instruction.md": "ac640e5985cfdb388c5bcc05c3e349bc6135e51b2956b8fb2097137a543e72a1",
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md": "69a7750ce5be5e577afc749166c5225de206b404fe039559867950750ee3ad24",
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md": "fe11e279c98aa90d77fc579da9ce21ee84b92b589b29ffdc040cb970365cb3b3",
+    "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp": "f57e698cbc562ae126162a3c6682953ec75b233cb5a4d8dec0a284e36cb3de96",
+    "tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py": "2287bc52ad086a1376f1f4b989c91129945f7959a8c731efc6c8db3d929b8ce8",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py": "2002a81170a18c3ff91e9daf9362871fc3a62fe08fcca15e878bcc969236e9e8",
+    "tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py": "f89f3b9844a86137c8b39582cee980c04849ebeb81cdccdb34959d548feb59d8",
+    "tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py": "b42277a71866acfef281ae39054017941354ba0bd15e2a84755eed2356741c75",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py": "3d269b633117932db1479e0d301062182281fb5b35f8f1c55bb3e344701e10cb",
+    "tasks/hicache-page-writeback/solution/qualification/target.json": "726a30050a3d41b9a84638a9ecbec0f5341d70679a2c7e2718d09845a6e1b888",
+    "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md": "0915639eaced44282bd1535f0190c18802e6161876a1d1349c035d9a81e44249",
+    "tasks/hicache-page-writeback/solution/reference/plan.json": "b036620729a327a87efbae0c645fef682bdad84a590301d26aad0e959056f1b7",
+    "tasks/hicache-page-writeback/solution/reference/summary.md": "ae08935ba2c6677d6ba0c070b1176d358cfe26219bcf74cd981e433625d5d39a",
+    "tasks/hicache-page-writeback/solution/reference/tma_rows.cuh": "5737a75e40e269597e40760c6845c692dc9fc620dd619342c92c2fb6b6f9834b",
+    "tasks/hicache-page-writeback/task.toml": "06c6fb7154c268d8c4b9622754210c8bca1d5af33d220475c0bbdf179d09cb41",
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md": "8ec9b26f07f5a591cf764ce2cbb4f5f1facc6cf1bda15954e09b7389be93b768",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py": "9bba550d67f44560e48a79d771fe1ce3db9ecc2869c16d7221463b07a5a6fa4e",
+    "tasks/hicache-page-writeback/tests/trusted/result_writer.py": "0853063e35e01fbca5df26fb670306bcbf5f7614522a1971334e7f26d3752969"
+  },
+  "patch_sha256": "c78ede17556b0caea5f08c2ff65161cf7ba5533c665328477cc0d05ca0020e39",
+  "cpu": {
+    "passed": 171,
+    "seconds": 241.784,
+    "log": "cpu-final.log"
+  },
+  "static": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "whitespace": "passed for local patch and full PR task against base",
+  "device": {
+    "gpu_execution": false,
+    "profile_changed": false,
+    "baseline_machine_code_identical": true,
+    "baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+    "registers": 48,
+    "shared_memory_bytes": 24600,
+    "stack_bytes": 0,
+    "spills": 0,
+    "module_globals_or_externals": false,
+    "local_memory": false,
+    "source_sha256": "5737a75e40e269597e40760c6845c692dc9fc620dd619342c92c2fb6b6f9834b",
+    "plan": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "direct_tma_rows",
+        "blocks": 128,
+        "threads": 32
+      },
+      "rules": []
+    }
+  },
+  "engineering_target": {
+    "previous": 1.1,
+    "proposed": 1.05,
+    "domain_informed_not_gpu_measured": true
+  },
+  "retrospective_diagnostic": "archived-order-diagnostic.json",
+  "report": "REPORT.ko.txt",
+  "profile": "tma_rows",
+  "profile_changed": false,
+  "new_gpu_runs": 0,
+  "extra_controls_added": false,
+  "commit_or_push": false,
+  "qa_approval": false,
+  "performance_headroom_evidence": "No new GPU kernel-to-vector separation is established by these local checks."
+}

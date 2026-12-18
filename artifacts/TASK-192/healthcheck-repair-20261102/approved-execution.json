@@ -1,0 +1,53 @@
+{
+  "authorization": "User approved exact 12-file patch application, commit/push, automatic checks, one baseline both 3 trials, then one /review after six normally completed results. No reference, profile switches, retries, PR body edits or platform submission.",
+  "base_head": "07b45221b9736d92b4ed04b423fc5e3773042618",
+  "patch_sha256": "cf8d0b3b929e7627ebf659e7cdfc130415743712978d44f27e554aa43303ffa7",
+  "applied": true,
+  "commit": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+  "push": true,
+  "baseline": {
+    "command_count": 1,
+    "state": "failed_incomplete",
+    "last_attempt_error": "user rejected MCP tool call",
+    "comment_id": 6566057362,
+    "command": "/run baseline environment=both trials=3",
+    "head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+    "request_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6566057362",
+    "reauthorized_after_rejected_call": true,
+    "dispatch_run": 41366487760,
+    "result_comment_id": 6566075049,
+    "expected_evaluations": 6,
+    "run_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41366487760",
+    "valid_evaluations": 5,
+    "missing_evaluations": [
+      "test3"
+    ],
+    "result_run": 41377432464,
+    "result_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41377432464",
+    "artifact_id": 13111323107,
+    "artifact_sha256": "619d4abead79468a19ef54aea43ed55c37cded631c77ce305502bdc2730f207e",
+    "failure_type": "MeasurementUnstable",
+    "failure_reason": "Trusted baseline latency has a sustained second mode",
+    "failed_control": {
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "phase": "before",
+      "pairs": 192,
+      "delayed_per_module": 42
+    }
+  },
+  "review": {
+    "command_count": 0,
+    "state": "not_started_condition_not_met",
+    "reason": "User authorization requires six normally completed baseline evaluations. Only five completed; test3 has genuine trusted-control latency instability."
+  },
+  "updated_utc": "2026-11-02T02:35:40.421949+00:00",
+  "commit_message": "fix(hicache): route GPU admission through trusted validation",
+  "applied_cpu_tests": 54,
+  "applied_static": {
+    "PASS": 25,
+    "WARNING": 1,
+    "blocking_failures": 0
+  }
+}

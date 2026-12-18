@@ -1,0 +1,22 @@
+{
+  "source_head": "90d24e05c7bb9b8d7e521fde2110a40015a35edb",
+  "source_files": 87,
+  "new_gpu_jobs_requested": 0,
+  "commits_made": 0,
+  "pushes_made": 0,
+  "cpu_tests_passed": 51,
+  "cpu_tests_skipped": 0,
+  "static_pass": 25,
+  "static_warning": 1,
+  "static_fail": 0,
+  "all_file_whitespace_errors": 0,
+  "syntax": [
+    "Python AST",
+    "JSON",
+    "bash -n"
+  ],
+  "mirrors": "runtime excluding suite.json; full starter",
+  "sm90_device_build": "passed, optimized entries 56 registers and zero spills",
+  "gpu_correctness_and_performance": "pending",
+  "ready_for_checkin": false
+}

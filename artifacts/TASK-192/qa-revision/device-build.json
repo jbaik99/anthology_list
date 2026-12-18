@@ -1,0 +1,31 @@
+[
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+      "-std=c++17",
+      "-O3",
+      "-arch=compute_90",
+      "--ptx",
+      "--relocatable-device-code=false",
+      "-I",
+      "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+      "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/comparison.cu",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/comparison.ptx"
+    ],
+    "exit": 0,
+    "output": ""
+  },
+  {
+    "command": [
+      "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+      "-O3",
+      "-arch=sm_90",
+      "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/comparison.ptx",
+      "-o",
+      "/home/ubuntu/anthology/artifacts/TASK-192/qa-revision/comparison.cubin"
+    ],
+    "exit": 0,
+    "output": ""
+  }
+]

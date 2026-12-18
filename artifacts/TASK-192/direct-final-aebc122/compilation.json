@@ -1,0 +1,40 @@
+{
+  "gpu_execution": false,
+  "combined_source_sha256": "756e00f4e2f4f5fb97833a7a39f233176f880a71a262296e8960352c9a18cdb4",
+  "commands": [
+    {
+      "command": [
+        "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+        "-std=c++17",
+        "-O3",
+        "-arch=compute_90",
+        "--ptx",
+        "--relocatable-device-code=false",
+        "-I",
+        "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+        "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/combined.cu",
+        "-o",
+        "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/combined.ptx"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+        "-v",
+        "-O3",
+        "-arch=sm_90",
+        "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/combined.ptx",
+        "-o",
+        "/home/ubuntu/anthology/artifacts/TASK-192/direct-final-aebc122/combined.cubin"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_shared_pipeline' for 'sm_90'\nptxas info    : Function properties for direct_shared_pipeline\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 32 registers, used 1 barriers, 32768 bytes smem\nptxas info    : Compile time = 305.473 ms\nptxas info    : Compiling entry function 'direct_page_stream8' for 'sm_90'\nptxas info    : Function properties for direct_page_stream8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 578.849 ms\nptxas info    : Compiling entry function 'direct_page_stream4' for 'sm_90'\nptxas info    : Function properties for direct_page_stream4\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 48 registers, used 0 barriers\nptxas info    : Compile time = 314.068 ms\nptxas info    : Compiling entry function 'gather_warp' for 'sm_90'\nptxas info    : Function properties for gather_warp\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 159.119 ms\nptxas info    : Compiling entry function 'direct_warp_wt' for 'sm_90'\nptxas info    : Function properties for direct_warp_wt\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 149.231 ms\nptxas info    : Compiling entry function 'direct_warp_cg' for 'sm_90'\nptxas info    : Function properties for direct_warp_cg\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers\nptxas info    : Compile time = 147.731 ms\nptxas info    : Compiling entry function 'direct_vector' for 'sm_90'\nptxas info    : Function properties for direct_vector\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 28 registers, used 0 barriers\nptxas info    : Compile time = 12.218 ms\nptxas info    : Compiling entry function 'gather' for 'sm_90'\nptxas info    : Function properties for gather\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 24 registers, used 0 barriers\nptxas info    : Compile time = 15.253 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.221 ms\n"
+    }
+  ],
+  "all_passed": true,
+  "ptx_admission": "passes production rules"
+}

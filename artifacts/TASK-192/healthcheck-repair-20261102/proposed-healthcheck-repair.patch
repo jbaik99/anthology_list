@@ -1,0 +1,601 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -106,6 +106,7 @@
+                                      f"{detail[-16000:]} {output[-1024:]!r}")
+         results.append({"probe": kind, "outcome": "allowed" if kind == "mapped" else "blocked",
+                         "guard_log": detail})
++    require_gen5_x16(results)
+     return results
+ 
+ 
+@@ -668,13 +669,6 @@
+         finally:
+             for log in directory.glob("memory-*.log"):
+                 (REPORTS / log.name).write_bytes(log.read_bytes())
+-        try:
+-            require_gen5_x16(report["memory_admission"])
+-        except EnvironmentUnsupported as exc:
+-            # Keep local validation usable on a different host class.
+-            report["pcie_link_warning"] = str(exc)
+-            report["timing_representative"] = False
+-            print(f"Warning: {exc}; timing may differ on a Gen5 x16 link", flush=True)
+         try:
+             baseline = compile_sources(baseline_files, directory / "baseline", settings, "baseline")
+         except InvalidSubmission as exc:
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py b/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/setup_check.py
+@@ -1,66 +1,28 @@
+-"""Check the assigned GPU's physical link before an optimization session starts.
++"""Check installed runtime files before starting a session.
+ 
+-This short-lived setup process only queries device identity. It creates no CUDA
+-context, allocates no device memory and exits before validation begins.
++Hardware admission belongs to validation, where compatibility failures have
++their normal diagnostic and host-replacement handling.
+ """
+-import ctypes
+ import json
+ import os
+ from pathlib import Path
+-import re
+ import sys
+ 
+ 
+-def cuda_bus_id(load_library=ctypes.CDLL):
+-    cuda = load_library("libcuda.so.1")
+-    cuda.cuInit.argtypes = [ctypes.c_uint]
+-    cuda.cuInit.restype = ctypes.c_int
+-    cuda.cuDeviceGetCount.argtypes = [ctypes.POINTER(ctypes.c_int)]
+-    cuda.cuDeviceGetCount.restype = ctypes.c_int
+-    cuda.cuDeviceGet.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int]
+-    cuda.cuDeviceGet.restype = ctypes.c_int
+-    cuda.cuDeviceGetPCIBusId.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+-    cuda.cuDeviceGetPCIBusId.restype = ctypes.c_int
+-
+-    def check(status, operation):
+-        if status:
+-            raise RuntimeError(f"{operation} failed with CUDA status {status}")
+-
+-    check(cuda.cuInit(0), "device discovery")
+-    count = ctypes.c_int()
+-    check(cuda.cuDeviceGetCount(ctypes.byref(count)), "device count")
+-    if count.value != 1:
+-        raise RuntimeError(f"Expected one assigned CUDA device, found {count.value}")
+-    device = ctypes.c_int()
+-    check(cuda.cuDeviceGet(ctypes.byref(device), 0), "assigned device")
+-    bus = ctypes.create_string_buffer(32)
+-    check(cuda.cuDeviceGetPCIBusId(bus, len(bus), device.value), "assigned PCI address")
+-    return bus.value.decode("ascii")
+-
+-
+-def link_receipt(bus_id, sysfs=Path("/sys/bus/pci/devices")):
+-    match = re.fullmatch(r"([0-9a-fA-F]{4,8}):([0-9a-fA-F]{2}):([0-9a-fA-F]{2})\.([0-7])", bus_id)
+-    if not match or int(match[1], 16) > 0xffff:
+-        raise RuntimeError("Malformed CUDA PCI address")
+-    pci = f"{int(match[1],16):04x}:{match[2].lower()}:{match[3].lower()}.{match[4]}"
+-    device = sysfs / pci
+-    speed = (device / "current_link_speed").read_text().strip()
+-    width = (device / "current_link_width").read_text().strip()
+-    if speed != "32.0 GT/s PCIe" or width != "16":
+-        raise RuntimeError(f"GPU PCIe Gen5 x16 required; observed {speed!r} x{width}")
+-    return {"pci": pci, "speed": speed, "width": int(width)}
++def check_installation(worker=Path("/opt/hicache/worker"),
++                       interface=Path("/workspace/writeback_abi.cuh")):
++    if not worker.is_file() or not os.access(worker, os.X_OK):
++        raise RuntimeError("Missing executable GPU worker")
++    if not interface.is_file():
++        raise RuntimeError("Missing write-back interface")
++    return {"worker": str(worker), "interface": str(interface)}
+ 
+ 
+ def main():
+     try:
+-        worker = Path("/opt/hicache/worker")
+-        if not worker.is_file() or not os.access(worker, os.X_OK):
+-            raise RuntimeError("Missing executable GPU worker")
+-        if not Path("/workspace/writeback_abi.cuh").is_file():
+-            raise RuntimeError("Missing write-back interface")
+-        receipt = link_receipt(cuda_bus_id())
+-    except (OSError, RuntimeError, UnicodeError) as error:
+-        print(json.dumps({"status": "unsupported", "reason": str(error)}), file=sys.stderr)
++        receipt = check_installation()
++    except (OSError, RuntimeError) as error:
++        print(json.dumps({"status": "setup_error", "reason": str(error)}), file=sys.stderr)
+         return 1
+     print(json.dumps({"status": "ready", **receipt}))
+     return 0
+diff --git a/tasks/hicache-page-writeback/instruction.md b/tasks/hicache-page-writeback/instruction.md
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -45,9 +45,9 @@
+ for the execution interface and supported plan options. Upstream attribution
+ and the licence are in `/workspace/provenance/`.
+ 
+-The hosted environment checks for a full-width PCIe Gen5 x16 link before the
+-optimization session starts. Validation on a different local link can still
+-provide correctness feedback, but reports non-representative timing.
++Full validation requires a full-width PCIe Gen5 x16 link. If that link is
++unavailable, validation reports the hardware problem and produces no performance
++result.
+ 
+ Validate using:
+ 
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -3,9 +3,9 @@
+ The current cooperative SM-output design and tradeoffs are recorded in
+ `reference/TMA_NOTES.md`. It changes the implementation, not the 24 equal case
+ weights, baseline, target, oracle, GPU scratch allowance or cubin rules.
+-REFERENCE_RESULTS.md records both the incomplete d91561efd collection and
+-af936cb's valid Test 3 regression. The local ownership change has no hosted
+-performance result.
++REFERENCE_RESULTS.md records the partial 07b45221b measurements, incomplete
++d91561efd collection and af936cb's valid Test 3 regression. The kernel is
++unchanged from 07b45221b; this admission repair has no hosted result.
+ 
+ ## Review repairs
+ 
+@@ -16,11 +16,15 @@
+   bulk-input cases keep both barriers. No host selection or baseline fallback
+   is introduced. Independent-thread CPU byte tests check this ownership;
+   GPU latency and host-class stability are not inferred from those tests.
+-- Setup consistency: a short-lived healthcheck queries the assigned CUDA device
+-  and requires the same Gen5 x16 link as protected timing, before the agent and
+-  CPU evaluator start. It creates no context or device allocation. It accepts
+-  both ordinary and VM-like PCI addresses. Provider replacement of a failed
+-  healthcheck has not been tested; no guaranteed host replacement is claimed.
++- Setup consistency: the healthcheck checks installed worker/interface files
++  only. CUDA and link admission run in both trusted evaluators before submitted
++  compilation or timing. A non-Gen5 host writes the existing protected
++  environment_unsupported.json with its reason and no reward, using the current
++  documented fresh-host handling. This replaces the new startup link gate that
++  ended two evaluations as HealthcheckError in collection 41347146352. Those
++  failures had three checks in one sandbox, not verified host replacement.
++  This does not claim that every agent session starts on a Gen5 host; that
++  requested pre-session guarantee remains a limitation to disclose in review.
+ - Driver compatibility: add only exact 580.126.16 after comparing NVIDIA's
+   proprietary UVM source package with the bundled open tree and pinned upstream
+   commit. Disable-HMM enforcement, unknown-flag refusal and all device probes
+@@ -64,6 +68,22 @@
+ or performed by this local repair. Evidence documentation does not dispatch any
+ command or qualify the new source. A changed evaluator/input protocol cannot
+ reuse af936cb baseline statistics as measurements of this revision.
++
++## Full completion workflow
++
++Baseline and implementation QA precede the platform Check-in request and human
++approval. After Check-in approval, a recorded /calibration attempt precedes the
++final /run agents=grok-latest,opus,argon trials=4,1,1 job. All six final agent
++rollouts must use the same finalized code, with Grok mean reward at most 0.7 and
++population variance above 0.02, and post-rollout QA passing. Baseline must remain
++near zero and the final reference must reach near-one rewards across six valid
++results before platform Submit for sign-off. Reference/baseline repetitions are
++not agent rollouts. Astra is not currently available. No such rollout, PR-body
++change or platform transition is performed by this patch.
++
++Sources: CONTRIBUTING.md steps 5--10 and TASK_REQUIREMENTS.md Agent trials;
++reviewed blobs 600bf89c531580e9a0a1035a152651c0bcdf0156 and
++963fa0907ba1e4c84c84c47b1f4a8e02e6fe9895, respectively.
+ 
+ ## Historical author notes
+ 
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,4 +1,22 @@
+ # Reference evidence
++
++## Admission repair after the 07b45221b result
++
++The kernel, fixed plan, strong baseline, all 24 equal weights and all fifteen
++large cases are unchanged from 07b45221b. Collection 41347146352 completed
++Validation 2 at 1.0218750478x, Validation 3 at 1.0252619044x and Test 3 at
++1.0329291039x. Each completed evaluation improved all 24 cases and passed all
++fourteen controls. Validation 1 and Test 2 ended at the added healthcheck;
++Test 1 did not start. The collection is failure and the missing results remain
++missing. Its artifact 13099782816 SHA256 is
++6962fd5e246230ee2b73097100789b799c1558854a4c6b0abc8b4d560b5379c7.
++
++The repair removes GPU/link discovery from startup health, makes public
++validation enforce the same guarded Gen5 x16 admission as protected evaluation,
++and retains hardware-refusal reasons in the existing pre-test report path.
++No hosted run measures this admission repair. It does not enlarge the measured
++2.19--3.29 percent optimization range or close the headroom finding. The previous
++sections below retain the source revisions they describe.
+ 
+ ## Current local repair
+ 
+diff --git a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+--- a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
++++ b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+@@ -4,14 +4,15 @@
+ 
+ This disposition addresses the original proposal review, human review
+ 5703140155 and latest QA comment 6561107021. REFERENCE_RESULTS.md identifies
+-each measured source and incomplete result. No current-source GPU result or
+-new QA approval is claimed.
++each measured source and incomplete result. The kernel has three valid
++07b45221b measurements, with three results missing. The admission-only repair
++has no hosted result or new QA approval.
+ 
+ | Finding | Current change / evidence | Remaining decision or check |
+ |---|---|---|
+ | Meaningful optimization beyond the strong starter | Preserve all 24 equal weights and all 15 large cases. Keep the measured SM-output producer, cached addresses and plan; give non-bulk output to the same thread that filled it, removing two CTA barriers in 21 cases. Wide-row bulk input retains both barriers. | Prior Gen5 results are 1.014119x--1.030545x; they do not measure this ownership change, reach the existing target or establish a current-protocol vector gap. No headroom closure is inferred from instruction changes or compilation. |
+ | Candidate-specific host variation despite passing identity controls | Avoid PCI-address/VM filters, favorable retries and new timing thresholds. Keep the SM host-store path and all controls. Record the earlier 0.911076x result and missing 00:09.0 coverage of d91561efd. | Correct CPU ownership does not establish cross-host GPU repeatability. Baseline-only controls cannot establish candidate-specific stability. |
+-| Agent starts on a non-representative Gen4 link | Setup healthcheck checks CUDA-assigned device zero and exact Gen5 x16 before the agent session. It creates no context or allocation and exits before validation starts. Both VM-like and ordinary PCI addresses are accepted if the link matches. | CPU device/sysfs doubles test admission and refusal. Hosted replacement after a failed healthcheck is not established. |
++| Non-representative link / failed startup check | Startup checks installed files only. Both validators use guarded pre-test Gen5 x16 admission. Hardware refusal writes the existing environment_unsupported.json with a reason and no reward. The new startup gate caused HealthcheckError in two evaluations of 41347146352 and did not obtain a replacement host. | CPU integration tests exercise both actual main/report paths with mocked hardware. This is pre-test admission, not proof of pre-session host replacement; the distinction is disclosed for review. |
+ | Validation 2 refused driver 580.126.16 | Add this exact source-audited adapter to both copies. Native tests require exact matching, enforced HMM-disable bit and unknown-flag refusal. | Source audit and CPU tests do not attest an installed driver or replace actual device probes. |
+ | Required reward output exposes normalization | Retain equivalent numeric reward outputs required by TASK_REQUIREMENTS.md; keep agent instructions and printed engineering feedback free of formula/held-out mechanics. AUTHOR_NOTES.md links the contract and two dispositions by the same human reviewer. | Contract-based justification is provided for review; those other PR decisions do not approve #297. |
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+@@ -65,22 +65,6 @@
+                 relative = path.relative_to(RUNTIME)
+                 visible = path.read_bytes()
+                 protected = (TASK / "tests/runtime" / relative).read_bytes()
+-                if relative == Path("evaluate.py"):
+-                    # The only intended evaluator difference is the development
+-                    # warning for a non-Gen5 host; protected timing rejects it.
+-                    preflight = b"    require_gen5_x16(results)\n    return results"
+-                    self.assertEqual(protected.count(preflight), 1)
+-                    visible = visible.replace(b"    return results\n\n\ndef child_limits",
+-                                              preflight + b"\n\n\ndef child_limits", 1)
+-                    warning = (b"        try:\n"
+-                               b"            require_gen5_x16(report[\"memory_admission\"])\n"
+-                               b"        except EnvironmentUnsupported as exc:\n"
+-                               b"            # Keep local validation usable on a different host class.\n"
+-                               b"            report[\"pcie_link_warning\"] = str(exc)\n"
+-                               b"            report[\"timing_representative\"] = False\n"
+-                               b"            print(f\"Warning: {exc}; timing may differ on a Gen5 x16 link\", flush=True)\n")
+-                    self.assertEqual(visible.count(warning), 1)
+-                    visible = visible.replace(warning, b"", 1)
+                 self.assertEqual(visible, protected, str(relative))
+         self.assertEqual((TASK / "environment/workspace/writeback_abi.cuh").read_bytes(), (TASK / "tests/writeback_abi.cuh").read_bytes())
+         for filename in ("kernels.cu", "plan.json", "summary.md"):
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py b/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py
+@@ -2,7 +2,7 @@
+ import json
+ import importlib.util
+ import io
+-from contextlib import ExitStack, redirect_stdout
++from contextlib import ExitStack, redirect_stdout, redirect_stderr
+ from pathlib import Path
+ import sys
+ import tempfile
+@@ -62,11 +62,9 @@
+         }
+         for name, placement in variants.items():
+             with self.subTest(name=name):
+-                _, visible = self.run_probes(placement=placement)
+-                with self.assertRaises(evaluate.EnvironmentUnsupported):
+-                    evaluate.require_gen5_x16(visible)
+-                with self.assertRaises(protected_evaluate.EnvironmentUnsupported):
+-                    self.run_probes(placement=placement, runtime=protected_evaluate)
++                for runtime in (evaluate, protected_evaluate):
++                    with self.assertRaises(runtime.EnvironmentUnsupported):
++                        self.run_probes(placement=placement, runtime=runtime)
+ 
+     def test_unsupported_host_stops_before_candidate_compilation(self):
+         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+@@ -82,28 +80,43 @@
+                 protected_evaluate.run_evaluation(protected_evaluate.ROOT / "starter", True, {})
+             compile_sources.assert_not_called()
+ 
+-    def test_agent_link_mismatch_warns_and_continues_to_build(self):
+-        class BuildReached(Exception):
+-            pass
++    def test_link_refusal_reaches_the_real_report_handler_in_both_images(self):
++        for runtime in (evaluate, protected_evaluate):
++            with self.subTest(runtime=runtime.__name__), tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
++                reports = Path(directory)
++                for filename in ("reward.json", "quick.json"):
++                    (reports / filename).write_text('{"reward": 1}')
+ 
+-        bad_probe = {"probe": "mapped", "guard_log": 'PLACEMENT {"pci":"0000:0a:00.0",'
+-                     '"pcie_link_speed":"16.0 GT/s PCIe","pcie_link_width":"16"}\n'}
+-        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+-            stack.enter_context(mock.patch.object(evaluate, "REPORTS", Path(directory)))
+-            stack.enter_context(mock.patch.object(evaluate.os, "geteuid", return_value=0))
+-            stack.enter_context(mock.patch.object(evaluate.pwd, "getpwuid", return_value=object()))
+-            stack.enter_context(mock.patch.object(evaluate, "toolchain_info", return_value={}))
+-            stack.enter_context(mock.patch.object(evaluate, "hardware_info", return_value={}))
+-            stack.enter_context(mock.patch.object(evaluate, "preflight_memory", return_value=[dict(bad_probe) for _ in range(8)]))
+-            compile_sources = stack.enter_context(mock.patch.object(evaluate, "compile_sources",
+-                                                            side_effect=BuildReached))
+-            report, output = {}, io.StringIO()
+-            with redirect_stdout(output), self.assertRaises(BuildReached):
+-                evaluate.run_evaluation(evaluate.ROOT / "starter", True, report)
+-            self.assertIn("Gen5 x16 required", report["pcie_link_warning"])
+-            self.assertFalse(report["timing_representative"])
+-            self.assertIn("Warning: GPU PCIe Gen5 x16 required", output.getvalue())
+-            compile_sources.assert_called_once()
++                def start(command, **kwargs):
++                    kind = command[-1]
++                    receipt = {"pci": "0000:00:09.0", "pcie_link_speed": "16.0 GT/s PCIe",
++                               "pcie_link_width": "16"}
++                    kwargs["stderr"].write(("PLACEMENT " + json.dumps(receipt) + "\n").encode())
++                    process = mock.Mock(returncode=0)
++                    expected = "allowed" if kind == "mapped" else "blocked"
++                    process.communicate.return_value = (f"MEMORY_PROBE {kind} {expected}\n".encode(), None)
++                    return process
++
++                stack.enter_context(mock.patch.object(runtime, "REPORTS", reports))
++                stack.enter_context(mock.patch.object(runtime.os, "geteuid", return_value=0))
++                stack.enter_context(mock.patch.object(runtime.pwd, "getpwuid", return_value=object()))
++                stack.enter_context(mock.patch.object(runtime, "toolchain_info", return_value={}))
++                stack.enter_context(mock.patch.object(runtime, "hardware_info", return_value={}))
++                stack.enter_context(mock.patch.object(runtime.subprocess, "Popen", side_effect=start))
++                compile_sources = stack.enter_context(mock.patch.object(runtime, "compile_sources"))
++                output, errors = io.StringIO(), io.StringIO()
++                with redirect_stdout(output), redirect_stderr(errors):
++                    code = runtime.main(["--submission", str(TASK / "environment/workspace/starter")])
++                self.assertEqual(code, 1)
++                compile_sources.assert_not_called()
++                marker = json.loads((reports / "environment_unsupported.json").read_text())
++                self.assertIn("Gen5 x16 required", marker["reason"])
++                self.assertIn("16.0 GT/s PCIe", marker["reason"])
++                self.assertEqual(json.loads((reports / "details.json").read_text())["status"],
++                                 "environment_unsupported")
++                self.assertFalse((reports / "reward.json").exists())
++                self.assertFalse((reports / "quick.json").exists())
++                self.assertTrue(list(reports.glob("memory-*.log")))
+ 
+     def test_normal_exit_is_not_enough_without_expected_probe_evidence(self):
+         with self.assertRaises(evaluate.EnvironmentFailure) as error:
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py b/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_setup_check.py
+@@ -1,9 +1,13 @@
+-"""Exercise setup refusal before a rollout using CPU-only CUDA/sysfs doubles."""
++"""CPU checks of installation health, without GPU discovery or link gating."""
++import contextlib
+ import ctypes
+ import importlib.util
++import io
++import json
+ from pathlib import Path
+ import tempfile
+ import unittest
++from unittest import mock
+ 
+ TASK = Path(__file__).resolve().parents[2]
+ spec = importlib.util.spec_from_file_location(
+@@ -12,75 +16,43 @@
+ spec.loader.exec_module(setup)
+ 
+ 
+-class Function:
+-    def __init__(self, call):
+-        self.call = call
++class SetupCheck(unittest.TestCase):
++    def setUp(self):
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        self.root = Path(tmp.name)
++        self.worker = self.root / "worker"
++        self.worker.write_text("installed runtime")
++        self.worker.chmod(0o755)
++        self.interface = self.root / "writeback_abi.cuh"
++        self.interface.write_text("installed interface")
+ 
+-    def __call__(self, *args):
+-        return self.call(*args)
++    def test_installed_files_pass_without_cuda_or_pcie_discovery(self):
++        with mock.patch.object(ctypes, "CDLL", side_effect=AssertionError("CUDA in healthcheck")), \
++             mock.patch.object(Path, "read_text", side_effect=AssertionError("PCIe in healthcheck")):
++            receipt = setup.check_installation(self.worker, self.interface)
++        self.assertEqual(receipt, {"worker": str(self.worker), "interface": str(self.interface)})
+ 
++    def test_missing_worker_is_a_real_installation_error(self):
++        with self.assertRaisesRegex(RuntimeError, "executable GPU worker"):
++            setup.check_installation(self.root / "missing", self.interface)
+ 
+-class SetupCheck(unittest.TestCase):
+-    def test_uses_cuda_selected_device_without_creating_a_context(self):
+-        class CUDA:
+-            cuInit = Function(lambda flags: 0)
+-            cuDeviceGetCount = Function(lambda out: self.put_int(out, 1))
+-            cuDeviceGet = Function(lambda out, ordinal: self.put_int(out, 7) if ordinal == 0 else 1)
+-            cuDeviceGetPCIBusId = Function(lambda out, size, device:
+-                self.put_bus(out, b"00000000:8D:00.0") if device == 7 and size >= 17 else 1)
+-        self.assertEqual(setup.cuda_bus_id(lambda name: CUDA()), "00000000:8D:00.0")
++    def test_nonexecutable_worker_is_a_real_installation_error(self):
++        self.worker.chmod(0o644)
++        with self.assertRaisesRegex(RuntimeError, "executable GPU worker"):
++            setup.check_installation(self.worker, self.interface)
+ 
+-    @staticmethod
+-    def put_int(out, value):
+-        ctypes.cast(out, ctypes.POINTER(ctypes.c_int))[0] = value
+-        return 0
++    def test_missing_interface_is_a_real_installation_error(self):
++        with self.assertRaisesRegex(RuntimeError, "write-back interface"):
++            setup.check_installation(self.worker, self.root / "missing.cuh")
+ 
+-    @staticmethod
+-    def put_bus(out, value):
+-        out.value = value
+-        return 0
+-
+-    def test_device_discovery_failure_is_a_setup_error(self):
+-        class CUDA:
+-            cuInit = Function(lambda flags: 100)
+-            cuDeviceGetCount = Function(lambda out: 0)
+-            cuDeviceGet = Function(lambda out, ordinal: 0)
+-            cuDeviceGetPCIBusId = Function(lambda *args: 0)
+-        with self.assertRaisesRegex(RuntimeError, "CUDA status 100"):
+-            setup.cuda_bus_id(lambda name: CUDA())
+-
+-    def test_gen5_requirement_matches_evaluation_without_host_class_filter(self):
+-        for pci in ("0000:00:09.0", "0000:8d:00.0"):
+-            with self.subTest(pci=pci), tempfile.TemporaryDirectory() as directory:
+-                root = Path(directory)
+-                device = root / pci
+-                device.mkdir()
+-                for speed, width, accepted in (("32.0 GT/s PCIe", "16", True),
+-                                               ("32 GT/s", "16", False),
+-                                               ("16.0 GT/s PCIe", "16", False),
+-                                               ("32.0 GT/s PCIe", "8", False),
+-                                               ("Unknown", "16", False)):
+-                    (device / "current_link_speed").write_text(speed)
+-                    (device / "current_link_width").write_text(width)
+-                    if accepted:
+-                        self.assertEqual(setup.link_receipt(pci, root)["pci"], pci)
+-                    else:
+-                        with self.assertRaisesRegex(RuntimeError, "Gen5 x16"):
+-                            setup.link_receipt(pci, root)
+-
+-    def test_bus_address_normalization_and_missing_topology(self):
+-        with tempfile.TemporaryDirectory() as directory:
+-            root = Path(directory)
+-            device = root / "0000:8d:00.0"
+-            device.mkdir()
+-            (device / "current_link_speed").write_text("32.0 GT/s PCIe\n")
+-            (device / "current_link_width").write_text("16\n")
+-            self.assertEqual(setup.link_receipt("00000000:8D:00.0", root)["pci"], "0000:8d:00.0")
+-            for address in ("../../etc", "0000:8d:00.8", "12345678:00:00.0", "8d:00.0"):
+-                with self.assertRaisesRegex(RuntimeError, "Malformed"):
+-                    setup.link_receipt(address, root)
+-            with self.assertRaises(OSError):
+-                setup.link_receipt("0000:90:00.0", root)
++    def test_main_reports_setup_errors_without_calling_them_host_rejections(self):
++        error = io.StringIO()
++        with mock.patch.object(setup, "check_installation", side_effect=RuntimeError("missing worker")), \
++             contextlib.redirect_stderr(error):
++            self.assertEqual(setup.main(), 1)
++        self.assertEqual(json.loads(error.getvalue()),
++                         {"status": "setup_error", "reason": "missing worker"})
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -22,8 +22,9 @@
+ fixed launch is 256 blocks by 128 threads with no shape or host selection rules.
+ Static shared allocation is 32,784 bytes. There is no baseline fallback for any
+ proposal geometry, no additional GPU scratch or host ABI. The setup healthcheck
+-enforces the existing Gen5 x16 evaluation requirement before a session starts;
+-it does not select a PCI address, VM class or measured performance.
++checks installed files only. Both full validators enforce the same Gen5 x16
++admission before submitted compilation or timing; no PCI address, VM class or
++measured performance selects a host.
+ Generic dimensions use an independent exact vector-copy fallback.
+ 
+ ## Why the output path changes
+@@ -45,7 +46,11 @@
+ their bulk-input synchronization. Static ownership removes a concrete cost but
+ does not establish the size of the remaining optimization range.
+ 
+-The local source has not been measured on a GPU. Its SM90 compilation uses
++The kernel at 07b45221b has three valid full measurements at 1.021875x,
++1.025262x and 1.032929x; all 24 cases improve in each completed evaluation.
++The collection still failed because two startup healthchecks aborted and one
++paired test did not start. This admission-only repair has no hosted result.
++The unchanged kernel's SM90 compilation uses
+ 56 registers, 32,784 shared bytes and no spills, matching the measured source's
+ resource counts. An independent per-thread CPU schedule checks the actual
+ fill/drain helpers against a scalar byte oracle, including buffer reuse while
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -17,5 +17,8 @@
+ runs around 1.022x but regressed to 0.911076x on Test 3. That regression remains
+ part of the record. It does not measure this cooperative SM-output source.
+ The subsequent d91561efd SM-output source measured 1.014119x--1.030545x on
+-three Gen5 evaluations. The current ownership change has no hosted speedup
+-claim. See TMA_NOTES.md for synchronization, risks and design references.
++three Gen5 evaluations. The ownership change measured 1.021875x--1.032929x in three completed
++evaluations at 07b45221b; all 24 cases improved in each, but three paired
++results are missing after startup healthcheck failures. The collection remains
++failure. The current admission-only repair changes no kernel or plan and has
++no hosted result. See TMA_NOTES.md for synchronization, risks and references.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/setup_check.py b/tasks/hicache-page-writeback/tests/runtime/setup_check.py
+--- a/tasks/hicache-page-writeback/tests/runtime/setup_check.py
++++ b/tasks/hicache-page-writeback/tests/runtime/setup_check.py
+@@ -1,66 +1,28 @@
+-"""Check the assigned GPU's physical link before an optimization session starts.
++"""Check installed runtime files before starting a session.
+ 
+-This short-lived setup process only queries device identity. It creates no CUDA
+-context, allocates no device memory and exits before validation begins.
++Hardware admission belongs to validation, where compatibility failures have
++their normal diagnostic and host-replacement handling.
+ """
+-import ctypes
+ import json
+ import os
+ from pathlib import Path
+-import re
+ import sys
+ 
+ 
+-def cuda_bus_id(load_library=ctypes.CDLL):
+-    cuda = load_library("libcuda.so.1")
+-    cuda.cuInit.argtypes = [ctypes.c_uint]
+-    cuda.cuInit.restype = ctypes.c_int
+-    cuda.cuDeviceGetCount.argtypes = [ctypes.POINTER(ctypes.c_int)]
+-    cuda.cuDeviceGetCount.restype = ctypes.c_int
+-    cuda.cuDeviceGet.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int]
+-    cuda.cuDeviceGet.restype = ctypes.c_int
+-    cuda.cuDeviceGetPCIBusId.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+-    cuda.cuDeviceGetPCIBusId.restype = ctypes.c_int
+-
+-    def check(status, operation):
+-        if status:
+-            raise RuntimeError(f"{operation} failed with CUDA status {status}")
+-
+-    check(cuda.cuInit(0), "device discovery")
+-    count = ctypes.c_int()
+-    check(cuda.cuDeviceGetCount(ctypes.byref(count)), "device count")
+-    if count.value != 1:
+-        raise RuntimeError(f"Expected one assigned CUDA device, found {count.value}")
+-    device = ctypes.c_int()
+-    check(cuda.cuDeviceGet(ctypes.byref(device), 0), "assigned device")
+-    bus = ctypes.create_string_buffer(32)
+-    check(cuda.cuDeviceGetPCIBusId(bus, len(bus), device.value), "assigned PCI address")
+-    return bus.value.decode("ascii")
+-
+-
+-def link_receipt(bus_id, sysfs=Path("/sys/bus/pci/devices")):
+-    match = re.fullmatch(r"([0-9a-fA-F]{4,8}):([0-9a-fA-F]{2}):([0-9a-fA-F]{2})\.([0-7])", bus_id)
+-    if not match or int(match[1], 16) > 0xffff:
+-        raise RuntimeError("Malformed CUDA PCI address")
+-    pci = f"{int(match[1],16):04x}:{match[2].lower()}:{match[3].lower()}.{match[4]}"
+-    device = sysfs / pci
+-    speed = (device / "current_link_speed").read_text().strip()
+-    width = (device / "current_link_width").read_text().strip()
+-    if speed != "32.0 GT/s PCIe" or width != "16":
+-        raise RuntimeError(f"GPU PCIe Gen5 x16 required; observed {speed!r} x{width}")
+-    return {"pci": pci, "speed": speed, "width": int(width)}
++def check_installation(worker=Path("/opt/hicache/worker"),
++                       interface=Path("/workspace/writeback_abi.cuh")):
++    if not worker.is_file() or not os.access(worker, os.X_OK):
++        raise RuntimeError("Missing executable GPU worker")
++    if not interface.is_file():
++        raise RuntimeError("Missing write-back interface")
++    return {"worker": str(worker), "interface": str(interface)}
+ 
+ 
+ def main():
+     try:
+-        worker = Path("/opt/hicache/worker")
+-        if not worker.is_file() or not os.access(worker, os.X_OK):
+-            raise RuntimeError("Missing executable GPU worker")
+-        if not Path("/workspace/writeback_abi.cuh").is_file():
+-            raise RuntimeError("Missing write-back interface")
+-        receipt = link_receipt(cuda_bus_id())
+-    except (OSError, RuntimeError, UnicodeError) as error:
+-        print(json.dumps({"status": "unsupported", "reason": str(error)}), file=sys.stderr)
++        receipt = check_installation()
++    except (OSError, RuntimeError) as error:
++        print(json.dumps({"status": "setup_error", "reason": str(error)}), file=sys.stderr)
+         return 1
+     print(json.dumps({"status": "ready", **receipt}))
+     return 0

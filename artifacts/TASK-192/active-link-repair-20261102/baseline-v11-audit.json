@@ -1,0 +1,2583 @@
+{
+  "archive_sha256": "483a389a533f7c216a4656f152a60d7b794ef8c22325f87d92cb65a79ca5a69c",
+  "kind": "baseline",
+  "expected_head": "af5b6ca2f75a4fbe76cc43277b606bda1ce185b6",
+  "all_six_normal": false,
+  "rows": [
+    {
+      "trial": 1,
+      "split": "test",
+      "status": "valid",
+      "result": {
+        "invalid": 0,
+        "speedup": 0.9998596091874543,
+        "latency_ms": 5.938621560096286,
+        "payload_gbps": 47.45773589219118
+      },
+      "checks": {
+        "invalid_zero": true,
+        "finite_speedup": true,
+        "original_24_cases": true,
+        "baseline_hash": true,
+        "submission_hash": true,
+        "protocol_hash": true,
+        "fourteen_controls": true,
+        "controls_pass": true,
+        "aggregate_control_pass": true,
+        "representative": true,
+        "gen5_x16": true,
+        "aggregate_matches_equal_weights": true,
+        "large_case_count": true
+      },
+      "all_checks_pass": true,
+      "source": "run-1/harbor-test-output/41451261265-baseline-test-1/calibration-test-task__pV7QPzP/verifier/details.json",
+      "submission_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+      "timing_protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+      "links": [
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:2f:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        }
+      ],
+      "small_geometric_speedup": 1.0003510730277332,
+      "large_geometric_speedup": 0.9995648467878109,
+      "regressions": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9956910024340941,
+          "candidate_seconds": 0.00012155595919164146,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9998675729498138,
+          "candidate_seconds": 0.00012313651437581382,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9966441175244981,
+          "candidate_seconds": 0.00037124721683519054,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 0.9968240640200123,
+          "candidate_seconds": 0.0003922737348519367,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.998255975698498,
+          "candidate_seconds": 0.0026354181232194924,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9984897205605405,
+          "candidate_seconds": 0.002652171621750714,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9993460833150595,
+          "candidate_seconds": 0.0103610468419253,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9989047056818832,
+          "candidate_seconds": 0.010367168305113814,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 0.997714624505275,
+          "candidate_seconds": 0.010370228407909477,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "permuted",
+          "speedup": 0.9998624503003083,
+          "candidate_seconds": 0.010354631943791643,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9976886219290968,
+          "candidate_seconds": 0.01036203533521546,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9977631014265635,
+          "candidate_seconds": 0.020643960380903083,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9987592300998722,
+          "candidate_seconds": 0.02061298485508644,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "cases": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.004039772740786,
+          "candidate_seconds": 0.0001219352502573087,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9956910024340941,
+          "candidate_seconds": 0.00012155595919164146,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9998675729498138,
+          "candidate_seconds": 0.00012313651437581382,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0009166263898357,
+          "candidate_seconds": 0.00036937877274596125,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9966441175244981,
+          "candidate_seconds": 0.00037124721683519054,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0015317896002713,
+          "candidate_seconds": 0.00037403423562857186,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 1.0033243653048594,
+          "candidate_seconds": 0.00039361397751810716,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 0.9968240640200123,
+          "candidate_seconds": 0.0003922737348519367,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 1.0043645489438,
+          "candidate_seconds": 0.0003898226460167495,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0001575529381965,
+          "candidate_seconds": 0.002640009555158016,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 1.0018264652099562,
+          "candidate_seconds": 0.0026374761734381247,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.998255975698498,
+          "candidate_seconds": 0.0026354181232194924,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0026261553870401,
+          "candidate_seconds": 0.00264149446177461,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 1.0016406542796994,
+          "candidate_seconds": 0.0026331782048960813,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9984897205605405,
+          "candidate_seconds": 0.002652171621750714,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 1.0000058381147803,
+          "candidate_seconds": 0.0103632710129095,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9993460833150595,
+          "candidate_seconds": 0.0103610468419253,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9989047056818832,
+          "candidate_seconds": 0.010367168305113814,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 0.997714624505275,
+          "candidate_seconds": 0.010370228407909477,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "permuted",
+          "speedup": 0.9998624503003083,
+          "candidate_seconds": 0.010354631943791643,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9976886219290968,
+          "candidate_seconds": 0.01036203533521546,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 1.0004487221609173,
+          "candidate_seconds": 0.02059484391179783,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9977631014265635,
+          "candidate_seconds": 0.020643960380903083,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9987592300998722,
+          "candidate_seconds": 0.02061298485508644,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "accepted_root": {
+        "path": "run-1/test.json",
+        "exists": true,
+        "same_head": true,
+        "same_result_pointer": true,
+        "same_speedup": true
+      }
+    },
+    {
+      "trial": 1,
+      "split": "validation",
+      "status": "valid",
+      "result": {
+        "invalid": 0,
+        "speedup": 0.9993346293294831,
+        "latency_ms": 5.979454502155815,
+        "payload_gbps": 46.00935065786629
+      },
+      "checks": {
+        "invalid_zero": true,
+        "finite_speedup": true,
+        "original_24_cases": true,
+        "baseline_hash": true,
+        "submission_hash": true,
+        "protocol_hash": true,
+        "fourteen_controls": true,
+        "controls_pass": true,
+        "aggregate_control_pass": true,
+        "representative": true,
+        "gen5_x16": true,
+        "aggregate_matches_equal_weights": true,
+        "large_case_count": true
+      },
+      "all_checks_pass": true,
+      "source": "run-1/harbor-primary-output/41451261265-baseline-validation-1/calibration-task__cNDXxnv/verifier/details.json",
+      "submission_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+      "timing_protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+      "links": [
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:49:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        }
+      ],
+      "small_geometric_speedup": 0.9988591290418405,
+      "large_geometric_speedup": 0.9996200381473829,
+      "regressions": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.994776924848792,
+          "candidate_seconds": 0.00014378061739808674,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9961698062857351,
+          "candidate_seconds": 0.00040029201975994976,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9980085074561812,
+          "candidate_seconds": 0.0003914359152212052,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 0.9936522475698945,
+          "candidate_seconds": 0.00041095859266962654,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 0.9957208486108262,
+          "candidate_seconds": 0.00040444272267629253,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 0.9996044107456628,
+          "candidate_seconds": 0.000408790372401155,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9988041405883631,
+          "candidate_seconds": 0.002688141638683672,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9932427394972105,
+          "candidate_seconds": 0.002701198167739064,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9999409045088644,
+          "candidate_seconds": 0.002687132046950347,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9959764031399899,
+          "candidate_seconds": 0.010447816111238052,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9990502423986839,
+          "candidate_seconds": 0.010428839301659222,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9983768836780308,
+          "candidate_seconds": 0.010419596942783447,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9995376741540681,
+          "candidate_seconds": 0.020652423636826515,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9995622211391443,
+          "candidate_seconds": 0.020679957975895308,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "cases": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.994776924848792,
+          "candidate_seconds": 0.00014378061739808674,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 1.0061330844133376,
+          "candidate_seconds": 0.00014048177700328254,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0024842063978567,
+          "candidate_seconds": 0.00013748967264853022,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0032558839778438,
+          "candidate_seconds": 0.0003988142456585365,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9961698062857351,
+          "candidate_seconds": 0.00040029201975994976,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9980085074561812,
+          "candidate_seconds": 0.0003914359152212052,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 0.9936522475698945,
+          "candidate_seconds": 0.00041095859266962654,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 0.9957208486108262,
+          "candidate_seconds": 0.00040444272267629253,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 0.9996044107456628,
+          "candidate_seconds": 0.000408790372401155,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0018338712853965,
+          "candidate_seconds": 0.0026864482703562336,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9988041405883631,
+          "candidate_seconds": 0.002688141638683672,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9932427394972105,
+          "candidate_seconds": 0.002701198167739064,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0031435689309773,
+          "candidate_seconds": 0.0026848366673985964,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9999409045088644,
+          "candidate_seconds": 0.002687132046950347,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 1.0003158123081937,
+          "candidate_seconds": 0.0026774039324642443,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9959764031399899,
+          "candidate_seconds": 0.010447816111238052,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 1.0008668794122708,
+          "candidate_seconds": 0.010439271994809792,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9990502423986839,
+          "candidate_seconds": 0.010428839301659222,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 1.00232555558439,
+          "candidate_seconds": 0.01040219026816004,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "permuted",
+          "speedup": 1.000072345149145,
+          "candidate_seconds": 0.010418750597920079,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9983768836780308,
+          "candidate_seconds": 0.010419596942783447,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 1.00129456289314,
+          "candidate_seconds": 0.020656414563418303,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9995376741540681,
+          "candidate_seconds": 0.020652423636826515,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9995622211391443,
+          "candidate_seconds": 0.020679957975895308,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "accepted_root": {
+        "path": "run-1/validation.json",
+        "exists": true,
+        "same_head": true,
+        "same_result_pointer": true,
+        "same_speedup": true
+      }
+    },
+    {
+      "trial": 2,
+      "split": "test",
+      "status": "valid",
+      "result": {
+        "invalid": 0,
+        "speedup": 0.9996961918931917,
+        "latency_ms": 5.988584336500976,
+        "payload_gbps": 46.06178155608443
+      },
+      "checks": {
+        "invalid_zero": true,
+        "finite_speedup": true,
+        "original_24_cases": true,
+        "baseline_hash": true,
+        "submission_hash": true,
+        "protocol_hash": true,
+        "fourteen_controls": true,
+        "controls_pass": true,
+        "aggregate_control_pass": true,
+        "representative": true,
+        "gen5_x16": true,
+        "aggregate_matches_equal_weights": true,
+        "large_case_count": true
+      },
+      "all_checks_pass": true,
+      "source": "run-2/harbor-test-output/41451261265-baseline-test-2/calibration-test-task__5J5sZVi/verifier/details.json",
+      "submission_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+      "timing_protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+      "links": [
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:6b:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        }
+      ],
+      "small_geometric_speedup": 0.9992082138397512,
+      "large_geometric_speedup": 0.9999890931072194,
+      "regressions": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9901325765589329,
+          "candidate_seconds": 0.00014316476367720515,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.9995829342958785,
+          "candidate_seconds": 0.00039095134019721686,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9993939427978331,
+          "candidate_seconds": 0.0003909085307460046,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 0.9955335759073968,
+          "candidate_seconds": 0.00040439105119673455,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 0.9988397753892228,
+          "candidate_seconds": 0.0004057651758201719,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 0.9980502559004585,
+          "candidate_seconds": 0.002672227915480709,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9979851090521952,
+          "candidate_seconds": 0.0026636781739703347,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9978685904367817,
+          "candidate_seconds": 0.002676451052309102,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9989673432780927,
+          "candidate_seconds": 0.010442061983571524,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.995606112634297,
+          "candidate_seconds": 0.010452460731231367,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9999409027473148,
+          "candidate_seconds": 0.020736827559409657,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9977976365444208,
+          "candidate_seconds": 0.020765967761285534,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "cases": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0041933185324243,
+          "candidate_seconds": 0.00014810164541139472,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9901325765589329,
+          "candidate_seconds": 0.00014316476367720515,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0031538545488223,
+          "candidate_seconds": 0.00014522226246946438,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.9995829342958785,
+          "candidate_seconds": 0.00039095134019721686,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9993939427978331,
+          "candidate_seconds": 0.0003909085307460046,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0003977178673586,
+          "candidate_seconds": 0.0003905874185545727,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 0.9955335759073968,
+          "candidate_seconds": 0.00040439105119673455,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 1.0017186449197157,
+          "candidate_seconds": 0.0004023115760352913,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 0.9988397753892228,
+          "candidate_seconds": 0.0004057651758201719,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 0.9980502559004585,
+          "candidate_seconds": 0.002672227915480709,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 1.0050259893325961,
+          "candidate_seconds": 0.0026604418763099768,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9979851090521952,
+          "candidate_seconds": 0.0026636781739703347,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0008892508848473,
+          "candidate_seconds": 0.0026723756954566665,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 1.0016292554101995,
+          "candidate_seconds": 0.002660144408142512,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.9978685904367817,
+          "candidate_seconds": 0.002676451052309102,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9989673432780927,
+          "candidate_seconds": 0.010442061983571524,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 1.000863438711067,
+          "candidate_seconds": 0.01043710093929308,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.995606112634297,
+          "candidate_seconds": 0.010452460731231367,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 1.0019001082699133,
+          "candidate_seconds": 0.010434006940892453,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "permuted",
+          "speedup": 1.0010538479100861,
+          "candidate_seconds": 0.01045147619743859,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 1.0022384365210855,
+          "candidate_seconds": 0.010420564088704978,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9999409027473148,
+          "candidate_seconds": 0.020736827559409657,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9977976365444208,
+          "candidate_seconds": 0.020765967761285534,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 1.000058516910679,
+          "candidate_seconds": 0.020758834988418882,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "accepted_root": {
+        "path": "run-2/test.json",
+        "exists": true,
+        "same_head": true,
+        "same_result_pointer": true,
+        "same_speedup": true
+      }
+    },
+    {
+      "trial": 2,
+      "split": "validation",
+      "status": "valid",
+      "result": {
+        "invalid": 0,
+        "speedup": 1.000786958538474,
+        "latency_ms": 5.96911813547307,
+        "payload_gbps": 46.55408268696498
+      },
+      "checks": {
+        "invalid_zero": true,
+        "finite_speedup": true,
+        "original_24_cases": true,
+        "baseline_hash": true,
+        "submission_hash": true,
+        "protocol_hash": true,
+        "fourteen_controls": true,
+        "controls_pass": true,
+        "aggregate_control_pass": true,
+        "representative": true,
+        "gen5_x16": true,
+        "aggregate_matches_equal_weights": true,
+        "large_case_count": true
+      },
+      "all_checks_pass": true,
+      "source": "run-2/harbor-primary-output/41451261265-baseline-validation-2/calibration-task__fEANHvr/verifier/details.json",
+      "submission_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+      "timing_protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+      "links": [
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:19:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        }
+      ],
+      "small_geometric_speedup": 1.0019864031690586,
+      "large_geometric_speedup": 1.0000679810615212,
+      "regressions": [
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9989768501703339,
+          "candidate_seconds": 0.0003840120599377382,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9994940462513556,
+          "candidate_seconds": 0.00038416302807776155,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.998004496767076,
+          "candidate_seconds": 0.002677263346496322,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9975012255557809,
+          "candidate_seconds": 0.0026948169998837583,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9993075663428759,
+          "candidate_seconds": 0.01040045664004471,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9999500880268557,
+          "candidate_seconds": 0.010432373411741488,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 0.9984526953273511,
+          "candidate_seconds": 0.01039240769902334,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9995538310063524,
+          "candidate_seconds": 0.01041609489480909,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9993371671613532,
+          "candidate_seconds": 0.02067377865056734,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "cases": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0054629768104653,
+          "candidate_seconds": 0.00013429065755293627,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 1.003417105169222,
+          "candidate_seconds": 0.0001329727889353683,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0004526502848412,
+          "candidate_seconds": 0.00013429772133398245,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0019063351819852,
+          "candidate_seconds": 0.0003827023130311274,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 0.9989768501703339,
+          "candidate_seconds": 0.0003840120599377382,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9994940462513556,
+          "candidate_seconds": 0.00038416302807776155,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 1.0029844268403258,
+          "candidate_seconds": 0.0004006828749731513,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 1.0042894347573916,
+          "candidate_seconds": 0.00039709141461601765,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 1.0009133672251158,
+          "candidate_seconds": 0.00039701503745056686,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0015992200767225,
+          "candidate_seconds": 0.0026793109377566886,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.998004496767076,
+          "candidate_seconds": 0.002677263346496322,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 1.0022010597262354,
+          "candidate_seconds": 0.0026752230825634895,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0021939944199603,
+          "candidate_seconds": 0.002687565987911576,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9975012255557809,
+          "candidate_seconds": 0.0026948169998837583,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 1.000657940367596,
+          "candidate_seconds": 0.0026801328326349796,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 1.0010086906589923,
+          "candidate_seconds": 0.010393430491757397,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9993075663428759,
+          "candidate_seconds": 0.01040045664004471,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9999500880268557,
+          "candidate_seconds": 0.010432373411741488,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 0.9984526953273511,
+          "candidate_seconds": 0.01039240769902334,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "permuted",
+          "speedup": 1.0001438765156365,
+          "candidate_seconds": 0.010392902356898751,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9995538310063524,
+          "candidate_seconds": 0.01041609489480909,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 1.000010304373771,
+          "candidate_seconds": 0.02065835081630784,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9993371671613532,
+          "candidate_seconds": 0.02067377865056734,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 1.0011118567451804,
+          "candidate_seconds": 0.02065749920704827,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "accepted_root": {
+        "path": "run-2/validation.json",
+        "exists": true,
+        "same_head": true,
+        "same_result_pointer": true,
+        "same_speedup": true
+      }
+    },
+    {
+      "trial": 3,
+      "split": "test",
+      "status": "measurement_unstable",
+      "result": {},
+      "checks": {
+        "invalid_zero": false,
+        "finite_speedup": false,
+        "original_24_cases": false,
+        "baseline_hash": true,
+        "submission_hash": true,
+        "protocol_hash": true,
+        "fourteen_controls": false,
+        "controls_pass": false,
+        "aggregate_control_pass": false,
+        "representative": true,
+        "gen5_x16": true,
+        "aggregate_matches_equal_weights": false,
+        "large_case_count": false
+      },
+      "all_checks_pass": false,
+      "source": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/details.json",
+      "submission_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+      "timing_protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+      "links": [
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:be:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        }
+      ],
+      "small_geometric_speedup": 1.0004046843246377,
+      "large_geometric_speedup": null,
+      "regressions": [
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.9983571669437258,
+          "candidate_seconds": 0.00041218673175387086,
+          "payload_bytes": 16777216
+        }
+      ],
+      "cases": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0007703370551868,
+          "candidate_seconds": 0.0001636867876280795,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 1.0015841172910824,
+          "candidate_seconds": 0.0001635861826297533,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0007974301828275,
+          "candidate_seconds": 0.0001643139369012866,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.9983571669437258,
+          "candidate_seconds": 0.00041218673175387086,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 1.0002875856471949,
+          "candidate_seconds": 0.00041203608957226064,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0006344388242745,
+          "candidate_seconds": 0.0004124220740544509,
+          "payload_bytes": 16777216
+        }
+      ],
+      "accepted_root": {
+        "path": "run-3/test.json",
+        "exists": false,
+        "same_head": false,
+        "same_result_pointer": false,
+        "same_speedup": true
+      }
+    },
+    {
+      "trial": 3,
+      "split": "validation",
+      "status": "valid",
+      "result": {
+        "invalid": 0,
+        "speedup": 0.9997750887753625,
+        "latency_ms": 8.327929504348155,
+        "payload_gbps": 34.399802014550204
+      },
+      "checks": {
+        "invalid_zero": true,
+        "finite_speedup": true,
+        "original_24_cases": true,
+        "baseline_hash": true,
+        "submission_hash": true,
+        "protocol_hash": true,
+        "fourteen_controls": true,
+        "controls_pass": true,
+        "aggregate_control_pass": true,
+        "representative": true,
+        "gen5_x16": true,
+        "aggregate_matches_equal_weights": true,
+        "large_case_count": true
+      },
+      "all_checks_pass": true,
+      "source": "run-3/harbor-primary-output/41451261265-baseline-validation-3/calibration-task__7pgwaGd/verifier/details.json",
+      "submission_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+      "timing_protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+      "links": [
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        },
+        {
+          "pci": "0000:87:00.0",
+          "speed": "32.0 GT/s PCIe",
+          "width": "16"
+        }
+      ],
+      "small_geometric_speedup": 1.0008579111247102,
+      "large_geometric_speedup": 0.9991259577665157,
+      "regressions": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.9981122438546874,
+          "candidate_seconds": 0.00015499282736630105,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9934360612104898,
+          "candidate_seconds": 0.00015951037836689497,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 0.999932666387462,
+          "candidate_seconds": 0.0005178569446838094,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9994280278942029,
+          "candidate_seconds": 0.003695236121475866,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 0.9938830877294341,
+          "candidate_seconds": 0.003720138666937111,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9939079838862612,
+          "candidate_seconds": 0.0037158237590807002,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.997060711690086,
+          "candidate_seconds": 0.0037000294573478567,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9994417686653069,
+          "candidate_seconds": 0.014560980557674198,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9974402563068516,
+          "candidate_seconds": 0.014556376541959265,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9998578102738772,
+          "candidate_seconds": 0.014553194351553908,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 0.9982849428562466,
+          "candidate_seconds": 0.014542357072637263,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9999841863763508,
+          "candidate_seconds": 0.014535128014247382,
+          "payload_bytes": 536870912
+        }
+      ],
+      "cases": [
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 0.9981122438546874,
+          "candidate_seconds": 0.00015499282736630105,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 1.0057067972567135,
+          "candidate_seconds": 0.00015704629702097405,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 256,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 0.9934360612104898,
+          "candidate_seconds": 0.00015951037836689497,
+          "payload_bytes": 4194304
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "contiguous",
+          "speedup": 1.0042344359746835,
+          "candidate_seconds": 0.000507681373277386,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "permuted",
+          "speedup": 1.0011413183039,
+          "candidate_seconds": 0.0005111110037034518,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 16,
+          "D": 1024,
+          "pages": 4,
+          "mapping": "scattered",
+          "speedup": 1.0019667732341366,
+          "candidate_seconds": 0.0005101462574425348,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "contiguous",
+          "speedup": 1.0016086473129517,
+          "candidate_seconds": 0.0005304296026247852,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "permuted",
+          "speedup": 1.0016327385409216,
+          "candidate_seconds": 0.0005175942745408802,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 256,
+          "pages": 8,
+          "mapping": "scattered",
+          "speedup": 0.999932666387462,
+          "candidate_seconds": 0.0005178569446838094,
+          "payload_bytes": 16777216
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 1.0019399124051545,
+          "candidate_seconds": 0.0036856865967312487,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9994280278942029,
+          "candidate_seconds": 0.003695236121475866,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 32,
+          "D": 1024,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 1.0012374341709507,
+          "candidate_seconds": 0.0036920867821920843,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "contiguous",
+          "speedup": 0.9938830877294341,
+          "candidate_seconds": 0.003720138666937111,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "permuted",
+          "speedup": 0.9939079838862612,
+          "candidate_seconds": 0.0037158237590807002,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 64,
+          "D": 512,
+          "pages": 16,
+          "mapping": "scattered",
+          "speedup": 0.997060711690086,
+          "candidate_seconds": 0.0037000294573478567,
+          "payload_bytes": 134217728
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 0.9994417686653069,
+          "candidate_seconds": 0.014560980557674198,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 0.9974402563068516,
+          "candidate_seconds": 0.014556376541959265,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 16,
+          "D": 2048,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 0.9998578102738772,
+          "candidate_seconds": 0.014553194351553908,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "contiguous",
+          "speedup": 0.9982849428562466,
+          "candidate_seconds": 0.014542357072637263,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "permuted",
+          "speedup": 1.0012204491000984,
+          "candidate_seconds": 0.014521601072967823,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 32,
+          "mapping": "scattered",
+          "speedup": 0.9999841863763508,
+          "candidate_seconds": 0.014535128014247382,
+          "payload_bytes": 536870912
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "contiguous",
+          "speedup": 1.0007686032279766,
+          "candidate_seconds": 0.028942009482727345,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "permuted",
+          "speedup": 1.0021176804862235,
+          "candidate_seconds": 0.02893909106989985,
+          "payload_bytes": 1073741824
+        },
+        {
+          "L": 64,
+          "D": 1024,
+          "pages": 64,
+          "mapping": "scattered",
+          "speedup": 1.0003635962957158,
+          "candidate_seconds": 0.02894419959789678,
+          "payload_bytes": 1073741824
+        }
+      ],
+      "accepted_root": {
+        "path": "run-3/validation.json",
+        "exists": true,
+        "same_head": true,
+        "same_result_pointer": true,
+        "same_speedup": true
+      }
+    }
+  ],
+  "diagnostics": [
+    {
+      "path": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/exception.txt",
+      "text": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/trial.py\", line 426, in run\n    await self._run()\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 52, in _run\n    await self._run_verifier()\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 99, in _run_verifier\n    self.result.verifier_result = await self._run_separate_verifier(\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/__modal/volumes/vo-WntrsjfKkn4w4AmSEAgsnL/41451261265/tools/trial-runner/baseline_run.py\", line 32, in bounded\n    return await original(self, *args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/trial.py\", line 819, in _run_separate_verifier\n    return await asyncio.wait_for(\n           ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"/usr/local/lib/python3.12/site-packages/harbor/verifier/verifier.py\", line 263, in verify\n    raise RewardFileNotFoundError(\nharbor.verifier.verifier.RewardFileNotFoundError: No reward file found at /private-work/41451261265/calibration-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/reward.txt or /private-work/41451261265/calibration-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/reward.json\n"
+    },
+    {
+      "path": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/measurement_unstable.json",
+      "text": "{\n  \"reason\": \"Trusted baseline stability failed: trusted identity differs from unity by more than 1%\"\n}\n"
+    }
+  ],
+  "link_observations": [
+    {
+      "cold": "32.0 GT/s PCIe",
+      "active": "32.0 GT/s PCIe",
+      "count": 48
+    }
+  ],
+  "failure_analysis": {
+    "path": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/details.json",
+    "status": "measurement_unstable",
+    "error": "Trusted baseline stability failed: trusted identity differs from unity by more than 1%",
+    "geometry": {
+      "L": 16,
+      "D": 1024,
+      "pages": 4,
+      "mapping": "contiguous",
+      "phase": "after"
+    },
+    "timed_pairs": 192,
+    "summary": {
+      "passed": false,
+      "reasons": [
+        "trusted identity differs from unity by more than 1%"
+      ],
+      "speedup": 0.9858501257553518,
+      "order_medians": {
+        "0": 1.0009158855251166,
+        "1": 0.9939175954921837
+      },
+      "log_iqr": 0.03812685609153845,
+      "slow_fraction": {
+        "0": 0.005208333333333333,
+        "1": 0.010416666666666666
+      },
+      "thresholds": {
+        "case_deviation": 0.01,
+        "aggregate_deviation": 0.003,
+        "slow_factor": 1.5,
+        "slow_fraction": 0.2
+      }
+    },
+    "order_quantiles_seconds": {
+      "0": {
+        "0": 0.00040079925000000005,
+        "1": 0.00040265675
+      },
+      "1": {
+        "0": 0.00040084075,
+        "1": 0.00041052725
+      }
+    },
+    "four_chronological_blocks": [
+      {
+        "first_pair": 0,
+        "pair_count": 48,
+        "original_q25_speedup": 1.0008492482650473,
+        "order_median_replay": 0.9998608529024732
+      },
+      {
+        "first_pair": 48,
+        "pair_count": 48,
+        "original_q25_speedup": 0.9966623047612961,
+        "order_median_replay": 1.0037167168803884
+      },
+      {
+        "first_pair": 96,
+        "pair_count": 48,
+        "original_q25_speedup": 0.9978462506986233,
+        "order_median_replay": 0.9980745322384827
+      },
+      {
+        "first_pair": 144,
+        "pair_count": 48,
+        "original_q25_speedup": 0.9807410447661473,
+        "order_median_replay": 0.9834930907884435
+      }
+    ],
+    "completed_cases": 10,
+    "completed_primary_cases": 6,
+    "missing_output_not_replaced_with_zero": true,
+    "causality_limit": "The timing records show a late change in the two-slot latency distribution. They do not identify its CPU/driver/GPU cause. Supervisor context switches alone do not explain it."
+  },
+  "offline_order_median_sensitivity": {
+    "official_results_unchanged": true,
+    "reference": "https://github.com/anthology-research/inference-optimization-1/pull/297#discussion_r4416472708",
+    "meaning": "The human reviewer suggested order-specific medians. Replaying retained data characterizes estimator sensitivity; it cannot complete the missing Test 3 cases or certify a changed timing protocol.",
+    "rows": [
+      {
+        "archive": "TASK192-baseline-af5b6ca2f.zip",
+        "source": "run-1/harbor-primary-output/41451261265-baseline-validation-1/calibration-task__cNDXxnv/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.001195054875473,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-af5b6ca2f.zip",
+        "source": "run-1/harbor-test-output/41451261265-baseline-test-1/calibration-test-task__pV7QPzP/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9998393185528465,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-af5b6ca2f.zip",
+        "source": "run-2/harbor-primary-output/41451261265-baseline-validation-2/calibration-task__fEANHvr/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.0006977687889755,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-af5b6ca2f.zip",
+        "source": "run-2/harbor-test-output/41451261265-baseline-test-2/calibration-test-task__5J5sZVi/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9983793227331316,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-af5b6ca2f.zip",
+        "source": "run-3/harbor-primary-output/41451261265-baseline-validation-3/calibration-task__7pgwaGd/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.0004989311363082,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-af5b6ca2f.zip",
+        "source": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/details.json",
+        "control_count": 4,
+        "control_geometric_speedup": 1.0024057811294362,
+        "failed_controls": [],
+        "original_failed_controls": [
+          {
+            "geometry": {
+              "L": 16,
+              "D": 1024,
+              "pages": 4,
+              "phase": "after"
+            },
+            "original_passed": false,
+            "original_speedup": 0.9858501257553518,
+            "order_median_speedup": 0.997410602626147,
+            "replay_passed": true
+          }
+        ],
+        "complete_fourteen_controls": false
+      },
+      {
+        "archive": "TASK192-baseline-33ad763cf.zip",
+        "source": "run-1/harbor-primary-output/41419167585-baseline-validation-1/calibration-task__cs5qyET/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9996377836121564,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-33ad763cf.zip",
+        "source": "run-1/harbor-test-output/41419167585-baseline-test-1/calibration-test-task__WqmCGZ2/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9995232412788837,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-33ad763cf.zip",
+        "source": "run-2/harbor-primary-output/41419167585-baseline-validation-2/calibration-task__dSREYSk/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.0005025265913072,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-33ad763cf.zip",
+        "source": "run-2/harbor-test-output/41419167585-baseline-test-2/calibration-test-task__VsbVPg2/verifier/details.json",
+        "control_count": 0,
+        "control_geometric_speedup": null,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": false
+      },
+      {
+        "archive": "TASK192-baseline-33ad763cf.zip",
+        "source": "run-3/harbor-primary-output/41419167585-baseline-validation-3/calibration-task__PEZgKdy/verifier/details.json",
+        "control_count": 0,
+        "control_geometric_speedup": null,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": false
+      },
+      {
+        "archive": "TASK192-baseline-41001af28.zip",
+        "source": "run-1/harbor-primary-output/41392792075-baseline-validation-1/calibration-task__DtBARki/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.001484728700783,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-41001af28.zip",
+        "source": "run-1/harbor-test-output/41392792075-baseline-test-1/calibration-test-task__XfyXrJL/verifier/details.json",
+        "control_count": 1,
+        "control_geometric_speedup": 0.979256610924999,
+        "failed_controls": [
+          {
+            "geometry": {
+              "L": 16,
+              "D": 256,
+              "pages": 4,
+              "phase": "before"
+            },
+            "original_passed": false,
+            "original_speedup": 0.9948647354427209,
+            "order_median_speedup": 0.979256610924999,
+            "replay_passed": false
+          }
+        ],
+        "original_failed_controls": [
+          {
+            "geometry": {
+              "L": 16,
+              "D": 256,
+              "pages": 4,
+              "phase": "before"
+            },
+            "original_passed": false,
+            "original_speedup": 0.9948647354427209,
+            "order_median_speedup": 0.979256610924999,
+            "replay_passed": false
+          }
+        ],
+        "complete_fourteen_controls": false
+      },
+      {
+        "archive": "TASK192-baseline-41001af28.zip",
+        "source": "run-2/harbor-primary-output/41392792075-baseline-validation-2/calibration-task__Eyy4Drq/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.000267233561951,
+        "failed_controls": [
+          {
+            "geometry": {
+              "L": 32,
+              "D": 1024,
+              "pages": 16,
+              "phase": "before"
+            },
+            "original_passed": true,
+            "original_speedup": 0.9941044972341254,
+            "order_median_speedup": 0.9899082719409961,
+            "replay_passed": false
+          }
+        ],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-41001af28.zip",
+        "source": "run-2/harbor-test-output/41392792075-baseline-test-2/calibration-test-task__tP3AcMx/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.000005893965704,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-41001af28.zip",
+        "source": "run-3/harbor-primary-output/41392792075-baseline-validation-3/calibration-task__FHo2chY/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.0006852381219926,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-41001af28.zip",
+        "source": "run-3/harbor-test-output/41392792075-baseline-test-3/calibration-test-task__Mrnr2Br/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9995493109604577,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-8817daae2.zip",
+        "source": "run-1/harbor-primary-output/41366487760-baseline-validation-1/calibration-task__rTobH59/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.000840910086455,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-8817daae2.zip",
+        "source": "run-1/harbor-test-output/41366487760-baseline-test-1/calibration-test-task__7ykVo4A/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9993309484415108,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-8817daae2.zip",
+        "source": "run-2/harbor-primary-output/41366487760-baseline-validation-2/calibration-task__pczJqZz/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.0000632014289341,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-8817daae2.zip",
+        "source": "run-2/harbor-test-output/41366487760-baseline-test-2/calibration-test-task__Tj3okhP/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 1.000617107758009,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-8817daae2.zip",
+        "source": "run-3/harbor-primary-output/41366487760-baseline-validation-3/calibration-task__2tVXDuH/verifier/details.json",
+        "control_count": 14,
+        "control_geometric_speedup": 0.9996430320363344,
+        "failed_controls": [],
+        "original_failed_controls": [],
+        "complete_fourteen_controls": true
+      },
+      {
+        "archive": "TASK192-baseline-8817daae2.zip",
+        "source": "run-3/harbor-test-output/41366487760-baseline-test-3/calibration-test-task__aqpYPJk/verifier/details.json",
+        "control_count": 3,
+        "control_geometric_speedup": 1.001973687804479,
+        "failed_controls": [
+          {
+            "geometry": {
+              "L": 16,
+              "D": 1024,
+              "pages": 4,
+              "phase": "before"
+            },
+            "original_passed": false,
+            "original_speedup": 0.9997459470936422,
+            "order_median_speedup": 1.0020589164084603,
+            "replay_passed": false
+          }
+        ],
+        "original_failed_controls": [
+          {
+            "geometry": {
+              "L": 16,
+              "D": 1024,
+              "pages": 4,
+              "phase": "before"
+            },
+            "original_passed": false,
+            "original_speedup": 0.9997459470936422,
+            "order_median_speedup": 1.0020589164084603,
+            "replay_passed": false
+          }
+        ],
+        "complete_fourteen_controls": false
+      }
+    ]
+  },
+  "normal_count": 5,
+  "review_posted": false,
+  "source_changed_after_baseline_started": false
+}

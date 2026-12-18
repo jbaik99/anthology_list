@@ -1,0 +1,7 @@
+{
+  "base": "9c9a1fa64c68130cd89a82ed8d5358c4e231533f",
+  "check": "git diff --check <local merge base> against current working tree",
+  "exit_code": 0,
+  "stdout": "",
+  "stderr": ""
+}

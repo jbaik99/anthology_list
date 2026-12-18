@@ -1,0 +1,13 @@
+{
+  "profile": "tma_rows",
+  "scope": "original approved proposal, 24 equally weighted performance cases",
+  "gpu_performance": "unmeasured",
+  "source_sha256": "e22e37a45210d24206d55970e953b84dd87d73a7a9eb70af0ce0ae8ff7bd37b3",
+  "files": {
+    "plan.json": "a6138250bad49922e2f620f653870dab33a54e358c2533530cd2684e485ebf6f",
+    "tma_rows.cuh": "be70c5988749187e335b47ef6d0efd04ee354aec7dc111a8f1400a4f5908fdda",
+    "kernels.cu": "26f6ebf740b20ddba6ea69c612806799a36b5e94a86090ff5c2af1fd53f1c36c",
+    "summary.md": "60469adc71dead36346c00c8ee0fa87b2ea9547e10e6f307af60b0f7142c26a4"
+  },
+  "timing_protocol_sha256": "1e295436be5a398ce41ceb443016208ccffc59568414f1c8ed98e18ed92ff8f2"
+}

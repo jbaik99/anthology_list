@@ -1,0 +1,27 @@
+{
+  "source": "completed-qualification-eb39995/qualification.json",
+  "scope": "Only measured prepare, timed call and inspection costs; excludes fixture generation, worker startup, compilation, admission, controls, edges, image build and follow-on pipeline validation",
+  "cases": [
+    {
+      "case": "16/256/4/scattered",
+      "previous_pair_median_seconds": 0.3284235449943863,
+      "previous_pair_max_seconds": 0.3895156100011558,
+      "planned_pairs": 53
+    },
+    {
+      "case": "32/1024/16/scattered",
+      "previous_pair_median_seconds": 2.5714079360037347,
+      "previous_pair_max_seconds": 3.1465370080091937,
+      "planned_pairs": 53
+    },
+    {
+      "case": "64/1024/64/scattered",
+      "previous_pair_median_seconds": 4.7671507850028485,
+      "previous_pair_max_seconds": 5.946266383016537,
+      "planned_pairs": 53
+    }
+  ],
+  "median_based_seconds": 406.35006009805136,
+  "maximum_based_seconds": 502.56290705442495,
+  "diagnostic_budget_seconds": 1800
+}

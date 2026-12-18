@@ -1,0 +1,767 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -29,6 +29,7 @@
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
+ from cpu_bulk import BulkCPU, bulk_cpus
++from timing_diagnostics import TimingObservation
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -386,6 +387,7 @@
+             bulk.assert_idle()
+         if armed is None:
+             armed = self.settings.get("timing_mode", "armed") == "armed"
++        observation = TimingObservation(getattr(getattr(self, "process", None), "pid", None))
+         if armed:
+             # ARM performs a neutral GPU/PCIe wakeup on trusted scratch before
+             # timing. It receives neither RUN nor candidate arguments.
+@@ -397,6 +399,7 @@
+         self.operation_started = time.monotonic()
+         self.operation_deadline = self.operation_started + self.settings["call_timeout_seconds"]
+         self.active_io = armed
++        observation.before_clock()
+         start = time.perf_counter_ns()
+         try:
+             self.send(command)
+@@ -411,6 +414,7 @@
+             self.active_io = False
+         if not math.isfinite(elapsed) or elapsed <= 0:
+             raise EnvironmentFailure("Invalid supervisor clock reading")
++        self.last_timing_diagnostics = observation.finish(elapsed)
+         return elapsed
+ 
+     def link_reference(self, pages, warmups=2, repetitions=5):
+@@ -481,7 +485,8 @@
+                 raise InvalidSubmission(f"Source changed during inspection: K/V={kv}")
+         self.last_inspect_cost = {"snapshot_seconds": snapshotted - started,
+                                   "oracle_seconds": time.monotonic() - snapshotted}
+-        return {"copies": int(parts[2]), "chunks": int(parts[3])}
++        return {"copies": int(parts[2]), "chunks": int(parts[3]),
++                "cpu_timing_diagnostics": getattr(self, "last_timing_diagnostics", {})}
+ 
+     def diagnostics(self):
+         result = {"ipc_roundtrip_seconds": self.ping_seconds, "device": self.device,
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_diagnostics.py
+@@ -0,0 +1,68 @@
++"""CPU-only timing diagnostics. No observation affects acceptance or scoring.
++
++The worker scheduling window includes ARM/wake and the timed call. Supervisor
++CPU counters bracket only the timed call. Neither is a GPU execution timer.
++Unsupported procfs counters are recorded as unavailable, without host refusal.
++"""
++from pathlib import Path
++import resource
++
++
++def worker_schedule(pid):
++    if type(pid) is not int or pid <= 0:
++        return {"available": False, "reason": "worker pid unavailable"}
++    try:
++        fields = (Path("/proc") / str(pid) / "schedstat").read_text().split()
++        if len(fields) != 3:
++            raise ValueError("schedstat requires three counters")
++        run, wait, slices = map(int, fields)
++        if min(run, wait, slices) < 0:
++            raise ValueError("negative scheduler counter")
++        return {"available": any((run, wait, slices)), "running_ns": run,
++                "waiting_ns": wait, "timeslices": slices}
++    except (OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def supervisor_usage():
++    try:
++        value = resource.getrusage(resource.RUSAGE_THREAD)
++        return {"available": True, "cpu_seconds": value.ru_utime + value.ru_stime,
++                "voluntary_switches": value.ru_nvcsw,
++                "involuntary_switches": value.ru_nivcsw}
++    except (AttributeError, OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def counter_difference(before, after, keys):
++    result = {key: after[key] - before[key] for key in keys}
++    if any(value < 0 for value in result.values()):
++        return {"available": False, "reason": "scheduler counter decreased"}
++    return {"available": True, **result}
++
++
++class TimingObservation:
++    def __init__(self, worker_pid):
++        self.worker_pid = worker_pid
++        self.worker_before = worker_schedule(worker_pid)
++
++    def before_clock(self):
++        self.supervisor_before = supervisor_usage()
++
++    def finish(self, elapsed):
++        # Read CPU counters after the authoritative external wall clock stops.
++        supervisor_after = supervisor_usage()
++        worker_after = worker_schedule(self.worker_pid)
++        supervisor = ({"available": False, "reason": "thread usage unavailable"}
++            if not self.supervisor_before.get("available", True) or not supervisor_after.get("available", True) else
++            counter_difference(self.supervisor_before, supervisor_after,
++                ("cpu_seconds", "voluntary_switches", "involuntary_switches")))
++        worker = ({"available": False, "reason": "worker schedstat unavailable"}
++            if not self.worker_before["available"] or not worker_after["available"] else
++            counter_difference(self.worker_before, worker_after,
++                ("running_ns", "waiting_ns", "timeslices")))
++        return {"score_source": "external_supervisor_wall_clock",
++                "external_seconds": elapsed,
++                "supervisor_timed_call": supervisor,
++                "worker_arm_and_call": worker,
++                "worker_window_includes_arm": True}
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-cpu-observation",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "timing_diagnostics.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+diff --git a/tasks/hicache-page-writeback/solution/REVIEW_RESPONSE_8817.md b/tasks/hicache-page-writeback/solution/REVIEW_RESPONSE_8817.md
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/REVIEW_RESPONSE_8817.md
+@@ -0,0 +1,78 @@
++# TASK-192 review response under the existing scope
++
++Base PR head: 8817daae248d5c66f42508ff8650ce6d1317ce1e.
++This document describes an unapplied author patch, not a QA approval.
++
++## Source performance change
++
++The current non-bulk fill/drain pair has private producer/consumer ownership.
++The new private_rows.cuh preserves its tile schedule, source-pointer reuse,
++page mapping caches and coalesced host stores, while holding each lane's values
++privately. It preloads the following tile before draining the current tile.
++The implementation covers 21 original cases, including 12 large cases.
++The three D=2048 cases retain the existing bulk kernel and its barriers.
++The single fixed profile is unchanged; there is no measurement/profile switch.
++The new public-width plan still includes every proposal case in performance.
++
++Compiled properties: new entry 121 registers, 0 shared bytes, 0 stack/spills,
++26,624 bytes of machine code. The prior cooperative entry is 56 registers,
++32,784 shared bytes and 47,872 code bytes. Its machine-code hash and the starter
++hash are unchanged. The increased register demand is a material risk. Removed
++shared-memory operations and shorter code are mechanisms, not GPU speedups.
++This is an implemented optimization candidate, not evidence that the headroom
++finding is closed. It also does not establish a gap beyond simple vectorization.
++
++## Measurement change and its precise limit
++
++The existing baseline failure is retained. Test 1 has 37/192 delayed calls in
++one slot at the same geometry where Test 3 has 42/192 in both slots. Test 3's
++trusted identity ratio is 0.9997459471 while latency has distinct ~0.35ms and
++~3.2ms populations. The slow-mode refusal is warranted by those observations.
++
++The diagnostic patch records trusted supervisor thread CPU use/context
++switches and worker scheduler counters outside the authoritative wall-clock
++interval. The worker scheduler window is explicitly broader: it includes
++ARM/wake and the timed call. It cannot by itself attribute delay to the GPU
++kernel or separate every CUDA driver subphase. Missing counters are recorded
++as unavailable; they never cause setup/admission failure.
++
++Every observation is retained in each checked invocation. No diagnostic can
++change the speedup, reward, order, sample count, thresholds, refusal, host
++admission or retry policy. The supervisor still owns the only score clock.
++No GPU event or worker-provided timing replaces it. Both runtimes are identical.
++The protocol receipt is versioned and hashes the helper, so old and new source
++measurements cannot be silently combined. This is root-cause instrumentation;
++it does not remove the observed stalls and does not close the stability Major.
++
++## Other review and proposal obligations
++
++- Keep 24 equally weighted cases and 15 large cases; no baseline fallback in
++  those cases, no destination/oracle shortcut and no removed output check.
++- Keep the strong starter's exact machine code, fresh non-answer preparation,
++  full byte/source/mapping/guard checks, no-copy/already-present negatives,
++  supervisor/oracle process boundary, module restrictions and UVM guard.
++- Keep 1% per-control and 0.3% aggregate identity bounds and the 1.5x/20%
++  second-mode rule. No post-test unsupported marker or favorable retry.
++- Keep startup file checks and symmetric pre-test Gen5/UVM admission. This
++  does not promise that the platform replaces an agent host before a session.
++- Keep instruction.md, the target and reward mapping unchanged. The readable
++  reward-mapping minor retains its existing documented contract justification;
++  this patch does not claim a reviewer has accepted it.
++- The baseline requires six normal results. /review and a human Check-in
++  cannot replace that missing result. Current QA is still on d91561e.
++- No /reference, profile switch, Probe ZIP, extra GPU comparison, hosted retry,
++  PR body edit, commit/push or platform status change is performed here.
++
++## Engineering references
++
++NVIDIA CUDA 12.8 Best Practices, register pressure and occupancy:
++https://docs.nvidia.com/cuda/archive/12.8.0/cuda-c-best-practices-guide/index.html#register-pressure
++
++Python resource usage counters (CPU accounting, not a device timer):
++https://docs.python.org/3.12/library/resource.html#resource.getrusage
++
++Latest task design criteria (multiple optimization levers, no anchor fitting):
++https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/task-design.md
++
++Latest task lifecycle:
++https://github.com/anthology-research/inference-optimization-1/blob/main/docs/contributor-guide/task-lifecycle.md
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -21,6 +21,7 @@
+ #include "row_copy.cuh"
+ #include "measured_52e84ae9/tma_rows.cuh"
+ #include "tma_rows.cuh"
++#include "private_rows.cuh"
+ 
+ static void require(bool x, const char* message) {
+   if (!x) throw std::runtime_error(message);
+@@ -419,7 +420,12 @@
+   blockDim.x=threads; gridDim.x=blocks;
+   for (unsigned method = first_method; method < last_method; ++method) {
+     for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+-    if (method==14) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
++    if (method==15) {
++      if (width==2048) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
++      else for(blockIdx.x=0;blockIdx.x<gridDim.x;++blockIdx.x)
++        for(threadIdx.x=0;threadIdx.x<blockDim.x;++threadIdx.x) direct_private_rows(a);
++    }
++    else if (method==14) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs,true);
+     else if (method==13) cooperative_model(a,wait_reads,wait_writes,wait_inputs,sync_inputs);
+     else if (method==12) host_rows_model(a, wait_reads, wait_writes, wait_inputs, sync_inputs);
+     else if (method==11) tma_model(a);
+@@ -442,6 +448,27 @@
+ }
+ int main(int argc, char** argv) {
+   unsigned cases=0;
++  if (argc>1 && std::string(argv[1])=="--private") {
++    for (auto shape:std::vector<std::array<unsigned,3>>{
++        {16,256,4},{16,1024,4},{32,256,8},{32,1024,16},
++        {64,512,16},{16,2048,64},{64,1024,32},{64,1024,64}})
++      for(unsigned mode=0;mode<3;++mode) {
++        check(shape[0],shape[1],shape[2],mode,256,128,15,16);++cases;
++      }
++    for(auto shape:std::vector<std::array<unsigned,2>>{{1,8},{7,256},{7,768},{16,4096}})
++      for(unsigned pages:{0U,1U,3U,65U,128U}) {
++        check(shape[0],shape[1],pages,2,256,128,15,16);++cases;
++      }
++    for(unsigned mode=0;mode<3;++mode) {
++      check(16,256,128,mode,256,128,15,16);++cases;
++    }
++    // An invalid block partition or a different thread count must use the
++    // general exact-copy path rather than lose part of the source mapping.
++    check(16,1024,3,2,7,128,15,16);++cases;
++    check(16,1024,3,2,256,64,15,16);++cases;
++    std::cout<<"Passed "<<cases<<" private-row CPU scenarios, including all 24 full payloads.\n";
++    return 0;
++  }
+   if (argc>1 && std::string(argv[1])=="--cooperative") {
+     for (auto shape:std::vector<std::array<unsigned,3>>{
+         {16,256,4},{16,1024,4},{32,256,8},{32,1024,16},
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+@@ -33,7 +33,8 @@
+                     for width in (8, 24, 256, 768, 1024, 2048):
+                         for pages in range(129):
+                             e = select(plan, layers, width, pages)
+-                            self.assertEqual(e["entry"], entry if name in ("tma_rows", "vector_128") or 1 <= pages <= 8 else "writeback")
++                            expected = ("direct_tma_rows" if width == 2048 else "direct_private_rows") if name == "tma_rows" else entry
++                            self.assertEqual(e["entry"], expected if name in ("tma_rows", "vector_128") or 1 <= pages <= 8 else "writeback")
+             self.assertEqual(read_submission(workspace / "starter"), baseline)
+             with self.assertRaises(ValueError):
+                 fixed_profiles.package(workspace, directory, TASK / "solution", "auto-best")
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,7 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v8")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v9-cpu-observation")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py
+@@ -37,11 +37,11 @@
+                 self.assertEqual(reference.main(root), 0)
+             files, candidate = read_submission(root / "submission")
+             profile = json.loads((TASK / "solution/reference/profile.json").read_text())["profile"]
+-            entry = {"tma_rows": "direct_tma_rows", "vector_128": "direct_vector",
++            entry = {"tma_rows": "direct_private_rows", "vector_128": "direct_vector",
+                      "row_owned": "direct_layer_rows16", "identity": "writeback"}[profile]
+             self.assertEqual(candidate["default"]["entry"], entry if profile in ("tma_rows", "vector_128") else "writeback")
+             if profile == "tma_rows":
+-                self.assertEqual(set(files), {"kernels.cu", "tma_rows.cuh", "cooperative_rows.cuh", "plan.json"})
++                self.assertEqual(set(files), {"kernels.cu", "tma_rows.cuh", "cooperative_rows.cuh", "private_rows.cuh", "plan.json"})
+                 self.assertEqual(files["tma_rows.cuh"],
+                                  (TASK / "solution/reference/tma_rows.cuh").read_text())
+                 self.assertEqual(files["cooperative_rows.cuh"],
+@@ -54,7 +54,8 @@
+             cutoff = 4 if profile == "row_owned" else 0 if profile == "identity" else 8
+             for l, d, p, _, _ in fixtures.cases() + fixtures.regression_cases():
+                 choice = select(candidate, l, d, p)
+-                self.assertEqual(choice["entry"], entry if profile in ("tma_rows", "vector_128") or 1 <= p <= cutoff else "writeback")
++                expected = "direct_tma_rows" if profile == "tma_rows" and d == 2048 else entry
++                self.assertEqual(choice["entry"], expected if profile in ("tma_rows", "vector_128") or 1 <= p <= cutoff else "writeback")
+             self.assertEqual({p.name for p in root.iterdir()}, {"starter", "submission"})
+ 
+     def test_reference_packaging_does_not_touch_evaluator_reports_or_lock(self):
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py b/tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_timing_diagnostics.py
+@@ -0,0 +1,72 @@
++"""Observe scheduler counters without changing the fixed stability decision."""
++from pathlib import Path
++import sys
++import unittest
++from unittest import mock
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK/'environment/workspace/runtime'))
++import timing_diagnostics as diag
++from stability import CONTROL_PAIRS, summarize_identity
++
++
++class TimingDiagnostics(unittest.TestCase):
++    def test_reads_worker_counters_without_cuda_or_worker_messages(self):
++        with mock.patch.object(Path, 'read_text', return_value='100 200 3\n') as read:
++            self.assertEqual(diag.worker_schedule(123), {
++                'available': True, 'running_ns': 100, 'waiting_ns': 200, 'timeslices': 3})
++            read.assert_called_once_with()
++
++    def test_unavailable_malformed_and_disabled_counters_do_not_refuse_a_host(self):
++        self.assertFalse(diag.worker_schedule(None)['available'])
++        for value in ('0 0 0', '1 2', '-1 2 3', 'not counters'):
++            with self.subTest(value=value), mock.patch.object(Path, 'read_text', return_value=value):
++                self.assertFalse(diag.worker_schedule(123)['available'])
++        with mock.patch.object(Path, 'read_text', side_effect=PermissionError()):
++            self.assertFalse(diag.worker_schedule(123)['available'])
++
++    def test_cpu_usage_and_waiting_are_kept_in_explicitly_different_windows(self):
++        counters = [{'available': True, 'running_ns': 100, 'waiting_ns': 200, 'timeslices': 3},
++                    {'available': True, 'running_ns': 110, 'waiting_ns': 500, 'timeslices': 4}]
++        usage = [{'cpu_seconds': 1., 'voluntary_switches': 2, 'involuntary_switches': 3},
++                 {'cpu_seconds': 1.0002, 'voluntary_switches': 2, 'involuntary_switches': 4}]
++        with mock.patch.object(diag, 'worker_schedule', side_effect=counters), \
++             mock.patch.object(diag, 'supervisor_usage', side_effect=usage):
++            observation = diag.TimingObservation(123)
++            observation.before_clock()
++            value = observation.finish(.003)
++        self.assertEqual(value['external_seconds'], .003)
++        self.assertAlmostEqual(value['supervisor_timed_call']['cpu_seconds'], .0002)
++        self.assertEqual(value['supervisor_timed_call']['involuntary_switches'], 1)
++        self.assertEqual(value['worker_arm_and_call']['waiting_ns'], 300)
++        self.assertTrue(value['worker_window_includes_arm'])
++        self.assertEqual(value['score_source'], 'external_supervisor_wall_clock')
++
++    def test_missing_host_thread_usage_does_not_fail_validation(self):
++        with mock.patch.object(diag.resource, 'getrusage', side_effect=OSError('unsupported')):
++            observation = diag.TimingObservation(None)
++            observation.before_clock()
++            value = observation.finish(.003)
++        self.assertFalse(value['supervisor_timed_call']['available'])
++        self.assertEqual(value['external_seconds'], .003)
++
++    def test_counter_reset_is_unavailable_rather_than_negative_wait(self):
++        self.assertFalse(diag.counter_difference({'x': 5}, {'x': 4}, ('x',))['available'])
++
++    def test_scheduler_diagnostics_cannot_change_the_score_or_refusal(self):
++        for slow in (False, True):
++            pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
++                '0': {'seconds': 2. if slow and i < 4 else 1.},
++                '1': {'seconds': 1.}}} for i in range(CONTROL_PAIRS)]
++            before = summarize_identity(pairs)
++            for pair in pairs:
++                for value in pair['runs'].values():
++                    value['cpu_timing_diagnostics'] = {'external_seconds': 0.,
++                        'supervisor_timed_call': {'cpu_seconds': 999.},
++                        'worker_arm_and_call': {'waiting_ns': 10**20}}
++            self.assertEqual(summarize_identity(pairs), before)
++            self.assertEqual(before['passed'], not slow)
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+--- a/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
++++ b/tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py
+@@ -32,7 +32,10 @@
+         shutil.copy2(solution / source_directory / header, submission / header)
+         if profile == "tma_rows":
+             shutil.copy2(solution / "reference/cooperative_rows.cuh", submission / "cooperative_rows.cuh")
++            shutil.copy2(solution / "reference/private_rows.cuh", submission / "private_rows.cuh")
+         source += f'\n#include "{header}"\n'
++        if profile == "tma_rows":
++            source += '\n#include "private_rows.cuh"\n'
+         execution = {"form": "direct", "entry": entry, "blocks": blocks, "threads": threads}
+         # A fixed public interval includes all three small proposal geometries,
+         # including eight-page requests. Every intermediate size is supported.
+@@ -42,11 +45,14 @@
+             # fallback must not make the advanced implementation look better.
+             plan["default"] = dict(execution)
+         if profile == "tma_rows":
+-            plan["rules"] = []
+-            plan["default"] = dict(execution, blocks=256)
++            # One committed submission, with a static input-width rule. No
++            # measurement, mapping, host identity or profile switch chooses it.
++            plan["default"] = dict(execution, entry="direct_private_rows", blocks=256)
++            plan["rules"] = [{"when": {"D": 2048},
++                              "execute": dict(execution, blocks=256)}]
+             fixed = json.loads((solution / "reference/plan.json").read_text())
+             if plan != fixed:
+-                raise ValueError("The TMA comparison recipe differs from the final reference plan")
++                raise ValueError("The committed private/bulk recipe differs from the reference plan")
+     (submission / "kernels.cu").write_text(source)
+     (submission / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+     if profile == "tma_rows":
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v8":
++            if protocol["version"] != "trusted-order-quantile-v9-cpu-observation":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/solution/reference/plan.json b/tasks/hicache-page-writeback/solution/reference/plan.json
+--- a/tasks/hicache-page-writeback/solution/reference/plan.json
++++ b/tasks/hicache-page-writeback/solution/reference/plan.json
+@@ -2,9 +2,21 @@
+   "version": 1,
+   "default": {
+     "form": "direct",
+-    "entry": "direct_tma_rows",
++    "entry": "direct_private_rows",
+     "blocks": 256,
+     "threads": 128
+   },
+-  "rules": []
++  "rules": [
++    {
++      "when": {
++        "D": 2048
++      },
++      "execute": {
++        "form": "direct",
++        "entry": "direct_tma_rows",
++        "blocks": 256,
++        "threads": 128
++      }
++    }
++  ]
+ }
+diff --git a/tasks/hicache-page-writeback/solution/reference/private_rows.cuh b/tasks/hicache-page-writeback/solution/reference/private_rows.cuh
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/reference/private_rows.cuh
+@@ -0,0 +1,107 @@
++// Preserve the cooperative row ownership, without shared memory between a
++// producer and its own consumer. Each lane preloads the next private tile.
++#pragma once
++#include "cooperative_rows.cuh"
++
++namespace hicache_private {
++namespace co = hicache_cooperative;
++
++__device__ __forceinline__ uint4 load_vector(const uint4* source) {
++#if defined(__CUDA_ARCH__)
++  uint4 value;
++  asm volatile("ld.global.nc.v4.u32 {%0,%1,%2,%3}, [%4];"
++               : "=r"(value.x), "=r"(value.y), "=r"(value.z), "=r"(value.w)
++               : "l"(source) : "memory");
++  return value;
++#else
++  return *source;
++#endif
++}
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS> struct Values {
++  static_assert(GROUP >= co::WARPS && GROUP % co::WARPS == 0, "Whole warp groups");
++  static_assert(VECTORS % 32 == 0, "Whole vector stripes");
++  static constexpr unsigned LOCAL = GROUP / co::WARPS;
++  static constexpr unsigned STRIPES = VECTORS / 32;
++  static constexpr unsigned COUNT = ROWS * LOCAL * STRIPES;
++  uint4 value[COUNT];
++};
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
++__device__ __forceinline__ Values<GROUP,VECTORS,ROWS> load(
++    WritebackArgs a, co::Tile tile, const co::Bases<GROUP,false>& bases,
++    co::Page& source_page) {
++  using V = Values<GROUP,VECTORS,ROWS>;
++  V result;
++  const size_t token = co::token_index(a.src_indices, tile.token, source_page);
++  const unsigned lane = threadIdx.x % 32;
++#pragma unroll
++  for (unsigned row = 0; row < ROWS; ++row)
++#pragma unroll
++    for (unsigned local = 0; local < V::LOCAL; ++local)
++#pragma unroll
++      for (unsigned stripe = 0; stripe < V::STRIPES; ++stripe) {
++        constexpr unsigned stripes = V::STRIPES;
++        result.value[(row * V::LOCAL + local) * stripes + stripe] = load_vector(
++            bases.value[local] + (token + row) * VECTORS + stripe * 32 + lane);
++      }
++  return result;
++}
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
++__device__ __forceinline__ void store(WritebackArgs a, co::Tile tile,
++    const Values<GROUP,VECTORS,ROWS>& values, co::Page& destination_page) {
++  using V = Values<GROUP,VECTORS,ROWS>;
++  const size_t token = co::token_index(a.dst_indices, tile.token, destination_page);
++  auto* destination = reinterpret_cast<uint4*>(tile.kv ? a.dst_v : a.dst_k)
++      + (token * a.layers + tile.layer) * VECTORS;
++  const unsigned warp = threadIdx.x / 32, lane = threadIdx.x % 32;
++#pragma unroll
++  for (unsigned row = 0; row < ROWS; ++row)
++#pragma unroll
++    for (unsigned local = 0; local < V::LOCAL; ++local)
++#pragma unroll
++      for (unsigned stripe = 0; stripe < V::STRIPES; ++stripe) {
++        const unsigned offset = (row * GROUP + warp + local * co::WARPS) * VECTORS
++            + stripe * 32 + lane;
++        co::store_vector(destination + offset,
++            values.value[(row * V::LOCAL + local) * V::STRIPES + stripe]);
++      }
++}
++
++template<unsigned GROUP, unsigned VECTORS, unsigned ROWS>
++__device__ __forceinline__ void run(WritebackArgs a) {
++  co::Tile tile = co::decode(a, blockIdx.x);
++  const unsigned stride = gridDim.x / (2 * (a.layers / GROUP)) * ROWS;
++  const unsigned end = a.pages * 64;
++  if (tile.token >= end) return;
++  const auto bases = co::bases<GROUP,false>(a, tile);
++  co::Page source_page, destination_page;
++  auto current = load<GROUP,VECTORS,ROWS>(a, tile, bases, source_page);
++  for (; tile.token < end; tile.token += stride) {
++    auto next = tile;
++    next.token += stride;
++    Values<GROUP,VECTORS,ROWS> prefetched{};
++    if (next.token < end)
++      prefetched = load<GROUP,VECTORS,ROWS>(a, next, bases, source_page);
++    store<GROUP,VECTORS,ROWS>(a, tile, current, destination_page);
++    current = prefetched;
++  }
++}
++
++__device__ __forceinline__ void dispatch(WritebackArgs a) {
++  if (blockDim.x != co::THREADS || a.width > 1024 || !co::supported(a,gridDim.x)) {
++    co::fallback(a);
++    return;
++  }
++  if (a.width == 256) {
++    if (a.layers == 16) run<16,32,2>(a);
++    else run<32,32,1>(a);
++  } else if (a.width == 512) run<16,64,1>(a);
++  else run<8,128,1>(a);
++}
++} // namespace hicache_private
++
++extern "C" __global__ void direct_private_rows(WritebackArgs a) {
++  hicache_private::dispatch(a);
++}
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -1,24 +1,28 @@
+ ## Submitted solution
+ 
+-Gather host-order tiles into two 16 KiB shared buffers with four cooperating
+-warps. Overlap the next input fill with current output. Write host memory using
+-coalesced SM vector stores, retaining TMA only for wide local GPU input. Cache
+-current-request layer bases and page mappings. Each non-bulk producer drains
+-only its own vectors after its input wait, avoiding CTA-wide synchronization.
+-Wide-row bulk input retains its publication and reuse barriers. The fixed
+-launch is 256 x 128.
+-All original 24 geometries/mappings use this implementation; the starter,
+-workload weights, target and exact-copy contract are unchanged.
++Use the existing cooperative tile ownership and per-request cached layer/page
++addresses. For widths through 1024, each thread keeps two private input tiles
++and drains its own vectors with the existing coalesced SM host-store operation.
++This removes the shared-memory round trip and cp.async group waits from that
++path. Width 2048 retains the existing cross-thread bulk-input implementation,
++including both CTA barriers. The plan selects only by public input width; all
++requests use 256 blocks and 128 threads. It never selects by mapping, host,
++measurements or expected answers. All original 24 performance cases, including
++all 15 large cases, retain their equal weights and complete-call checks.
+ 
+ ## Experiments
+ 
+-CPU byte/ownership tests and SM90 compilation are development checks, not GPU
+-performance. The previous 32 KiB TMA-output implementation completed four Gen5
+-runs around 1.022x but regressed to 0.911076x on Test 3. That regression remains
+-part of the record. It does not measure this cooperative SM-output source.
+-The subsequent d91561efd SM-output source measured 1.014119x--1.030545x on
+-three Gen5 evaluations. The ownership change measured 1.021875x--1.032929x in three completed
+-evaluations at 07b45221b; all 24 cases improved in each, but three paired
+-results are missing after startup healthcheck failures. The collection remains
+-failure. The current admission-only repair changes no kernel or plan and has
+-no hosted result. See TMA_NOTES.md for synchronization, risks and references.
++This source has CPU full-payload checks for all 24 proposal cases, plus generic,
++empty, repeated-source, permuted/scattered, full-pool and fallback cases: 49
++scenarios. Native CPU tests are not CUDA/PTX execution or GPU performance.
++SM90 compilation reports 121 registers, zero shared memory and zero spills for
++the private entry. The old bulk entry and unchanged starter retain identical
++machine-code sections. The private entry's register use is higher than the old
++entry's 56; no GPU gain or cross-host stability is inferred from compilation.
++
++The prior 07b45221b reference had three completed Gen5 measurements of
++1.021875x--1.032929x and three missing results. They do not measure this source.
++The subsequent 8817daae2 baseline completed five evaluations and stopped Test 3
++on a trusted baseline-only second latency mode. These records are retained;
++none is converted to a successful collection. This candidate has no hosted
++measurement. No target, reward function or baseline was changed.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -29,6 +29,7 @@
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
+ from cpu_bulk import BulkCPU, bulk_cpus
++from timing_diagnostics import TimingObservation
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -386,6 +387,7 @@
+             bulk.assert_idle()
+         if armed is None:
+             armed = self.settings.get("timing_mode", "armed") == "armed"
++        observation = TimingObservation(getattr(getattr(self, "process", None), "pid", None))
+         if armed:
+             # ARM performs a neutral GPU/PCIe wakeup on trusted scratch before
+             # timing. It receives neither RUN nor candidate arguments.
+@@ -397,6 +399,7 @@
+         self.operation_started = time.monotonic()
+         self.operation_deadline = self.operation_started + self.settings["call_timeout_seconds"]
+         self.active_io = armed
++        observation.before_clock()
+         start = time.perf_counter_ns()
+         try:
+             self.send(command)
+@@ -411,6 +414,7 @@
+             self.active_io = False
+         if not math.isfinite(elapsed) or elapsed <= 0:
+             raise EnvironmentFailure("Invalid supervisor clock reading")
++        self.last_timing_diagnostics = observation.finish(elapsed)
+         return elapsed
+ 
+     def link_reference(self, pages, warmups=2, repetitions=5):
+@@ -481,7 +485,8 @@
+                 raise InvalidSubmission(f"Source changed during inspection: K/V={kv}")
+         self.last_inspect_cost = {"snapshot_seconds": snapshotted - started,
+                                   "oracle_seconds": time.monotonic() - snapshotted}
+-        return {"copies": int(parts[2]), "chunks": int(parts[3])}
++        return {"copies": int(parts[2]), "chunks": int(parts[3]),
++                "cpu_timing_diagnostics": getattr(self, "last_timing_diagnostics", {})}
+ 
+     def diagnostics(self):
+         result = {"ipc_roundtrip_seconds": self.ping_seconds, "device": self.device,
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py b/tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_diagnostics.py
+@@ -0,0 +1,68 @@
++"""CPU-only timing diagnostics. No observation affects acceptance or scoring.
++
++The worker scheduling window includes ARM/wake and the timed call. Supervisor
++CPU counters bracket only the timed call. Neither is a GPU execution timer.
++Unsupported procfs counters are recorded as unavailable, without host refusal.
++"""
++from pathlib import Path
++import resource
++
++
++def worker_schedule(pid):
++    if type(pid) is not int or pid <= 0:
++        return {"available": False, "reason": "worker pid unavailable"}
++    try:
++        fields = (Path("/proc") / str(pid) / "schedstat").read_text().split()
++        if len(fields) != 3:
++            raise ValueError("schedstat requires three counters")
++        run, wait, slices = map(int, fields)
++        if min(run, wait, slices) < 0:
++            raise ValueError("negative scheduler counter")
++        return {"available": any((run, wait, slices)), "running_ns": run,
++                "waiting_ns": wait, "timeslices": slices}
++    except (OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def supervisor_usage():
++    try:
++        value = resource.getrusage(resource.RUSAGE_THREAD)
++        return {"available": True, "cpu_seconds": value.ru_utime + value.ru_stime,
++                "voluntary_switches": value.ru_nvcsw,
++                "involuntary_switches": value.ru_nivcsw}
++    except (AttributeError, OSError, ValueError) as exc:
++        return {"available": False, "reason": type(exc).__name__}
++
++
++def counter_difference(before, after, keys):
++    result = {key: after[key] - before[key] for key in keys}
++    if any(value < 0 for value in result.values()):
++        return {"available": False, "reason": "scheduler counter decreased"}
++    return {"available": True, **result}
++
++
++class TimingObservation:
++    def __init__(self, worker_pid):
++        self.worker_pid = worker_pid
++        self.worker_before = worker_schedule(worker_pid)
++
++    def before_clock(self):
++        self.supervisor_before = supervisor_usage()
++
++    def finish(self, elapsed):
++        # Read CPU counters after the authoritative external wall clock stops.
++        supervisor_after = supervisor_usage()
++        worker_after = worker_schedule(self.worker_pid)
++        supervisor = ({"available": False, "reason": "thread usage unavailable"}
++            if not self.supervisor_before.get("available", True) or not supervisor_after.get("available", True) else
++            counter_difference(self.supervisor_before, supervisor_after,
++                ("cpu_seconds", "voluntary_switches", "involuntary_switches")))
++        worker = ({"available": False, "reason": "worker schedstat unavailable"}
++            if not self.worker_before["available"] or not worker_after["available"] else
++            counter_difference(self.worker_before, worker_after,
++                ("running_ns", "waiting_ns", "timeslices")))
++        return {"score_source": "external_supervisor_wall_clock",
++                "external_seconds": elapsed,
++                "supervisor_timed_call": supervisor,
++                "worker_arm_and_call": worker,
++                "worker_window_includes_arm": True}
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-cpu-observation",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "timing_diagnostics.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(

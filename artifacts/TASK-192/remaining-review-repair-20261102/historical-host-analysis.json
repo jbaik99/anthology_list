@@ -1,0 +1,180 @@
+{
+  "kind": "read-only analysis of existing historical timings; not a new GPU run or v12 qualification",
+  "archive_sha256": "6962fd5e246230ee2b73097100789b799c1558854a4c6b0abc8b4d560b5379c7",
+  "reference_rows": [
+    {
+      "source": "run-2/harbor-primary-output/41337015342-reference-validation-2/calibration-task__7uKdvGM/verifier/details.json",
+      "source_protocol": "trusted-order-quantile-v8",
+      "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+      "pci": "0000:5d:00.0",
+      "numa": 0,
+      "original_speedup": 1.0218750477539433,
+      "offline_paired_replay": 1.024094892946608,
+      "geometries": {
+        "L16-D256-P4": {
+          "baseline_seconds": 0.0001247278465014081,
+          "candidate_seconds": 0.00011934544751033565,
+          "paired_speedups": 1.044056310764594
+        },
+        "L16-D1024-P4": {
+          "baseline_seconds": 0.0003640971043207773,
+          "candidate_seconds": 0.0003585937650101443,
+          "paired_speedups": 1.0166688351938815
+        },
+        "L32-D256-P8": {
+          "baseline_seconds": 0.00038017286847842293,
+          "candidate_seconds": 0.0003595868859231539,
+          "paired_speedups": 1.0580871087931052
+        },
+        "L32-D1024-P16": {
+          "baseline_seconds": 0.0026415806085304805,
+          "candidate_seconds": 0.002584755586830175,
+          "paired_speedups": 1.022434724854976
+        },
+        "L64-D512-P16": {
+          "baseline_seconds": 0.002647792114372699,
+          "candidate_seconds": 0.002584421070138934,
+          "paired_speedups": 1.024711760028661
+        },
+        "L16-D2048-P64": {
+          "baseline_seconds": 0.010326911373502239,
+          "candidate_seconds": 0.010211075157275472,
+          "paired_speedups": 1.0114491220811608
+        },
+        "L64-D1024-P32": {
+          "baseline_seconds": 0.010317717060849363,
+          "candidate_seconds": 0.010218037669018385,
+          "paired_speedups": 1.0093108300476112
+        },
+        "L64-D1024-P64": {
+          "baseline_seconds": 0.020540961330551107,
+          "candidate_seconds": 0.020395214168284867,
+          "paired_speedups": 1.0071414252225355
+        }
+      }
+    },
+    {
+      "source": "run-3/harbor-primary-output/41337015342-reference-validation-3/calibration-task__hkgK9X5/verifier/details.json",
+      "source_protocol": "trusted-order-quantile-v8",
+      "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+      "pci": "0000:06:00.0",
+      "numa": -1,
+      "original_speedup": 1.025261904388789,
+      "offline_paired_replay": 1.0283353391174799,
+      "geometries": {
+        "L16-D256-P4": {
+          "baseline_seconds": 0.00011683031107775977,
+          "candidate_seconds": 0.00010841486862429866,
+          "paired_speedups": 1.0736860853989445
+        },
+        "L16-D1024-P4": {
+          "baseline_seconds": 0.0003574553457931171,
+          "candidate_seconds": 0.00035050909698211335,
+          "paired_speedups": 1.0179881318418036
+        },
+        "L32-D256-P8": {
+          "baseline_seconds": 0.0003732077464901317,
+          "candidate_seconds": 0.000349992977047359,
+          "paired_speedups": 1.06289295960713
+        },
+        "L32-D1024-P16": {
+          "baseline_seconds": 0.0026329978898854377,
+          "candidate_seconds": 0.0025826769371671554,
+          "paired_speedups": 1.0188861335437032
+        },
+        "L64-D512-P16": {
+          "baseline_seconds": 0.002646062301054593,
+          "candidate_seconds": 0.0025875155184680787,
+          "paired_speedups": 1.0223911357746716
+        },
+        "L16-D2048-P64": {
+          "baseline_seconds": 0.010357286962619066,
+          "candidate_seconds": 0.010229998207962963,
+          "paired_speedups": 1.0123091403777662
+        },
+        "L64-D1024-P32": {
+          "baseline_seconds": 0.01035990902658899,
+          "candidate_seconds": 0.010242925415174388,
+          "paired_speedups": 1.0112953780281295
+        },
+        "L64-D1024-P64": {
+          "baseline_seconds": 0.02063341746817087,
+          "candidate_seconds": 0.020439457007062314,
+          "paired_speedups": 1.0093333147549521
+        }
+      }
+    },
+    {
+      "source": "run-3/harbor-test-output/41337015342-reference-test-3/calibration-test-task__vrNvDBK/verifier/details.json",
+      "source_protocol": "trusted-order-quantile-v8",
+      "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+      "pci": "0000:db:00.0",
+      "numa": 1,
+      "original_speedup": 1.0329291038888089,
+      "offline_paired_replay": 1.0351256072304362,
+      "geometries": {
+        "L16-D256-P4": {
+          "baseline_seconds": 0.00010858572427616274,
+          "candidate_seconds": 0.00010371823406481423,
+          "paired_speedups": 1.046616017419491
+        },
+        "L16-D1024-P4": {
+          "baseline_seconds": 0.00035296199337810747,
+          "candidate_seconds": 0.00034763591257757015,
+          "paired_speedups": 1.0143517954075278
+        },
+        "L32-D256-P8": {
+          "baseline_seconds": 0.0003721067371726147,
+          "candidate_seconds": 0.0003460448901813967,
+          "paired_speedups": 1.0707848104167597
+        },
+        "L32-D1024-P16": {
+          "baseline_seconds": 0.0027186516077150106,
+          "candidate_seconds": 0.0025911791863077105,
+          "paired_speedups": 1.0483678382239803
+        },
+        "L64-D512-P16": {
+          "baseline_seconds": 0.002732847611579892,
+          "candidate_seconds": 0.0025869189964572085,
+          "paired_speedups": 1.0561337009935186
+        },
+        "L16-D2048-P64": {
+          "baseline_seconds": 0.010432204615332943,
+          "candidate_seconds": 0.010268259186424964,
+          "paired_speedups": 1.0155834902657919
+        },
+        "L64-D1024-P32": {
+          "baseline_seconds": 0.010462939169092461,
+          "candidate_seconds": 0.010269598643598558,
+          "paired_speedups": 1.0176592074367141
+        },
+        "L64-D1024-P64": {
+          "baseline_seconds": 0.020795978824603146,
+          "candidate_seconds": 0.020503759693597787,
+          "paired_speedups": 1.0132477534796238
+        }
+      }
+    }
+  ],
+  "setup_failure_evidence": [
+    {
+      "path": "run-1/harbor-primary-output/41337015342-reference-validation-1/job.log",
+      "evidence": [
+        "Running healthcheck: /opt/venv/bin/python -I /workspace/runtime/setup_check.py",
+        "Exception HealthcheckError is not in include_exceptions, not retrying",
+        "Not retrying trial because the exception is not in include_exceptions or the maximum number of retries has been reached"
+      ]
+    },
+    {
+      "path": "run-2/harbor-test-output/41337015342-reference-test-2/job.log",
+      "evidence": [
+        "Running healthcheck: /opt/venv/bin/python -I /workspace/runtime/setup_check.py",
+        "Running healthcheck: /opt/venv/bin/python -I /workspace/runtime/setup_check.py",
+        "Running healthcheck: /opt/venv/bin/python -I /workspace/runtime/setup_check.py",
+        "Exception HealthcheckError is not in include_exceptions, not retrying",
+        "Not retrying trial because the exception is not in include_exceptions or the maximum number of retries has been reached"
+      ]
+    }
+  ],
+  "candidate_host_major_closed": false
+}

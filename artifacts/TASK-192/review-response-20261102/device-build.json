@@ -1,0 +1,47 @@
+{
+  "old": {
+    ".text.direct_tma_rows": {
+      "bytes": 47872,
+      "sha256": "bb35ff8ad5f086543884f818c2c06bc060b765494a7cf895a176d7506d5e3fc8"
+    },
+    ".text.writeback": {
+      "bytes": 2816,
+      "sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+    }
+  },
+  "new": {
+    ".text.direct_private_rows": {
+      "bytes": 26624,
+      "sha256": "763a24460db7f771db9907206749f8a69b53cc68136428df8930d3a897b288d2"
+    },
+    ".text.direct_tma_rows": {
+      "bytes": 47872,
+      "sha256": "bb35ff8ad5f086543884f818c2c06bc060b765494a7cf895a176d7506d5e3fc8"
+    },
+    ".text.writeback": {
+      "bytes": 2816,
+      "sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+    }
+  },
+  "unchanged": {
+    ".text.direct_tma_rows": true,
+    ".text.writeback": true
+  },
+  "compiler_resources": {
+    "direct_private_rows": {
+      "registers": 121,
+      "shared_bytes": 0,
+      "stack_bytes": 0,
+      "spill_load_bytes": 0,
+      "spill_store_bytes": 0
+    },
+    "direct_tma_rows": {
+      "registers": 56,
+      "shared_bytes": 32784,
+      "stack_bytes": 0,
+      "spill_load_bytes": 0,
+      "spill_store_bytes": 0
+    }
+  },
+  "gpu_execution": false
+}

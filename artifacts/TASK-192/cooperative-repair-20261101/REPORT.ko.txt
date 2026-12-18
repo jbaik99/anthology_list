@@ -1,0 +1,43 @@
+TASK-192 로컬 수정본 검증 보고
+
+현재 PR HEAD af936cb를 기준으로 한 검토용 패치입니다. 커밋 d91561efd를 푸시했습니다. 추가 GPU 명령과 PR 본문 변경은 하지 않았습니다.
+
+실제 구현 변경
+- host TMA 출력을 없애고 coalesced SM vector store로 출력합니다. 넓은 source의 GPU 내부 입력 TMA는 유지합니다.
+- 네 warp가 gather/출력을 분담하고 두 16 KiB 공유 버퍼로 다음 입력과 현재 출력을 겹칩니다.
+- 원래 24개 사례 전부가 같은 협력 알고리즘을 사용합니다. 대용량 baseline fallback이나 호스트 선택은 없습니다.
+- CPU source/oracle 버퍼를 사례 안에서 재사용하고 변경된 poison 페이지만 입력 transport에 갱신합니다.
+  GPU worker는 두 호출 모두 전체 source/destination/scratch를 초기화하며 모든 호출의 전체 바이트 검사를 유지합니다.
+- 전체 평가의 Q25 추정식·표본 수·전후 대조군·neutral wake·GPU 메모리 보호는 유지합니다.
+- 빠른 검증은 4/16/128 MiB 및 1 GiB scattered 사례와 correctness edges를 네 쌍씩 확인합니다.
+  전체 안정성 검사는 full validation에 남겨두고, quick은 완전한 성능 결과나 reward 파일을 만들지 않습니다.
+- 전체 시간 초과와 개별 호출 시간 초과를 분리하고 진행 중 호출을 누적 제출 시간에 포함합니다.
+- 내부 평가 표현은 정리하되 가이드가 요구하는 동일 clipped reward 파일은 유지하고 예외 근거를 기록합니다.
+
+검증
+- 서로 다른 CPU 단위 검사 176개 통과(전체 실행 173개와 추가 회귀 검사 결과의 합집합).
+- 별도 C++ 바이트/소유권 모델 47개 통과: 원래 24개 전체 payload, generic/empty/page 경계 및 네 음성 대조군 포함.
+- 실제 geometry helper로 원래 8개 geometry 모두 협력 경로임을 확인했습니다.
+- 공식과 동일한 PTX 컴파일/외부 심볼·module storage 검사/SM90 조립 통과.
+- 실제 PTX에 bulk/TMA host-output 명령이 없고 SM vector store와 local-input TMA가 있음을 확인했습니다.
+- 56 registers, shared 32,784 bytes, stack/spill 0. 코드 구간은 47,232 bytes입니다.
+- baseline 기계어 SHA256과 30개 보호 자산이 이전 코드와 동일합니다.
+- 정적 검사 25 PASS, 1 WARNING, 0 FAIL. WARNING은 필수 reward 기록의 노출과 관련됩니다.
+- 모든 새 파일을 포함한 패치가 실제 PR HEAD 파일에 공백 오류 없이 적용됨을 확인했습니다.
+- 로컬 검사 생성 Python 캐시는 삭제하지 않고 작업 패키지 밖에 보관했습니다.
+
+미완료인 제출 조건
+- 새 커널의 GPU 속도, 호스트별 일관성, 단순 vector/launch 대비 잔여 개선폭은 이 CPU 검사로 입증되지 않습니다.
+- 32 KiB 이전 구현의 성공/실패 결과를 새 코드의 성능으로 사용하지 않습니다. Test 3의 유효한 0점은 기록에 남겼습니다.
+- reward 노출 지적은 동일 reward를 요구하는 프로젝트 규정과 충돌하므로 reviewer의 예외 판단이 필요합니다.
+- full validation 전체 소요 시간은 새 구현으로 아직 측정하지 않았습니다.
+- 새 입력 준비 코드의 baseline 통계는 미측정 placeholder입니다. af936cb 통계를 새 평가기의 통계로 재사용하지 않습니다.
+- 이 보고는 로컬 코드/패치 준비 완료 보고이며 QA 통과 또는 Ready for Check-in 완료 보고가 아닙니다.
+
+파일
+proposed-repair.patch : 원격 af936cb에 적용할 28개 파일 패치
+validation.json      : 검사·소스 SHA256·패치 SHA256
+proof.json           : baseline 기계어/보호 자산 동일성
+sm90-final.log       : 공식 경로에 맞춘 컴파일 결과
+bytes-final.log      : 전체 크기 CPU 바이트 검사
+static-final.json    : 정적 검사

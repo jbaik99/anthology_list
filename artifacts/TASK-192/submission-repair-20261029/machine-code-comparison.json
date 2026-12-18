@@ -1,0 +1,9 @@
+{
+  "baseline_machine_code_identical": true,
+  "page_fused_machine_code_identical_to_previous": true,
+  "candidate_entry_sha256": {
+    ".text.direct_page_fused": "b5ba60786184fc0c3354493c9270ebf64c56c51eb98e62348370299000aef395",
+    ".text.writeback": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  },
+  "compiler": "CUDA 12.8.93, ARM64-native cross-target SM90; no GPU execution"
+}

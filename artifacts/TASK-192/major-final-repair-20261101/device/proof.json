@@ -1,0 +1,25 @@
+{
+  "gpu_execution": false,
+  "profile_changed": false,
+  "baseline_machine_code_identical": true,
+  "baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+  "registers": 96,
+  "shared_memory_bytes": 49152,
+  "stack_bytes": 0,
+  "spill_stores": 0,
+  "spill_loads": 0,
+  "externals_or_module_storage": false,
+  "source_sha256": "8ac36da7968bc6f8f93e3a97943fed5072b5e904f8fb63beb41fbf0d3d114e24",
+  "plan": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "direct_tma_rows",
+      "blocks": 128,
+      "threads": 32
+    },
+    "rules": []
+  },
+  "worker_native_build": true,
+  "worker_source_sha256": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7"
+}

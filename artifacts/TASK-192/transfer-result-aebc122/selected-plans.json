@@ -1,0 +1,32 @@
+{
+  "identity": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "writeback",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": []
+  },
+  "simple": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "writeback",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": []
+  },
+  "optimized": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "writeback",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": []
+  }
+}

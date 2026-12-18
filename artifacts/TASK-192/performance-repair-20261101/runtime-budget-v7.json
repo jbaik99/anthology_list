@@ -1,0 +1,49 @@
+{
+  "diagnostic_only": true,
+  "no_gpu_execution": true,
+  "method": "Scale measured full duration by checked-pair cost ratio using unchanged first+second preparation and inspection costs. The v7 pair stages CPU input once rather than twice, matching the old total copy count while giving both timed calls identical worker preparation. Estimate independent-control costs from the matching contiguous case. No parallel CPU speedup is assumed.",
+  "limitations": [
+    "Projection is not hosted runtime evidence or a guarantee.",
+    "Changed poison generation and JSON report growth are not measured on the hosted CPU.",
+    "Original first-minus-second preparation gap includes oracle construction, so it cannot all be counted as an extra transport copy."
+  ],
+  "full_timeout_seconds": 7000,
+  "cases": 24,
+  "equal_weights": true,
+  "pairs_through_32_MiB": 192,
+  "pairs_above_32_MiB": 12,
+  "records": [
+    {
+      "report": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "observed_old_seconds": 3603.738884,
+      "modeled_old_checked_seconds": 2263.220289578948,
+      "modeled_v7_checked_seconds": 3935.1768765387783,
+      "ratio_scaled_verifier_seconds": 6266.005121418727,
+      "headroom_to_7000_seconds": 733.994878581273
+    },
+    {
+      "report": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "observed_old_seconds": 3594.457672,
+      "modeled_old_checked_seconds": 2217.4450578504943,
+      "modeled_v7_checked_seconds": 3851.952952205278,
+      "ratio_scaled_verifier_seconds": 6243.979661285849,
+      "headroom_to_7000_seconds": 756.020338714151
+    },
+    {
+      "report": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "observed_old_seconds": 3714.303536,
+      "modeled_old_checked_seconds": 2190.124740114706,
+      "modeled_v7_checked_seconds": 3891.4157369035274,
+      "ratio_scaled_verifier_seconds": 6599.578081963407,
+      "headroom_to_7000_seconds": 400.4219180365926
+    },
+    {
+      "report": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "observed_old_seconds": 3024.136091,
+      "modeled_old_checked_seconds": 1876.4813615039093,
+      "modeled_v7_checked_seconds": 3226.057528918048,
+      "ratio_scaled_verifier_seconds": 5199.112128150504,
+      "headroom_to_7000_seconds": 1800.8878718494962
+    }
+  ]
+}

@@ -1,0 +1,319 @@
+[
+  {
+    "run": 1,
+    "controls": {
+      "identity": {
+        "status": "valid",
+        "complete_primary_cases": 24,
+        "total_case_records": 43,
+        "primary_speedup_from_completed_cases": 1.0059964641101848,
+        "large": {
+          "cases": 15,
+          "speedup": 0.9994060403676281,
+          "worst_case_speedup": 0.9951496619550979,
+          "slower_cases": [
+            {
+              "L": 32,
+              "D": 1024,
+              "pages": 16,
+              "mapping": "scattered",
+              "speedup": 0.9951496619550979
+            },
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "contiguous",
+              "speedup": 0.998719360640044
+            },
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "permuted",
+              "speedup": 0.9997824482912853
+            },
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "scattered",
+              "speedup": 0.9974608650965281
+            },
+            {
+              "L": 16,
+              "D": 2048,
+              "pages": 64,
+              "mapping": "permuted",
+              "speedup": 0.997171351269705
+            },
+            {
+              "L": 16,
+              "D": 2048,
+              "pages": 64,
+              "mapping": "scattered",
+              "speedup": 0.997256669666264
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 32,
+              "mapping": "permuted",
+              "speedup": 0.9958310292416386
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 32,
+              "mapping": "scattered",
+              "speedup": 0.9998914073664866
+            }
+          ]
+        }
+      },
+      "launch_128": {
+        "status": "valid",
+        "complete_primary_cases": 24,
+        "total_case_records": 43,
+        "primary_speedup_from_completed_cases": 1.002831504858162,
+        "large": {
+          "cases": 15,
+          "speedup": 1.0059245779067223,
+          "worst_case_speedup": 0.9987902916529714,
+          "slower_cases": [
+            {
+              "L": 32,
+              "D": 1024,
+              "pages": 16,
+              "mapping": "scattered",
+              "speedup": 0.9995164906524194
+            },
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "scattered",
+              "speedup": 0.9987902916529714
+            }
+          ]
+        }
+      },
+      "vector_128": {
+        "status": "running",
+        "complete_primary_cases": 24,
+        "total_case_records": 30,
+        "primary_speedup_from_completed_cases": 1.0528915924114877,
+        "large": null
+      }
+    },
+    "extraction_error": "ERROR: validation run 1 contains a Harbor trial exception: {'exception_type': 'RewardFileNotFoundError', 'exception_message': 'No reward file found at /private-work/40839787939/calibration-1/harbor-primary-output/40839787939-reference-validation-1/calibration-task__rsTHQ5x/verifier/reward.txt or /private-work/40839787939/calibration-1/harbor-primary-output/40839787939-reference-validation-1/calibration-task__rsTHQ5x/verifier/reward.json', 'exception_traceback': 'Traceback (most recent call last):\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/trial.py\", line 422, in run\\n    await self._run()\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 52, in _run\\n    await self._run_verifier()\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 106, in _run_verifier\\n    self.result.verifier_result = await self._run_shared_verifier(\\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \"/__modal/volumes/vo-WntrsjfKkn4w4AmSEAgsnL/40839787939/tools/trial-runner/baseline_run.py\", line 32, in bounded\\n    return await original(self, *args, **kwargs)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/trial.py\", line 724, in _run_shared_verifier\\n    return await asyncio.wait_for(\\n           ^^^^^^^^^^^^^^^^^^^^^^^\\n  File \"/usr/local/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\\n    return await fut\\n           ^^^^^^^^^\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/verifier/verifier.py\", line 263, in verify\\n    raise RewardFileNotFoundError(\\nharbor.verifier.verifier.RewardFileNotFoundError: No reward file found at /private-work/40839787939/calibration-1/harbor-primary-output/40839787939-reference-validation-1/calibration-task__rsTHQ5x/verifier/reward.txt or /private-work/40839787939/calibration-1/harbor-primary-output/40839787939-reference-validation-1/calibration-task__rsTHQ5x/verifier/reward.json\\n', 'occurred_at': '2026-10-29T09:09:29.152760Z'}",
+    "oracle_last_line": "subprocess.TimeoutExpired: Command '['bash', '/workspace/validation/val.sh', '--submission', '/logs/agent/reference-controls/vector_128/submission']' timed out after 742.920080128999 seconds",
+    "candidate_plan": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "direct_page_stream8",
+        "blocks": 32,
+        "threads": 128
+      },
+      "rules": []
+    },
+    "candidate_result": null,
+    "candidate_large": null,
+    "verifier_output": "Another validation owns the reports and GPU\n",
+    "leftover_control_report_status": "running",
+    "leftover_control_submission_sha256": "2a6990fc7aff8ecc85ce39b44ff869298082ce5d5e9a3550571e244323457fc2",
+    "candidate_status": "blocked_by_existing_validation_lock"
+  },
+  {
+    "run": 2,
+    "controls": {
+      "identity": {
+        "status": "valid",
+        "complete_primary_cases": 24,
+        "total_case_records": 43,
+        "primary_speedup_from_completed_cases": 0.9991519420749758,
+        "large": {
+          "cases": 15,
+          "speedup": 1.0080409950407525,
+          "worst_case_speedup": 0.9997290453008776,
+          "slower_cases": [
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "permuted",
+              "speedup": 0.9997290453008776
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 32,
+              "mapping": "contiguous",
+              "speedup": 0.9997753354560732
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 64,
+              "mapping": "scattered",
+              "speedup": 0.9997711663495341
+            }
+          ]
+        }
+      },
+      "launch_128": {
+        "status": "running",
+        "complete_primary_cases": 24,
+        "total_case_records": 43,
+        "primary_speedup_from_completed_cases": 1.0026853329132508,
+        "large": null
+      }
+    },
+    "extraction_error": "ERROR: validation run 2 Oracle exited with status 1",
+    "oracle_last_line": "subprocess.TimeoutExpired: Command '['bash', '/workspace/validation/val.sh', '--submission', '/logs/agent/reference-controls/launch_128/submission']' timed out after 1763.3604919129284 seconds",
+    "candidate_plan": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "direct_page_stream8",
+        "blocks": 32,
+        "threads": 128
+      },
+      "rules": []
+    },
+    "candidate_status": "valid",
+    "candidate_result": {
+      "invalid": 0,
+      "speedup": 1.0099800408170765,
+      "latency_ms": 0.6691304583333333,
+      "payload_gbps": 21.685457925279806
+    },
+    "candidate_large": {
+      "cases": 15,
+      "speedup": 1.004801523149997,
+      "worst_case_speedup": 1.0026458215212852,
+      "slower_cases": []
+    },
+    "candidate_submission_sha256": "ba7ce3bb439560470449545666b2b0b093738cac47e62710c22a7c4032e446f0",
+    "verifier_output": "Checked 1/43: L=16 D=256 pages=0 contiguous\nChecked 2/43: L=16 D=256 pages=1 boundary\nChecked 3/43: L=16 D=256 pages=3 boundary\nChecked 4/43: L=64 D=1024 pages=5 scattered\nChecked 5/43: L=16 D=256 pages=1 contiguous\nChecked 6/43: L=16 D=256 pages=1 permuted\nChecked 7/43: L=16 D=256 pages=1 scattered\nChecked 8/43: L=16 D=256 pages=4 contiguous\nChecked 9/43: L=16 D=256 pages=4 permuted\nChecked 10/43: L=16 D=256 pages=4 scattered\nChecked 11/43: L=16 D=1024 pages=1 contiguous\nChecked 12/43: L=16 D=1024 pages=1 permuted\nChecked 13/43: L=16 D=1024 pages=1 scattered\nChecked 14/43: L=16 D=1024 pages=4 contiguous\nChecked 15/43: L=16 D=1024 pages=4 permuted\nChecked 16/43: L=16 D=1024 pages=4 scattered\nChecked 17/43: L=64 D=256 pages=1 contiguous\nChecked 18/43: L=64 D=256 pages=1 permuted\nChecked 19/43: L=64 D=256 pages=1 scattered\nChecked 20/43: L=64 D=256 pages=4 contiguous\nChecked 21/43: L=64 D=256 pages=4 permuted\nChecked 22/43: L=64 D=256 pages=4 scattered\nChecked 23/43: L=64 D=1024 pages=1 contiguous\nChecked 24/43: L=64 D=1024 pages=1 permuted\nChecked 25/43: L=64 D=1024 pages=1 scattered\nChecked 26/43: L=64 D=1024 pages=4 contiguous\nChecked 27/43: L=64 D=1024 pages=4 permuted\nChecked 28/43: L=64 D=1024 pages=4 scattered\nChecked 29/43: L=32 D=1024 pages=16 contiguous\nChecked 30/43: L=32 D=1024 pages=16 permuted\nChecked 31/43: L=32 D=1024 pages=16 scattered\nChecked 32/43: L=64 D=512 pages=16 contiguous\nChecked 33/43: L=64 D=512 pages=16 permuted\nChecked 34/43: L=64 D=512 pages=16 scattered\nChecked 35/43: L=16 D=2048 pages=64 contiguous\nChecked 36/43: L=16 D=2048 pages=64 permuted\nChecked 37/43: L=16 D=2048 pages=64 scattered\nChecked 38/43: L=64 D=1024 pages=32 contiguous\nChecked 39/43: L=64 D=1024 pages=32 permuted\nChecked 40/43: L=64 D=1024 pages=32 scattered\nChecked 41/43: L=64 D=1024 pages=64 contiguous\nChecked 42/43: L=64 D=1024 pages=64 permuted\nChecked 43/43: L=64 D=1024 pages=64 scattered\n{\"mode\": \"full\", \"invalid\": 0, \"speedup\": 1.0099800408170765, \"latency_ms\": 0.6691304583333333, \"payload_gbps\": 21.685457925279806}\n"
+  },
+  {
+    "run": 3,
+    "controls": {
+      "identity": {
+        "status": "valid",
+        "complete_primary_cases": 24,
+        "total_case_records": 43,
+        "primary_speedup_from_completed_cases": 1.0003791901596606,
+        "large": {
+          "cases": 15,
+          "speedup": 0.9988348140816349,
+          "worst_case_speedup": 0.9923774801661087,
+          "slower_cases": [
+            {
+              "L": 32,
+              "D": 1024,
+              "pages": 16,
+              "mapping": "permuted",
+              "speedup": 0.9989406231799289
+            },
+            {
+              "L": 32,
+              "D": 1024,
+              "pages": 16,
+              "mapping": "scattered",
+              "speedup": 0.9923774801661087
+            },
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "contiguous",
+              "speedup": 0.9946631317215712
+            },
+            {
+              "L": 64,
+              "D": 512,
+              "pages": 16,
+              "mapping": "scattered",
+              "speedup": 0.9949350389646356
+            },
+            {
+              "L": 16,
+              "D": 2048,
+              "pages": 64,
+              "mapping": "scattered",
+              "speedup": 0.997164759620067
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 32,
+              "mapping": "contiguous",
+              "speedup": 0.9977336780574116
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 64,
+              "mapping": "contiguous",
+              "speedup": 0.9992394307578987
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 64,
+              "mapping": "permuted",
+              "speedup": 0.9984575701112473
+            },
+            {
+              "L": 64,
+              "D": 1024,
+              "pages": 64,
+              "mapping": "scattered",
+              "speedup": 0.9987214450885041
+            }
+          ]
+        }
+      },
+      "launch_128": {
+        "status": "valid",
+        "complete_primary_cases": 24,
+        "total_case_records": 43,
+        "primary_speedup_from_completed_cases": 1.017879268262394,
+        "large": {
+          "cases": 15,
+          "speedup": 1.0103905356855925,
+          "worst_case_speedup": 1.0072501146182853,
+          "slower_cases": []
+        }
+      },
+      "vector_128": {
+        "status": "running",
+        "complete_primary_cases": 24,
+        "total_case_records": 29,
+        "primary_speedup_from_completed_cases": 1.0814827842430248,
+        "large": null
+      }
+    },
+    "extraction_error": "ERROR: validation run 3 contains a Harbor trial exception: {'exception_type': 'RewardFileNotFoundError', 'exception_message': 'No reward file found at /private-work/40839787939/calibration-3/harbor-primary-output/40839787939-reference-validation-3/calibration-task__gffo5iF/verifier/reward.txt or /private-work/40839787939/calibration-3/harbor-primary-output/40839787939-reference-validation-3/calibration-task__gffo5iF/verifier/reward.json', 'exception_traceback': 'Traceback (most recent call last):\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/trial.py\", line 422, in run\\n    await self._run()\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 52, in _run\\n    await self._run_verifier()\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 106, in _run_verifier\\n    self.result.verifier_result = await self._run_shared_verifier(\\n                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \"/__modal/volumes/vo-WntrsjfKkn4w4AmSEAgsnL/40839787939/tools/trial-runner/baseline_run.py\", line 32, in bounded\\n    return await original(self, *args, **kwargs)\\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/trial/trial.py\", line 724, in _run_shared_verifier\\n    return await asyncio.wait_for(\\n           ^^^^^^^^^^^^^^^^^^^^^^^\\n  File \"/usr/local/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\\n    return await fut\\n           ^^^^^^^^^\\n  File \"/usr/local/lib/python3.12/site-packages/harbor/verifier/verifier.py\", line 263, in verify\\n    raise RewardFileNotFoundError(\\nharbor.verifier.verifier.RewardFileNotFoundError: No reward file found at /private-work/40839787939/calibration-3/harbor-primary-output/40839787939-reference-validation-3/calibration-task__gffo5iF/verifier/reward.txt or /private-work/40839787939/calibration-3/harbor-primary-output/40839787939-reference-validation-3/calibration-task__gffo5iF/verifier/reward.json\\n', 'occurred_at': '2026-10-29T09:09:06.684354Z'}",
+    "oracle_last_line": "subprocess.TimeoutExpired: Command '['bash', '/workspace/validation/val.sh', '--submission', '/logs/agent/reference-controls/vector_128/submission']' timed out after 695.5890779650072 seconds",
+    "candidate_plan": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "direct_page_stream8",
+        "blocks": 32,
+        "threads": 128
+      },
+      "rules": []
+    },
+    "candidate_result": null,
+    "candidate_large": null,
+    "verifier_output": "Another validation owns the reports and GPU\n",
+    "leftover_control_report_status": "running",
+    "leftover_control_submission_sha256": "2a6990fc7aff8ecc85ce39b44ff869298082ce5d5e9a3550571e244323457fc2",
+    "candidate_status": "blocked_by_existing_validation_lock"
+  }
+]

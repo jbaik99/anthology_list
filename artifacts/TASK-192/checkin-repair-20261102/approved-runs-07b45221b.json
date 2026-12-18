@@ -1,0 +1,45 @@
+{
+  "authorized_head": "07b45221b9736d92b4ed04b423fc5e3773042618",
+  "authorized_sequence": [
+    "/reference",
+    "/run baseline environment=both trials=3",
+    "/review"
+  ],
+  "authorization": "User approved one current-head reference, one both-environment baseline with three trials, then one review after normally completed results; no source/profile/body/status changes or retries.",
+  "reference": {
+    "command_count": 1,
+    "request_comment_id": 6562097599,
+    "request_url": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6562097599",
+    "state": "failure",
+    "dispatch_run": 41337015342,
+    "result_comment_id": 6562113733,
+    "modal_call_id": "fc-01M6C644Q5VNPKVG9MWQJDV1ZY",
+    "job_name": "41337015342-reference",
+    "expected_evaluations": 6,
+    "run_url": "https://github.com/anthology-research/inference-optimization-1/actions/runs/41337015342",
+    "result_run": 41347146352,
+    "artifact_id": 13099782816,
+    "archive_sha256": "6962fd5e246230ee2b73097100789b799c1558854a4c6b0abc8b4d560b5379c7",
+    "valid_evaluations": 3,
+    "missing_evaluations": 3,
+    "normal_source_and_control_checks": 3,
+    "failure_types": [
+      "HealthcheckError: validation 1",
+      "HealthcheckError: test 2"
+    ],
+    "not_started": [
+      "test 1"
+    ]
+  },
+  "baseline": {
+    "command_count": 0,
+    "state": "not_started",
+    "reason": "Reference collection did not complete normally; current healthcheck stopped two evaluations before execution."
+  },
+  "review": {
+    "command_count": 0,
+    "state": "not_started",
+    "reason": "Approved normal-completion condition not met."
+  },
+  "updated_at_utc": "2026-11-01T23:52:00.080764+00:00"
+}

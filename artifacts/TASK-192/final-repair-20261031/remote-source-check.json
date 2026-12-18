@@ -1,0 +1,18 @@
+{
+  "repository": "anthology-research/inference-optimization-1",
+  "pr_head": "3aed330591f3d7fd9b26595295d025f8f79cd3b7",
+  "fetched_requirements_blob_sha": "f888bbfbc0bb00ac344885f6c1bc09c05af4c820",
+  "queried_main_tree_commit": "30a3d601762924278ae8102ba5c836aa6e18511d",
+  "queried_checks_static_tree_sha": "fcf6887bce9fa9dff8b138098ecd10b1ef9eafae",
+  "local_checks_static_tree_sha": "fcf6887bce9fa9dff8b138098ecd10b1ef9eafae",
+  "static_tree_matches": true,
+  "release_variable_lookup": "Connector does not support actions/variables endpoints; no variable was changed.",
+  "fetched_requirements_differ_from_local_checkout": true,
+  "current_document_changes_applied": [
+    "Only pre-test admission uses the retryable environment_unsupported marker",
+    "Post-test stability failures do not ask for a new host",
+    "Calibration defaults to two Grok Latest and one Opus",
+    "Astra is unavailable; normal example roster is Grok Latest, Opus and Argon",
+    "Trial eligibility uses a published calibration-attempt ledger record, not necessarily success"
+  ]
+}

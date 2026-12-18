@@ -1,0 +1,62 @@
+TASK-192 local integration validation
+
+Base commit: aebc12257cb8fcbc9d9ca9ec2f333e8e6c1c3a9d (unchanged)
+Repository: /home/ubuntu/anthology/inference-optimization-1
+Scope: authorized local integration and CPU validation only.
+
+Completed changes
+- Both starter plans use the measured upstream global 32 blocks x 128 threads.
+- The trusted execution contract now exposes direct and request-order staged only.
+  Removed copy_2d, destination ordering and batch API options from both runtimes,
+  plan schema/validation and instructions; preserved timer/oracle/HMM safeguards.
+- Integrated direct_page_stream4, direct_page_stream8 and direct_shared_pipeline
+  as author-only device-code candidates. They are not in the starter or images.
+- solve.sh only invokes baseline.sh; task.toml no longer enables author experiments.
+- The author comparison checks correctness before timing, screens all 24 cases,
+  permits only geometry-based selection, freezes source/plans and independently
+  confirms with two warmups/five pairs. No improvement skips confirmation.
+- Invalid candidates are recorded and excluded; other candidates can continue.
+  A failed simple control prevents a headroom claim. Author output does not
+  modify the official submission. --confirm-from reuses completed selections
+  only if the source, runtime, baseline and target match.
+- Historical performance statements and review dispositions are corrected.
+  The old generic anti-cheat sentence conflicts with current TASK_REQUIREMENTS
+  lines 639-644 and was removed; task-specific offline constraints remain.
+
+Validation actually performed
+1. Full author CPU unittest suite: 82 tests passed in 33.607 seconds.
+   After adding the final failure-isolation test and baseline/replay checks,
+   the affected transfer suite passed all 12 tests in 3.088 seconds. This is
+   one additional distinct test; the remaining tests were not rerun needlessly.
+   Command: python3 -m unittest discover -s tasks/hicache-page-writeback/solution/author_checks -p 'test_*.py'
+   Final affected command uses -p 'test_transfer_probe.py'.
+   Local PYTHONPATH: /tmp/hicache-cpu-check-deps:/tmp/hicache-static-python
+   PYTHONDONTWRITEBYTECODE=1; no dependencies were installed in this turn.
+2. Direct CPU model: 55 scenarios x three methods, all bytes/guards checked.
+   Runs actual streaming source and models shared fill/drain addressing;
+   does not validate asynchronous CUDA ordering or GPU performance.
+3. CUDA 12.8 SM90 compilation/assembly: combined nine-entrypoint module passes
+   production PTX admission checks, no register spills. New entries use 40,
+   70 and 30 registers; the shared pipeline uses 32 KiB shared memory.
+   Trusted worker.cpp also compiles and links against the local CUDA driver stub.
+   Exact compiler commands/results/source hash are in compilation.json.
+4. Repository static checks: 25 PASS, 1 WARN, 0 FAIL.
+   The existing warning is visible reward handling in evaluate.py. Its explicit
+   exception is documented for reviewer acceptance; it was not disguised.
+   Full results: static-results.json and static-results.md.
+5. git diff --check, new-file whitespace/EOF checks and symmetric runtime mirror
+   checks pass. Only the intended suite.json difference is allowed.
+   Index is unchanged. HEAD is unchanged. No commit or push was performed.
+
+Reviewable artifacts
+- local-integration.patch includes tracked edits and new source files without staging.
+- changed-files.json records hashes of the 34 changed/new/deleted paths.
+- Current implementation/evidence/workflow: solution/AUTHOR_NOTES.md.
+
+Remaining
+No GPU execution, uploaded probe ZIP, paid command, PR comment or remote mutation
+was performed. GPU correctness, race checks, full-call performance, 1.20x headroom
+and two-host confirmation remain unverified. The GPU execution route and actual
+available budget must be established before any new run. Historical baseline
+statistics require replacement by a later official both/3 run; this local change
+is not evidence that the task is ready for review or calibration.

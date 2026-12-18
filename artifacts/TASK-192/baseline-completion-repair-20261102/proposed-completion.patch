@@ -1,0 +1,285 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/completion.h b/tasks/hicache-page-writeback/environment/workspace/runtime/completion.h
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/completion.h
+@@ -0,0 +1,28 @@
++// Trusted host completion only. This helper contains no clock, score, module
++// identity or input geometry. Every CUDA operation is submitted before entry.
++#pragma once
++#include <cuda.h>
++
++namespace completion {
++template<class Query, class Synchronize>
++CUresult wait(CUstream compute, CUstream copies, Query query, Synchronize synchronize) {
++  const CUstream streams[] = {compute, copies};
++  bool finished[] = {false, false};
++  while (!finished[0] || !finished[1]) {
++    for (unsigned i = 0; i < 2; ++i) {
++      if (finished[i]) continue;
++      const CUresult result = query(streams[i]);
++      if (result == CUDA_SUCCESS) finished[i] = true;
++      else if (result != CUDA_ERROR_NOT_READY) return result;
++    }
++  }
++  // Preserve the context-wide completion/error/visibility check. It remains
++  // inside the supervisor's timed call, including any work outside these two
++  // streams. A stream-query success can never replace the final barrier.
++  return synchronize();
++}
++
++inline CUresult wait(CUstream compute, CUstream copies) {
++  return wait(compute, copies, cuStreamQuery, cuCtxSynchronize);
++}
++} // namespace completion
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-completion-poll",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp
+@@ -10,6 +10,7 @@
+ #include "control.h"
+ #include "copy_runs.h"
+ #include "mapped_host.h"
++#include "completion.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -203,7 +204,7 @@
+     require(link_bytes != 0, "Missing contiguous-copy preparation");
+     for (int kv = 0; kv < 2; ++kv)
+       check(cuMemcpyDtoHAsync(destination[kv]->data, link_source[kv]->data, link_bytes, copies));
+-    check(cuCtxSynchronize());
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+   bool link_inspect() const {
+@@ -275,8 +276,8 @@
+         ++chunk_count;
+       }
+     }
+-    // Same context that submitted the candidate, including both streams.
+-    check(cuCtxSynchronize());
++    // Query both submitted streams, then retain the same final context barrier.
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/completion_test.cpp
+@@ -0,0 +1,55 @@
++#include "completion.h"
++#include <array>
++#include <cstdint>
++#include <iostream>
++#include <stdexcept>
++#include <vector>
++
++static void require(bool value, const char* message) {
++  if (!value) throw std::runtime_error(message);
++}
++
++static void exercise(std::vector<CUresult> compute, std::vector<CUresult> copies,
++                     CUresult final_result, CUresult expected, bool expect_barrier) {
++  const std::array<CUstream,2> streams{
++      reinterpret_cast<CUstream>(uintptr_t(1)), reinterpret_cast<CUstream>(uintptr_t(2))};
++  const std::array<std::vector<CUresult>,2> states{compute,copies};
++  unsigned calls[2]{0,0}, barriers=0;
++  bool visible=false;
++  const CUresult actual=completion::wait(streams[0],streams[1],
++    [&](CUstream stream) {
++      const unsigned index=stream==streams[0] ? 0 : 1;
++      require(stream==streams[index],"foreign stream queried");
++      require(calls[index]<states[index].size(),"finished stream was queried again");
++      return states[index][calls[index]++];
++    }, [&] {
++      ++barriers;
++      for(unsigned i=0;i<2;++i)
++        require(calls[i]>0 && states[i][calls[i]-1]==CUDA_SUCCESS,
++                "context barrier reached before both streams finished");
++      // Query success alone does not stand in for the context completion /
++      // visibility check. Simulate pending visibility until the final barrier.
++      visible=final_result==CUDA_SUCCESS;
++      return final_result;
++    });
++  require(actual==expected,"CUDA error was swallowed or completion returned early");
++  require(barriers==unsigned(expect_barrier),"final context barrier missing/duplicated");
++  if(expect_barrier)
++    require(visible==(final_result==CUDA_SUCCESS),"context completion not respected");
++  else require(!visible,"failed query produced successful completion");
++}
++
++int main() {
++  const auto ok=CUDA_SUCCESS, pending=CUDA_ERROR_NOT_READY, error=CUDA_ERROR_ILLEGAL_ADDRESS;
++  exercise({ok},{ok},ok,ok,true);
++  exercise({pending,pending,ok},{ok},ok,ok,true);
++  exercise({ok},{pending,pending,pending,ok},ok,ok,true);
++  exercise({pending,ok},{pending,pending,ok},ok,ok,true);
++  exercise({error},{ok},ok,error,false);
++  exercise({pending,ok},{error},ok,error,false);
++  exercise({ok},{ok},error,error,true);
++  std::vector<CUresult> delayed(10000,pending);
++  delayed.push_back(ok);
++  exercise(delayed,{ok},ok,ok,true);
++  std::cout<<"Passed 8 completion scenarios; both streams and final context barrier required.\n";
++}
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_completion.py b/tasks/hicache-page-writeback/solution/author_checks/test_completion.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_completion.py
+@@ -0,0 +1,36 @@
++"""CPU execution of the exact completion helper; no CUDA driver is loaded."""
++import os
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++
++
++class Completion(unittest.TestCase):
++    def test_both_streams_errors_pending_and_final_barrier(self):
++        cuda = Path(os.environ.get('HICACHE_CUDA_INCLUDE', '/usr/local/cuda/include'))
++        with tempfile.TemporaryDirectory(prefix='hicache-completion-') as temporary:
++            binary = Path(temporary)/'completion'
++            result = subprocess.run(['g++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
++                '-I',str(cuda),'-I',str(TASK/'tests/runtime'),
++                str(Path(__file__).with_name('completion_test.cpp')),'-o',str(binary)],
++                capture_output=True,text=True,timeout=60)
++            self.assertEqual(result.returncode,0,result.stderr)
++            result = subprocess.run([str(binary)],capture_output=True,text=True,timeout=10)
++            self.assertEqual(result.returncode,0,result.stderr)
++            self.assertIn('Passed 8 completion scenarios',result.stdout)
++
++    def test_timed_calls_use_the_same_completion_and_inspection_keeps_context_sync(self):
++        for runtime in ('environment/workspace/runtime','tests/runtime'):
++            source=(TASK/runtime/'worker.cpp').read_text()
++            self.assertEqual(source.count('check(completion::wait(compute, copies));'),2)
++            self.assertEqual(source.count('check(completion::wait(compute, copies));\n'
++                '    std::cout << "DONE\\n" << std::flush;'),2)
++            inspection=source.split('  void inspect() {',1)[1]
++            self.assertTrue(inspection.lstrip().startswith('check(cuCtxSynchronize());'))
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,7 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v8")
++        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v9-completion-poll")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v8":
++            if protocol["version"] != "trusted-order-quantile-v9-completion-poll":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+diff --git a/tasks/hicache-page-writeback/tests/runtime/completion.h b/tasks/hicache-page-writeback/tests/runtime/completion.h
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/completion.h
+@@ -0,0 +1,28 @@
++// Trusted host completion only. This helper contains no clock, score, module
++// identity or input geometry. Every CUDA operation is submitted before entry.
++#pragma once
++#include <cuda.h>
++
++namespace completion {
++template<class Query, class Synchronize>
++CUresult wait(CUstream compute, CUstream copies, Query query, Synchronize synchronize) {
++  const CUstream streams[] = {compute, copies};
++  bool finished[] = {false, false};
++  while (!finished[0] || !finished[1]) {
++    for (unsigned i = 0; i < 2; ++i) {
++      if (finished[i]) continue;
++      const CUresult result = query(streams[i]);
++      if (result == CUDA_SUCCESS) finished[i] = true;
++      else if (result != CUDA_ERROR_NOT_READY) return result;
++    }
++  }
++  // Preserve the context-wide completion/error/visibility check. It remains
++  // inside the supervisor's timed call, including any work outside these two
++  // streams. A stream-query success can never replace the final barrier.
++  return synchronize();
++}
++
++inline CUresult wait(CUstream compute, CUstream copies) {
++  return wait(compute, copies, cuStreamQuery, cuCtxSynchronize);
++}
++} // namespace completion
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -73,10 +73,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v8",
++        "version": "trusted-order-quantile-v9-completion-poll",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+diff --git a/tasks/hicache-page-writeback/tests/runtime/worker.cpp b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+--- a/tasks/hicache-page-writeback/tests/runtime/worker.cpp
++++ b/tasks/hicache-page-writeback/tests/runtime/worker.cpp
+@@ -10,6 +10,7 @@
+ #include "control.h"
+ #include "copy_runs.h"
+ #include "mapped_host.h"
++#include "completion.h"
+ #include <algorithm>
+ #include <array>
+ #include <cstdint>
+@@ -203,7 +204,7 @@
+     require(link_bytes != 0, "Missing contiguous-copy preparation");
+     for (int kv = 0; kv < 2; ++kv)
+       check(cuMemcpyDtoHAsync(destination[kv]->data, link_source[kv]->data, link_bytes, copies));
+-    check(cuCtxSynchronize());
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+   bool link_inspect() const {
+@@ -275,8 +276,8 @@
+         ++chunk_count;
+       }
+     }
+-    // Same context that submitted the candidate, including both streams.
+-    check(cuCtxSynchronize());
++    // Query both submitted streams, then retain the same final context barrier.
++    check(completion::wait(compute, copies));
+     std::cout << "DONE\n" << std::flush;
+   }
+ 

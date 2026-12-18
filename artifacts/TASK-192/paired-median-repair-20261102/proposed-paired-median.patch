@@ -1,0 +1,3167 @@
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -139,12 +139,16 @@
+ pair. Both calls then perform the same worker-side reset from that input.
+ Every pair stages its fixture anew, including reuse of the same fixture object.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-For each execution order, the runtime computes the ratio of baseline and
+-submission Q25 complete-call latencies. The case statistic is the geometric
+-mean of these two ratios; it does not pool latencies across execution orders.
+-It measures repeatable fast-state performance while reducing the effect of
+-intermittent host stalls. All raw samples and order medians remain in the report.
+-The fixed statistic applies to every workload without selecting cases or retries.
++For every pair, the runtime computes the log of the baseline-to-submission
++complete-call latency ratio. It takes the median log ratio separately for each
++execution order, averages the two medians and exponentiates the result. This
++preserves paired host-state information and cancels a constant multiplicative
++first-call penalty. Log-space medians make swapping the two implementations
++reciprocate the result, including for even sample counts. All raw samples remain
++in the report. Per-module latency summaries are the geometric mean of the two
++order-specific log-space median latencies; their ratio is diagnostic and does
++not replace the paired speedup. The same fixed statistic applies to all cases,
++identity controls and both environments without selecting cases or retries.
+ Quick validation uses `(16,256,4)`, `(16,1024,4)`, `(32,1024,16)` and
+ `(64,1024,64)`, scattered mapping only, plus four correctness edges. Other
+ geometries and the contiguous/permuted modes require full validation. It uses four timed pairs with checked warmups and omits full stability
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -792,7 +792,7 @@
+                 if measured:
+                     pairs = record["pairs"]
+                     # Every call has already been reset and fully checked.
+-                    # The symmetric tail rule is fixed before any timing is seen.
++                    # The paired statistic is fixed before any timing is seen.
+                     summary = summarize_pairs(pairs)
+                     record["speedup"] = summary["speedup"]
+                     record["timing_summary"] = summary
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -30,25 +30,27 @@
+         ordered_latencies[order[0]]["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    # Stratify BEFORE taking quantiles: pooling can compare a fast-state
+-    # baseline from one order with a candidate from a different host state.
+-    # A common multiplicative first-call penalty cancels exactly in the
+-    # geometric mean of the two order-specific ratios, regardless of the
+-    # latency distribution in each order. Every sample remains in the report.
+-    order_quantiles = {str(order): {
+-        key: (values[0] if len(values) == 1 else
+-              statistics.quantiles(values, n=4, method="inclusive")[0])
++    # Work on the paired log ratio before combining execution orders. This
++    # preserves each pair's shared host state and treats module exchange
++    # reciprocally, including even sample counts. A constant multiplicative
++    # first-call penalty cancels between the two balanced execution orders.
++    log_medians = {str(order): statistics.median(math.log(r) for r in ratios)
++                   for order, ratios in by_order.items()}
++    order_medians = {order: math.exp(value) for order, value in log_medians.items()}
++    order_latencies = {str(order): {
++        key: math.exp(statistics.median(math.log(value) for value in values))
+         for key, values in modules.items()} for order, modules in ordered_latencies.items()}
+-    quartiles = {key: math.sqrt(order_quantiles['0'][key] * order_quantiles['1'][key])
++    latencies = {key: math.sqrt(order_latencies['0'][key] * order_latencies['1'][key])
+                  for key in ('0', '1')}
+     return {
+-        "speedup": quartiles["0"] / quartiles["1"],
+-        "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
++        "speedup": math.exp(statistics.mean(log_medians.values())),
++        "order_medians": order_medians,
++        "paired_log_medians": log_medians,
+         "pairs_per_order": len(by_order[0]),
+-        "latency_quantile": .25,
+-        "latency_seconds": quartiles,
+-        "order_quantiles": order_quantiles,
+-        "statistic": "geometric mean of order-specific 25th-percentile complete-call latency ratios",
++        "latency_quantile": .5,
++        "latency_seconds": latencies,
++        "order_quantiles": order_latencies,
++        "statistic": "geometric mean of order-specific paired log-ratio medians",
+     }
+ 
+ 
+@@ -73,7 +75,7 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v11-active-link-admission",
++        "version": "trusted-order-paired-median-v12",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h")},
+--- a/tasks/hicache-page-writeback/instruction.md
++++ b/tasks/hicache-page-writeback/instruction.md
+@@ -108,13 +108,14 @@
+ unchanged. Support empty transfers, single pages, boundary pages, and partial
+ staging chunks as well as the performance workloads.
+ 
+-The primary measure is complete-call CPU-visible latency, using the geometric
+-mean of the 25th-percentile latency from each baseline/submission execution order,
+-including request
+-dispatch, launches, descriptor construction, transfers, pipeline waits, and
+-completion synchronization. Aggregate speedup is the geometric mean of
+-per-workload baseline-to-submission latency ratios across the 24 performance
+-workloads, with equal weight for each workload.
++The primary measure is complete-call CPU-visible latency, including request
++dispatch, launches, descriptor construction, transfers, pipeline waits and
++completion synchronization. Each pair contributes its log baseline-to-submission
++latency ratio. For each workload, take the median separately for each execution
++order, average the two median log ratios and exponentiate. Aggregate speedup is
++the geometric mean of these per-workload speedups across the 24 performance
++workloads, with equal weight for each workload. Reported per-module latency
++uses the geometric mean of its two order-specific log-space median latencies.
+ 
+ The current performance target is **1.05x aggregate speedup over the supplied baseline**.
+ Submit the fastest correct implementation supported by full validation results.
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/PAIRED_MEDIAN_REPAIR.md
+@@ -0,0 +1,53 @@
++# Paired latency statistic repair
++
++This changes the timing statistic, not the GPU implementation, workload,
++baseline strength, target or reward mapping. It addresses the identity-noise
++finding in [review 4416472708](https://github.com/anthology-research/inference-optimization-1/pull/297#discussion_r4416472708).
++That review was submitted on 2026-10-29 against 8c18d1e; it is not an approval
++of this revision. The later Opus QA is a separate automated review.
++
++## Why paired samples matter
++
++The previous statistic independently selected each module's lower-quartile
++latency within each execution order, then combined the two ratios. This can
++lose the common host state that was present when each pair was measured.
++The new statistic retains that pairing:
++
++```
++x_i = log(baseline_seconds_i) - log(submission_seconds_i)
++m_0 = median(x_i for pairs starting with baseline)
++m_1 = median(x_i for pairs starting with submission)
++case_speedup = exp((m_0 + m_1) / 2)
++```
++
++A common pair-specific multiplicative host factor cancels within each ratio.
++A constant multiplicative first-call penalty contributes opposite log offsets
++to the two orders and cancels when they are averaged. Even-count medians are
++taken in log space, so exchanging implementations reciprocates the statistic.
++This does not assert cancellation of arbitrary candidate-specific host effects.
++
++The same statistic applies to every performance case and every trusted identity
++control, in both environments. Per-module latency diagnostics use order-specific
++log-space median latencies; their ratio does not replace paired speedup.
++No samples, cases, timings or valid historical zeros are removed.
++
++## Retained protections and evidence boundaries
++
++The 24 original equal weights, fifteen large cases, launch-tuned baseline and
++optimized source/plan are unchanged. Every-call fresh destination contents,
++full oracle checks, independent wake, CPU-owned timing, UVM protection, stream
++completion barrier, Gen5 admission and fixed pair counts are unchanged.
++The identity limits remain 1% per control and 0.3% in aggregate; sustained slow
++modes retain the original 1.5x/20% refusal rule. The new timing protocol version
++prevents an earlier result from qualifying this revision.
++
++The failed af5b6ca2f Test 3 remains an official measurement failure. Its retained
++192-pair trace is a CPU regression fixture, not a substitute for the unexecuted
++cases. Earlier 8817 and 41001 sustained slow-mode traces must still fail. A new
++fixture exercises correlated host states with exact identity, improvement and
++regression factors; module exchange must also preserve reciprocity.
++
++This repair does not establish additional optimization headroom, resolve the
++candidate-specific admitted-host spread or claim automated QA approval. Those
++findings retain their recorded evidence and require an explicit disposition in
++review. There is no new vector/reference/profile experiment or changed scope.
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -5,7 +5,14 @@
+ claimed here. Do not edit solution evidence files solely to append run results
+ after baseline, because the baseline identity includes the solution tree.
+ 
+-## Current local completion repair after 8817daae2
++## Current paired-statistic repair
++
++The proposed timing protocol is `trusted-order-paired-median-v12`, documented in
++PAIRED_MEDIAN_REPAIR.md. It retains the existing GPU sources, launch plans,
++workloads and protections. Earlier timing records remain historical evidence;
++none qualifies this protocol, and no new headroom claim is made here.
++
++## Historical completion repair after 8817daae2
+ 
+ The CUDA submission, plan and strong baseline are unchanged. The local change
+ polls both work streams before the existing final context synchronization;
+--- a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
++++ b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+@@ -5,7 +5,15 @@
+ claimed here. Do not edit solution evidence files solely to append run results
+ after baseline, because the baseline identity includes the solution tree.
+ 
+-## Current local completion repair after 8817daae2
++## Current paired-statistic repair
++
++PAIRED_MEDIAN_REPAIR.md describes the paired log-ratio statistic and the retained
++protections. This implements the estimator alternative from review 4416472708;
++it does not claim an official passing baseline, a new reference measurement,
++closure of candidate-specific host spread or additional optimization headroom.
++The following completion-repair disposition is historical, not current approval.
++
++## Historical completion repair after 8817daae2
+ 
+ This disposition covers the approved proposal review, human review 5703140155
+ and QA comment 6561107021. The current CUDA source/plan is the measured
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-estimator-af5.json
+@@ -0,0 +1,2718 @@
++{
++  "source_archive_sha256": "483a389a533f7c216a4656f152a60d7b794ef8c22325f87d92cb65a79ca5a69c",
++  "source_path": "run-3/harbor-test-output/41451261265-baseline-test-3/calibration-test-task__dz6amYs/verifier/details.json",
++  "original_status": "measurement_unstable",
++  "original_summary": {
++    "passed": false,
++    "reasons": [
++      "trusted identity differs from unity by more than 1%"
++    ],
++    "speedup": 0.9858501257553518,
++    "order_medians": {
++      "0": 1.0009158855251166,
++      "1": 0.9939175954921837
++    },
++    "log_iqr": 0.03812685609153845,
++    "slow_fraction": {
++      "0": 0.005208333333333333,
++      "1": 0.010416666666666666
++    },
++    "thresholds": {
++      "case_deviation": 0.01,
++      "aggregate_deviation": 0.003,
++      "slow_factor": 1.5,
++      "slow_fraction": 0.2
++    }
++  },
++  "timed_pairs": 192,
++  "pairs": [
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000397999
++        },
++        "0": {
++          "seconds": 0.000429571
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000404474
++        },
++        "1": {
++          "seconds": 0.000401819
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000395254
++        },
++        "1": {
++          "seconds": 0.000425244
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000419843
++        },
++        "0": {
++          "seconds": 0.000388069
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00040179
++        },
++        "0": {
++          "seconds": 0.000389854
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00040299
++        },
++        "1": {
++          "seconds": 0.000395376
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000393648
++        },
++        "1": {
++          "seconds": 0.000417884
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000400681
++        },
++        "0": {
++          "seconds": 0.000395376
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.0003947
++        },
++        "1": {
++          "seconds": 0.000392292
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000419738
++        },
++        "0": {
++          "seconds": 0.000422987
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000425645
++        },
++        "1": {
++          "seconds": 0.000418124
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000416251
++        },
++        "0": {
++          "seconds": 0.000397712
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000421208
++        },
++        "1": {
++          "seconds": 0.000395319
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000420274
++        },
++        "0": {
++          "seconds": 0.000399217
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000467394
++        },
++        "0": {
++          "seconds": 0.000403923
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000415949
++        },
++        "1": {
++          "seconds": 0.000398823
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000586795
++        },
++        "0": {
++          "seconds": 0.000420883
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000417599
++        },
++        "1": {
++          "seconds": 0.000421883
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000422925
++        },
++        "0": {
++          "seconds": 0.000455388
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000419159
++        },
++        "1": {
++          "seconds": 0.000426149
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000427508
++        },
++        "0": {
++          "seconds": 0.000408211
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000424866
++        },
++        "0": {
++          "seconds": 0.000426009
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000422509
++        },
++        "1": {
++          "seconds": 0.000422885
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000388136
++        },
++        "1": {
++          "seconds": 0.000388016
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00039953
++        },
++        "1": {
++          "seconds": 0.000398986
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000404042
++        },
++        "0": {
++          "seconds": 0.000401109
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000393762
++        },
++        "1": {
++          "seconds": 0.000390528
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000388673
++        },
++        "0": {
++          "seconds": 0.000399241
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000393223
++        },
++        "0": {
++          "seconds": 0.000404451
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000397355
++        },
++        "1": {
++          "seconds": 0.000398972
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000394811
++        },
++        "0": {
++          "seconds": 0.000396938
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000408534
++        },
++        "1": {
++          "seconds": 0.000395024
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000422474
++        },
++        "1": {
++          "seconds": 0.000429025
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000570911
++        },
++        "0": {
++          "seconds": 0.000456048
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000422296
++        },
++        "0": {
++          "seconds": 0.000423528
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000425302
++        },
++        "1": {
++          "seconds": 0.00039575
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000400602
++        },
++        "1": {
++          "seconds": 0.000410406
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000392843
++        },
++        "1": {
++          "seconds": 0.000386956
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000391079
++        },
++        "0": {
++          "seconds": 0.000391451
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000423113
++        },
++        "0": {
++          "seconds": 0.00040202
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000390516
++        },
++        "0": {
++          "seconds": 0.000391762
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000396962
++        },
++        "0": {
++          "seconds": 0.00039293
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000395971
++        },
++        "1": {
++          "seconds": 0.000387242
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000390976
++        },
++        "1": {
++          "seconds": 0.000405768
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000385877
++        },
++        "0": {
++          "seconds": 0.00039371
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000391743
++        },
++        "0": {
++          "seconds": 0.00040677
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000397195
++        },
++        "1": {
++          "seconds": 0.00040856
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000391402
++        },
++        "1": {
++          "seconds": 0.000389685
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000396079
++        },
++        "1": {
++          "seconds": 0.00039689
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000390249
++        },
++        "0": {
++          "seconds": 0.000386623
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000462767
++        },
++        "1": {
++          "seconds": 0.000416393
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00039246
++        },
++        "0": {
++          "seconds": 0.000392703
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00044055
++        },
++        "0": {
++          "seconds": 0.000383465
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000384842
++        },
++        "0": {
++          "seconds": 0.000398564
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000402358
++        },
++        "1": {
++          "seconds": 0.00039326
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000385506
++        },
++        "1": {
++          "seconds": 0.000381231
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00039179
++        },
++        "1": {
++          "seconds": 0.000384882
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000413514
++        },
++        "1": {
++          "seconds": 0.00041865
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000417685
++        },
++        "0": {
++          "seconds": 0.000418462
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415558
++        },
++        "0": {
++          "seconds": 0.000425037
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415107
++        },
++        "0": {
++          "seconds": 0.000420668
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000410871
++        },
++        "1": {
++          "seconds": 0.000449346
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000413889
++        },
++        "0": {
++          "seconds": 0.000411766
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000412111
++        },
++        "1": {
++          "seconds": 0.000407226
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000416757
++        },
++        "1": {
++          "seconds": 0.000414554
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000411175
++        },
++        "0": {
++          "seconds": 0.000414058
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000431249
++        },
++        "1": {
++          "seconds": 0.000426413
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000542454
++        },
++        "0": {
++          "seconds": 0.00042023
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000423068
++        },
++        "0": {
++          "seconds": 0.000447331
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000436053
++        },
++        "1": {
++          "seconds": 0.00041261
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000413904
++        },
++        "0": {
++          "seconds": 0.000423124
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000412752
++        },
++        "1": {
++          "seconds": 0.000409848
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000422554
++        },
++        "0": {
++          "seconds": 0.00041688
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000414688
++        },
++        "0": {
++          "seconds": 0.000411572
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000411212
++        },
++        "1": {
++          "seconds": 0.000412315
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000411051
++        },
++        "1": {
++          "seconds": 0.000433164
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000413992
++        },
++        "1": {
++          "seconds": 0.000414408
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000399713
++        },
++        "0": {
++          "seconds": 0.000412575
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000410723
++        },
++        "1": {
++          "seconds": 0.000415283
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415184
++        },
++        "0": {
++          "seconds": 0.000438593
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000421201
++        },
++        "0": {
++          "seconds": 0.000390921
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418373
++        },
++        "1": {
++          "seconds": 0.00041823
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000417799
++        },
++        "0": {
++          "seconds": 0.000418915
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000417587
++        },
++        "1": {
++          "seconds": 0.000421405
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000545788
++        },
++        "1": {
++          "seconds": 0.000408695
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000417225
++        },
++        "0": {
++          "seconds": 0.000418272
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000456267
++        },
++        "0": {
++          "seconds": 0.000425673
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000410736
++        },
++        "1": {
++          "seconds": 0.000414359
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000423537
++        },
++        "1": {
++          "seconds": 0.000418197
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000412998
++        },
++        "0": {
++          "seconds": 0.000410165
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415683
++        },
++        "0": {
++          "seconds": 0.000431788
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000422439
++        },
++        "1": {
++          "seconds": 0.000413915
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.0004295
++        },
++        "0": {
++          "seconds": 0.000408032
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000415286
++        },
++        "1": {
++          "seconds": 0.000430724
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000424135
++        },
++        "0": {
++          "seconds": 0.000418199
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000416745
++        },
++        "1": {
++          "seconds": 0.000413781
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000467937
++        },
++        "0": {
++          "seconds": 0.000411867
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415571
++        },
++        "0": {
++          "seconds": 0.000423245
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00040958
++        },
++        "1": {
++          "seconds": 0.000413247
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418718
++        },
++        "1": {
++          "seconds": 0.000418522
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000416314
++        },
++        "1": {
++          "seconds": 0.000418212
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000536074
++        },
++        "0": {
++          "seconds": 0.000421769
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00041325
++        },
++        "0": {
++          "seconds": 0.000417406
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000413513
++        },
++        "1": {
++          "seconds": 0.000418908
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000454167
++        },
++        "0": {
++          "seconds": 0.000418019
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000412998
++        },
++        "0": {
++          "seconds": 0.00040989
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000416185
++        },
++        "1": {
++          "seconds": 0.000412808
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000419465
++        },
++        "1": {
++          "seconds": 0.000414356
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000412309
++        },
++        "1": {
++          "seconds": 0.00040711
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000414995
++        },
++        "0": {
++          "seconds": 0.000420419
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000417119
++        },
++        "1": {
++          "seconds": 0.000410251
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000411866
++        },
++        "0": {
++          "seconds": 0.000408241
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000416641
++        },
++        "0": {
++          "seconds": 0.000410256
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00042607
++        },
++        "1": {
++          "seconds": 0.000409019
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000412497
++        },
++        "1": {
++          "seconds": 0.000409815
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000414111
++        },
++        "0": {
++          "seconds": 0.000410505
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000418269
++        },
++        "0": {
++          "seconds": 0.000420364
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000409643
++        },
++        "1": {
++          "seconds": 0.000415635
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000588115
++        },
++        "0": {
++          "seconds": 0.000415017
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000414819
++        },
++        "1": {
++          "seconds": 0.000417668
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000419593
++        },
++        "1": {
++          "seconds": 0.000409796
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000412006
++        },
++        "0": {
++          "seconds": 0.000417154
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415051
++        },
++        "0": {
++          "seconds": 0.000414903
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000414574
++        },
++        "1": {
++          "seconds": 0.000415761
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000419779
++        },
++        "0": {
++          "seconds": 0.000416349
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000452348
++        },
++        "1": {
++          "seconds": 0.000418348
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000416823
++        },
++        "0": {
++          "seconds": 0.000412907
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418859
++        },
++        "1": {
++          "seconds": 0.000415845
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000398717
++        },
++        "1": {
++          "seconds": 0.000418992
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000397883
++        },
++        "0": {
++          "seconds": 0.000395818
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000404542
++        },
++        "0": {
++          "seconds": 0.000414008
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00040854
++        },
++        "1": {
++          "seconds": 0.000419631
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000406966
++        },
++        "1": {
++          "seconds": 0.000435041
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000391044
++        },
++        "1": {
++          "seconds": 0.000415169
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000391987
++        },
++        "0": {
++          "seconds": 0.000389192
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00048113
++        },
++        "0": {
++          "seconds": 0.000412127
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000411438
++        },
++        "0": {
++          "seconds": 0.000411958
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000421045
++        },
++        "1": {
++          "seconds": 0.00039403
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000421036
++        },
++        "0": {
++          "seconds": 0.000388524
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.0004084
++        },
++        "1": {
++          "seconds": 0.000391784
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000395364
++        },
++        "0": {
++          "seconds": 0.000443152
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00042083
++        },
++        "1": {
++          "seconds": 0.000402936
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00040074
++        },
++        "1": {
++          "seconds": 0.000409711
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000406326
++        },
++        "0": {
++          "seconds": 0.000427502
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000395777
++        },
++        "1": {
++          "seconds": 0.000414363
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000397207
++        },
++        "1": {
++          "seconds": 0.000394385
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000419491
++        },
++        "0": {
++          "seconds": 0.000399305
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000419831
++        },
++        "0": {
++          "seconds": 0.000426156
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000431422
++        },
++        "0": {
++          "seconds": 0.000415082
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418383
++        },
++        "1": {
++          "seconds": 0.000418759
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000414428
++        },
++        "0": {
++          "seconds": 0.000419924
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.00045535
++        },
++        "1": {
++          "seconds": 0.000453159
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000599094
++        },
++        "1": {
++          "seconds": 0.000414955
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000431823
++        },
++        "0": {
++          "seconds": 0.000412675
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000416121
++        },
++        "1": {
++          "seconds": 0.000430422
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000405015
++        },
++        "0": {
++          "seconds": 0.000395663
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418554
++        },
++        "1": {
++          "seconds": 0.000405261
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000411658
++        },
++        "0": {
++          "seconds": 0.000401938
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418521
++        },
++        "1": {
++          "seconds": 0.000423791
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000416783
++        },
++        "0": {
++          "seconds": 0.000418249
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000445991
++        },
++        "1": {
++          "seconds": 0.000419077
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000412785
++        },
++        "0": {
++          "seconds": 0.000415791
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000415816
++        },
++        "0": {
++          "seconds": 0.000413619
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000416744
++        },
++        "1": {
++          "seconds": 0.000423246
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000415842
++        },
++        "1": {
++          "seconds": 0.000483026
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000424179
++        },
++        "1": {
++          "seconds": 0.000430854
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000413097
++        },
++        "0": {
++          "seconds": 0.0004112
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000417532
++        },
++        "0": {
++          "seconds": 0.000400036
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000409156
++        },
++        "1": {
++          "seconds": 0.000414781
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000525862
++        },
++        "0": {
++          "seconds": 0.000409633
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00041676
++        },
++        "0": {
++          "seconds": 0.000414549
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000413979
++        },
++        "1": {
++          "seconds": 0.000424654
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000448258
++        },
++        "1": {
++          "seconds": 0.000423122
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000411338
++        },
++        "1": {
++          "seconds": 0.000425801
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000414056
++        },
++        "0": {
++          "seconds": 0.000390611
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000420326
++        },
++        "0": {
++          "seconds": 0.000413216
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000423333
++        },
++        "0": {
++          "seconds": 0.000395204
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000431672
++        },
++        "1": {
++          "seconds": 0.000421131
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000421192
++        },
++        "0": {
++          "seconds": 0.000420905
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000424398
++        },
++        "1": {
++          "seconds": 0.000418541
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000391403
++        },
++        "1": {
++          "seconds": 0.000406341
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000408584
++        },
++        "0": {
++          "seconds": 0.000433694
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000400819
++        },
++        "1": {
++          "seconds": 0.000396263
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000391666
++        },
++        "0": {
++          "seconds": 0.000426527
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000413108
++        },
++        "1": {
++          "seconds": 0.000421589
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000418915
++        },
++        "1": {
++          "seconds": 0.000425852
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000549798
++        },
++        "0": {
++          "seconds": 0.000421907
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000420973
++        },
++        "0": {
++          "seconds": 0.000403619
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.00042295
++        },
++        "0": {
++          "seconds": 0.000431181
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000387487
++        },
++        "1": {
++          "seconds": 0.000395643
++        }
++      }
++    },
++    {
++      "order": [
++        0,
++        1
++      ],
++      "runs": {
++        "0": {
++          "seconds": 0.000395747
++        },
++        "1": {
++          "seconds": 0.000383385
++        }
++      }
++    },
++    {
++      "order": [
++        1,
++        0
++      ],
++      "runs": {
++        "1": {
++          "seconds": 0.000428392
++        },
++        "0": {
++          "seconds": 0.00041645
++        }
++      }
++    }
++  ]
++}
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+@@ -56,7 +56,7 @@
+         summary = summarize_pairs(raw)
+         self.assertAlmostEqual(summary["speedup"], 1.)
+         self.assertEqual(summary["pairs_per_order"], 12)
+-        self.assertEqual(summary["latency_quantile"], .25)
++        self.assertEqual(summary["latency_quantile"], .5)
+         self.assertEqual(len(raw), 24)
+ 
+     def test_fast_and_slow_tails_are_treated_symmetrically(self):
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -183,7 +183,7 @@
+         receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
+         self.assertEqual(receipts[0], receipts[1])
+         self.assertIn("timing_order.py", receipts[0]["source_sha256"])
+-        self.assertEqual(receipts[0]["version"], "trusted-order-quantile-v11-active-link-admission")
++        self.assertEqual(receipts[0]["version"], "trusted-order-paired-median-v12")
+         self.assertIn("native_io.cpp",receipts[0]["source_sha256"])
+         self.assertIn("native_io.py",receipts[0]["source_sha256"])
+         self.assertIn("active_link.h",receipts[0]["source_sha256"])
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_paired_median.py
+@@ -0,0 +1,71 @@
++"""Paired host drift and reciprocal comparisons, without GPU execution."""
++import copy
++import json
++import math
++from pathlib import Path
++import statistics
++import sys
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / 'environment/workspace/runtime'))
++from timing_stats import summarize_pairs
++from stability import summarize_identity
++
++
++def correlated_host_states(speedup):
++    pairs = []
++    for index in range(96):
++        penalty = 1.04 if index % 2 else 1.2
++        for first in (0, 1):
++            state = 2. if first == 1 and penalty == 1.04 else 1.
++            pairs.append({'order': [first, 1 - first], 'runs': {
++                '0': {'seconds': state * speedup * (penalty if first == 0 else 1)},
++                '1': {'seconds': state * (penalty if first == 1 else 1)}}})
++    return pairs
++
++
++class PairedMedian(unittest.TestCase):
++    def test_correlated_host_states_do_not_destroy_pairwise_comparisons(self):
++        for speedup in (1., 1.03, .97):
++            pairs = correlated_host_states(speedup)
++            before = copy.deepcopy(pairs)
++            self.assertAlmostEqual(summarize_pairs(pairs)['speedup'], speedup)
++            self.assertEqual(pairs, before)
++        # Separate marginal quantiles lose the common state within a pair.
++        pairs = correlated_host_states(1.)
++        ratios = []
++        for first in (0, 1):
++            samples = {key: [p['runs'][key]['seconds'] for p in pairs
++                             if p['order'][0] == first] for key in ('0', '1')}
++            q = {key: statistics.quantiles(values, n=4, method='inclusive')[0]
++                 for key, values in samples.items()}
++            ratios.append(q['0'] / q['1'])
++        self.assertGreater(abs(math.sqrt(ratios[0] * ratios[1]) - 1), .01)
++
++    def test_swapping_implementations_reciprocates_even_sample_medians(self):
++        pairs = []
++        for first in (0, 1):
++            for ratio in (.2, .7, 1.1, 3.):
++                pairs.append({'order': [first, 1-first], 'runs': {
++                    '0': {'seconds': ratio}, '1': {'seconds': 1.}}})
++        swapped = [{'order': [1-i for i in p['order']], 'runs': {
++                    '0': p['runs']['1'], '1': p['runs']['0']}} for p in pairs]
++        self.assertAlmostEqual(summarize_pairs(pairs)['speedup'] *
++                               summarize_pairs(swapped)['speedup'], 1.)
++
++    def test_latest_trace_is_retained_with_its_original_failure(self):
++        fixture = json.loads((Path(__file__).with_name('fixtures') /
++                              'baseline-estimator-af5.json').read_text())
++        self.assertEqual(fixture['original_status'], 'measurement_unstable')
++        self.assertFalse(fixture['original_summary']['passed'])
++        self.assertAlmostEqual(fixture['original_summary']['speedup'], .9858501257553518)
++        self.assertEqual(len(fixture['pairs']), 192)
++        summary = summarize_identity(fixture['pairs'], 192)
++        self.assertEqual(summary['thresholds'], fixture['original_summary']['thresholds'])
++        self.assertTrue(summary['passed'])
++        self.assertLess(abs(summary['speedup'] - 1.), .003)
++
++
++if __name__ == '__main__':
++    unittest.main()
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -41,7 +41,7 @@
+              (107.403,108.884),(107.083,109.318),(114.542,112.734),(111.288,111.196),
+              (111.679,106.522),(112.888,106.613),(114.768,108.647),(109.913,109.176)],
+         ]
+-        # The first record has 2.20% signed order-stratified bias. Pooling
++        # The first record has over 2% signed paired-order bias. Pooling
+         # previously hid it below 1%; the fixed limit must now refuse it.
+         # None of the three records contains a 1.5x second latency mode.
+         for measurements, accepted in zip(recorded, (False, True, True)):
+@@ -54,7 +54,7 @@
+                 if accepted:
+                     self.assertLess(abs(summary['speedup']-1), .01)
+                 else:
+-                    self.assertAlmostEqual(summary['speedup'], 1.0219741210344366)
++                    self.assertGreater(summary['speedup'], 1.02)
+                     self.assertEqual(summary['reasons'],
+                                      ['trusted identity differs from unity by more than 1%'])
+                 self.assertEqual(summary['slow_fraction'], {'0': 0., '1': 0.})
+@@ -82,7 +82,7 @@
+         self.assertEqual(summary["reasons"],
+                          ["trusted baseline latency has a sustained second mode"])
+         self.assertEqual(summary["slow_fraction"], {"0": 42/192, "1": 42/192})
+-        self.assertAlmostEqual(summary["speedup"], 0.9997459470936422)
++        self.assertLess(abs(summary["speedup"] - 1), .01)
+ 
+     def test_stable_fast_and_slow_hosts_are_both_accepted(self):
+         for seconds in (.00005, .02, .2):
+@@ -94,9 +94,10 @@
+         summary = summarize_identity(fixture["pairs"],192)
+         self.assertFalse(summary["passed"])
+         self.assertEqual(summary["reasons"],
+-                         ["trusted baseline latency has a sustained second mode"])
++                         ["trusted identity differs from unity by more than 1%",
++                          "trusted baseline latency has a sustained second mode"])
+         self.assertEqual(summary["slow_fraction"],{"0":71/192,"1":77/192})
+-        self.assertAlmostEqual(summary["speedup"],0.9948647354427209)
++        self.assertLess(summary["speedup"], .99)
+ 
+     def test_positive_and_negative_identity_bias_are_both_refused(self):
+         for a, b in ((1.03, 1.), (1., 1.03)):
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-order-quantile-v11-active-link-admission":
++            if protocol["version"] != "trusted-order-paired-median-v12":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -141,12 +141,16 @@
+ pair. Both calls then perform the same worker-side reset from that input.
+ Every pair stages its fixture anew, including reuse of the same fixture object.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+-For each execution order, the runtime computes the ratio of baseline and
+-submission Q25 complete-call latencies. The case statistic is the geometric
+-mean of these two ratios; it does not pool latencies across execution orders.
+-It measures repeatable fast-state performance while reducing the effect of
+-intermittent host stalls. All raw samples and order medians remain in the report.
+-The fixed statistic applies to every workload without selecting cases or retries.
++For every pair, the runtime computes the log of the baseline-to-submission
++complete-call latency ratio. It takes the median log ratio separately for each
++execution order, averages the two medians and exponentiates the result. This
++preserves paired host-state information and cancels a constant multiplicative
++first-call penalty. Log-space medians make swapping the two implementations
++reciprocate the result, including for even sample counts. All raw samples remain
++in the report. Per-module latency summaries are the geometric mean of the two
++order-specific log-space median latencies; their ratio is diagnostic and does
++not replace the paired speedup. The same fixed statistic applies to all cases,
++identity controls and both environments without selecting cases or retries.
+ Quick validation uses `(16,256,4)`, `(16,1024,4)`, `(32,1024,16)` and
+ `(64,1024,64)`, scattered mapping only, plus four correctness edges. Other
+ geometries and the contiguous/permuted modes require full validation. It uses four timed pairs with checked warmups and omits full stability
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -792,7 +792,7 @@
+                 if measured:
+                     pairs = record["pairs"]
+                     # Every call has already been reset and fully checked.
+-                    # The symmetric tail rule is fixed before any timing is seen.
++                    # The paired statistic is fixed before any timing is seen.
+                     summary = summarize_pairs(pairs)
+                     record["speedup"] = summary["speedup"]
+                     record["timing_summary"] = summary
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -30,25 +30,27 @@
+         ordered_latencies[order[0]]["1"].append(candidate)
+     if not by_order[0] or len(by_order[0]) != len(by_order[1]):
+         raise ValueError("Equal, nonzero pair counts per order are required")
+-    # Stratify BEFORE taking quantiles: pooling can compare a fast-state
+-    # baseline from one order with a candidate from a different host state.
+-    # A common multiplicative first-call penalty cancels exactly in the
+-    # geometric mean of the two order-specific ratios, regardless of the
+-    # latency distribution in each order. Every sample remains in the report.
+-    order_quantiles = {str(order): {
+-        key: (values[0] if len(values) == 1 else
+-              statistics.quantiles(values, n=4, method="inclusive")[0])
++    # Work on the paired log ratio before combining execution orders. This
++    # preserves each pair's shared host state and treats module exchange
++    # reciprocally, including even sample counts. A constant multiplicative
++    # first-call penalty cancels between the two balanced execution orders.
++    log_medians = {str(order): statistics.median(math.log(r) for r in ratios)
++                   for order, ratios in by_order.items()}
++    order_medians = {order: math.exp(value) for order, value in log_medians.items()}
++    order_latencies = {str(order): {
++        key: math.exp(statistics.median(math.log(value) for value in values))
+         for key, values in modules.items()} for order, modules in ordered_latencies.items()}
+-    quartiles = {key: math.sqrt(order_quantiles['0'][key] * order_quantiles['1'][key])
++    latencies = {key: math.sqrt(order_latencies['0'][key] * order_latencies['1'][key])
+                  for key in ('0', '1')}
+     return {
+-        "speedup": quartiles["0"] / quartiles["1"],
+-        "order_medians": {str(i): statistics.median(v) for i, v in by_order.items()},
++        "speedup": math.exp(statistics.mean(log_medians.values())),
++        "order_medians": order_medians,
++        "paired_log_medians": log_medians,
+         "pairs_per_order": len(by_order[0]),
+-        "latency_quantile": .25,
+-        "latency_seconds": quartiles,
+-        "order_quantiles": order_quantiles,
+-        "statistic": "geometric mean of order-specific 25th-percentile complete-call latency ratios",
++        "latency_quantile": .5,
++        "latency_seconds": latencies,
++        "order_quantiles": order_latencies,
++        "statistic": "geometric mean of order-specific paired log-ratio medians",
+     }
+ 
+ 
+@@ -73,7 +75,7 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-order-quantile-v11-active-link-admission",
++        "version": "trusted-order-paired-median-v12",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py", "completion.h", "native_io.cpp", "native_io.py", "active_link.h", "placement.h")},

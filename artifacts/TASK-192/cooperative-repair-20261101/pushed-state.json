@@ -1,0 +1,10 @@
+{
+  "commit": "d91561efd7a60eb201b3230d16bc7b33868324aa",
+  "pr": 297,
+  "remote_head_verified": true,
+  "working_tree_clean": true,
+  "static": "success",
+  "noop": "pending",
+  "gpu_commands_posted": 0,
+  "pr_body_changed": false
+}

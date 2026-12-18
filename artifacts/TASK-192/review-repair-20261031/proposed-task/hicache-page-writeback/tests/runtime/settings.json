@@ -1,0 +1,12 @@
+{
+  "pairs": 12,
+  "warmup_pairs": 2,
+  "scratch_bytes": 268435456,
+  "build_timeout_seconds": 300,
+  "call_timeout_seconds": 30,
+  "io_timeout_seconds": 180,
+  "full_timeout_seconds": 7000,
+  "small_pairs": 24,
+  "small_payload_bytes": 4194304,
+  "regression_pairs": 6
+}

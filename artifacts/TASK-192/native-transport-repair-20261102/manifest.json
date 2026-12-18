@@ -1,0 +1,38 @@
+{
+  "head": "41001af28280fb4dba3b6b1bbdbec94c1985238d",
+  "files": [
+    "tasks/hicache-page-writeback/environment/Dockerfile",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/native_io.cpp",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/native_io.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/solution/NATIVE_TRANSPORT_REPAIR.md",
+    "tasks/hicache-page-writeback/solution/author_checks/fixtures/baseline-mode-41001.json",
+    "tasks/hicache-page-writeback/solution/author_checks/test_native_io.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+    "tasks/hicache-page-writeback/tests/Dockerfile",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/tests/runtime/native_io.cpp",
+    "tasks/hicache-page-writeback/tests/runtime/native_io.py",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py"
+  ],
+  "file_count": 17,
+  "cpu_tests_passed": 117,
+  "patch_sha256": "162f0af17380affd98e927a3ea4849e4949c47e4cac4ca9421922154f479844f",
+  "source_integrity": "source-integrity.json",
+  "protocol_sha256": "8cf89b2999bab84d31561c4e79a442ae93e7c6b6bb26e28673a2971044bc0adf",
+  "gpu_runs": 0,
+  "commits": 0,
+  "pushes": 0,
+  "pr_body_edits": 0,
+  "performance_evidence": "Existing GPU source is unchanged; this native-transport repair has no hosted GPU measurement.",
+  "static_status_counts": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "git_diff_check": true,
+  "reverse_patch_check": true
+}

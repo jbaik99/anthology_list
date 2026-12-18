@@ -1,0 +1,35 @@
+{
+  "estimates": {
+    "median": {
+      "survey_seconds": 1826.446712455745,
+      "confirmation_seconds": 3028.753538864812,
+      "edge_seconds": 92.64942730513916,
+      "paired_calls": 1920,
+      "other_overhead_allowance_seconds": 600,
+      "qualification_seconds": 5547.8496786256965
+    },
+    "p95": {
+      "survey_seconds": 1855.923463555016,
+      "confirmation_seconds": 3077.6683329363855,
+      "edge_seconds": 94.95563713571394,
+      "paired_calls": 1920,
+      "other_overhead_allowance_seconds": 600,
+      "qualification_seconds": 5628.547433627115
+    }
+  },
+  "substituted_cases": [
+    "16/256/0/contiguous",
+    "16/256/1/boundary",
+    "16/256/3/boundary",
+    "64/1024/5/scattered",
+    "64/1024/64/scattered"
+  ],
+  "assumptions": [
+    "Uses old hosted costs; no credit for faster CPU comparison.",
+    "Confirmation assumes all seven plans differ (conservative for deduplication).",
+    "Missing/edge cases use the same L/D pool geometry's measured costs.",
+    "Adds 600 seconds for compilation, controls, fixture/reference creation, link tests and bookkeeping.",
+    "These are projections, not guarantees or statistical runtime bounds.",
+    "Subsequent baseline validation and image setup are separate from this estimate."
+  ]
+}

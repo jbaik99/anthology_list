@@ -1,0 +1,32 @@
+{
+  "direct_page_stream4": {
+    "version": 1,
+    "rules": [],
+    "default": {
+      "form": "direct",
+      "entry": "direct_page_stream4",
+      "blocks": 32,
+      "threads": 128
+    }
+  },
+  "direct_page_stream8": {
+    "version": 1,
+    "rules": [],
+    "default": {
+      "form": "direct",
+      "entry": "direct_page_stream8",
+      "blocks": 32,
+      "threads": 128
+    }
+  },
+  "direct_shared_pipeline": {
+    "version": 1,
+    "rules": [],
+    "default": {
+      "form": "direct",
+      "entry": "direct_shared_pipeline",
+      "blocks": 32,
+      "threads": 128
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "draft_only": true,
+  "frozen_checkout_changed": false,
+  "proposal": "/home/ubuntu/anthology/artifacts/TASK-192/measurement-research-20261101/proposed-v4",
+  "changed_files": [
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/settings.json",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+    "tasks/hicache-page-writeback/task.toml",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/tests/runtime/settings.json",
+    "tasks/hicache-page-writeback/tests/runtime/timing_order.py",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py"
+  ],
+  "fixed_pairs": {
+    "up_to_4MiB": 192,
+    "up_to_32MiB": 192,
+    "larger": 12
+  },
+  "planning_inputs": "Trusted baseline-only timings; no candidate speedup is used to choose counts.",
+  "familywise_diagnostic_model": {
+    "comparisons": 84,
+    "alpha": 0.05,
+    "log_standard_error_estimate": 0.0053722119240782115,
+    "normal_stationary_iid_approximation_required_pairs": 164,
+    "chosen_fixed_medium_pairs": 192
+  },
+  "limitations": [
+    "The sample-size model is a planning approximation, not a hosted precision guarantee.",
+    "Preparation asymmetry is established; its causal contribution to timed noise is not.",
+    "New ordering and preparation require fresh identity/vector/reference evidence.",
+    "This patch does not claim optimization-headroom Major closure.",
+    "Frozen kernel, target, workload weights, guard thresholds and oracle remain unchanged."
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  ".text.direct_tma_rows": {
+    "bytes": 47872,
+    "sha256": "bb35ff8ad5f086543884f818c2c06bc060b765494a7cf895a176d7506d5e3fc8"
+  },
+  ".text.writeback": {
+    "bytes": 2816,
+    "sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  }
+}

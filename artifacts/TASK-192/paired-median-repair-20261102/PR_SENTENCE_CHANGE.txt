@@ -1,0 +1,10 @@
+Location: PR #297, "How it is verified and scored", measurement paragraph.
+
+Replace only this sentence:
+Per-case speedup is the geometric mean of the two execution-order-specific Q25 latency ratios.
+
+With:
+Per-case speedup is obtained by taking the median paired log latency ratio within each execution order, averaging the two medians and exponentiating.
+
+Keep every other sentence and section unchanged. This describes the code change;
+it does not add a passing result, a new performance claim or a future plan.

@@ -1,0 +1,42 @@
+{
+  "head": "33ad763cf2958ef9af87d2ad04a576afc8145816",
+  "files": [
+    "tasks/hicache-page-writeback/environment/workspace/runtime/active_link.h",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/placement.h",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp",
+    "tasks/hicache-page-writeback/solution/ACTIVE_LINK_REPAIR.md",
+    "tasks/hicache-page-writeback/solution/author_checks/active_link_test.cpp",
+    "tasks/hicache-page-writeback/solution/author_checks/test_active_link.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+    "tasks/hicache-page-writeback/tests/runtime/active_link.h",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/tests/runtime/placement.h",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/tests/runtime/worker.cpp"
+  ],
+  "file_count": 16,
+  "cpu_tests_passed": 119,
+  "native_worker_compiled": true,
+  "static": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "patch_sha256": "e7d061f042e6c2d35de10b70bccc9e1cb8ed99209105ca4d42ac12dfbab125e1",
+  "protocol_version": "trusted-order-quantile-v11-active-link-admission",
+  "protocol_sha256": "f86ed3b02c2aa528f92cfd01e20111c34ddc0a48277935d373b443a3a4c52278",
+  "baseline_sha256": "caddf957add38277d5492d8597148b45c75ed14a40afe027e72960f9ad1e9d22",
+  "submission_sha256": "28c4f96ea192162e1ce6d09445789d69d374ab923afdcfc300212629af88a6ab",
+  "gpu_runs": 0,
+  "commits": 0,
+  "pushes": 0,
+  "pr_body_edits": 0,
+  "observed_issue": "Pre-context cached link receipt used for admission; both refused hosts reported current 16 GT/s, max 32 GT/s x16. No loaded-link observation was retained.",
+  "qualification_limit": "No hosted run has observed the refreshed link on either refused host; active 32 GT/s x16 remains mandatory.",
+  "git_diff_check": true,
+  "reverse_patch_check": true,
+  "updated_utc": "2026-11-02T11:46:38.599802+00:00"
+}

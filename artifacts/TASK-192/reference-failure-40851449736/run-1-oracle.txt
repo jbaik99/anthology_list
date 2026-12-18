@@ -1,0 +1,29 @@
+REFERENCE_CONTROL identity
+REFERENCE_CONTROL_RESULT identity {"reward": 0.1199292822036967, "invalid": 0, "speedup": 1.0059964641101848, "latency_ms": 0.3726673958333333, "payload_gbps": 36.11967114123148}
+REFERENCE_CONTROL launch_128
+REFERENCE_CONTROL_RESULT launch_128 {"reward": 0.056630097163239364, "invalid": 0, "speedup": 1.002831504858162, "latency_ms": 0.3699515625, "payload_gbps": 36.33387970280434}
+REFERENCE_CONTROL vector_128
+Traceback (most recent call last):
+  File "/solution/reference/run.py", line 91, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/solution/reference/run.py", line 86, in main
+    return run_controls(Path("/workspace"), Path("/logs/agent/reference-controls"),
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/solution/reference/run.py", line 67, in run_controls
+    run = subprocess.run(["bash", str(workspace / "validation/val.sh"),
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2141, in _communicate
+    self.wait(timeout=self._remaining_time(endtime))
+  File "/usr/lib/python3.12/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['bash', '/workspace/validation/val.sh', '--submission', '/logs/agent/reference-controls/vector_128/submission']' timed out after 742.920080128999 seconds

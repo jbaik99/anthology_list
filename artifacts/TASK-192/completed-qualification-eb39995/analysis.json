@@ -1,0 +1,39 @@
+{
+  "source_commit": "eb39995a6b4b9e45fc572f58a38c0699aed4c924",
+  "status": "completed",
+  "elapsed_seconds": 4411.182563852999,
+  "chosen_baseline": {
+    "version": 1,
+    "default": {
+      "form": "direct",
+      "entry": "writeback",
+      "blocks": 32,
+      "threads": 128
+    },
+    "rules": []
+  },
+  "speedups": {
+    "identity": 1.0146075022954077,
+    "upstream": 0.9558297856444916,
+    "launch_only": 1.0136698013797882,
+    "staged_one_slot": 0.8934370666627687,
+    "staged_two_slot": 0.9416758721721238,
+    "simple_combo": 1.0136698013797882,
+    "optimized_combo": 1.0240665108976799
+  },
+  "identity_pair_geomeans": [
+    1.000915771351927,
+    1.0639679167001839,
+    0.9966865285198768,
+    1.0630515782844563,
+    1.0440388901261057
+  ],
+  "observed_identity_noise": 0.06396791670018387,
+  "gain_over_simple_combo": 0.010256505129914828,
+  "target_attained": false,
+  "gain_exceeds_10x_noise": false,
+  "host_count": 1,
+  "controls_passed": 5,
+  "edge_cases_passed": true,
+  "kernel_edge_cases_passed": true
+}

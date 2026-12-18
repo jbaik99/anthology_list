@@ -1,0 +1,27 @@
+{
+  "proposal_only": true,
+  "proposed_checkout": "/home/ubuntu/anthology/artifacts/TASK-192/measurement-research-20261101/proposed-v4",
+  "frozen_head": "1ff008834bc940ef62a38ebc466d28319f8e4577",
+  "patch_sha256": "97ea8ab6baa131c9d9004173f9724da839a1fbe8bee14f53517315065d67e88d",
+  "full_cpu_before_medium_pair_setting_increase": {
+    "tests": 151,
+    "seconds": 223.485,
+    "passed": true,
+    "checkout": "proposed-v3"
+  },
+  "final_draft_focused_cpu": {
+    "tests": 40,
+    "failures": 0,
+    "errors": 0,
+    "log": "/home/ubuntu/anthology/artifacts/TASK-192/measurement-research-20261101/focused-cpu.log"
+  },
+  "final_static": {
+    "PASS": 25,
+    "WARNING": 1,
+    "FAIL": 0
+  },
+  "patch_application_and_whitespace_check": "passed",
+  "new_gpu_jobs": 0,
+  "performance_claim": null,
+  "major_closure_claim": false
+}

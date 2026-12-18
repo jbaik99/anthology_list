@@ -1,0 +1,30 @@
+{
+  "identity": {
+    "source_sha256": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13",
+    "ptx_sha256": "7ef4274953f4d75e1268cbd11cf23ce69ce941c4d9df854091f84bdaea25b98c",
+    "cubin_sha256": "e0a7d443c8acf30569bfbe2b0972777dee7b418ae603c39f816658b6934cc781",
+    "compile_log": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 10.424 ms\n",
+    "upstream_text_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  },
+  "vector_128": {
+    "source_sha256": "b1eb274b8fab96f1a6a859f24ac877dd5994eec6390f069c314c81b80a336743",
+    "ptx_sha256": "7265ddfa2a4222ca4304f850de5f0e35f127e13be4286e130b2cd738e0d73115",
+    "cubin_sha256": "5f6b2da55fb33f96ad48e1c40348aa5e0f586eff39a06d24f2cecdf18d32b967",
+    "compile_log": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_vector' for 'sm_90'\nptxas info    : Function properties for direct_vector\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 28 registers, used 0 barriers\nptxas info    : Compile time = 13.287 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.964 ms\n",
+    "upstream_text_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  },
+  "row_owned": {
+    "source_sha256": "e126fff3c96186c95ce5804e31defa6144e66b1af657dc13d94cefbb64334c3e",
+    "ptx_sha256": "72147e4a12d17e17057d324224f347c714e9aeb93daec4381c30c742fbc645fa",
+    "cubin_sha256": "4fc2a2ca4ce8e3045ce7b20cb99994addd06f8db48d9a9a498051550161379ec",
+    "compile_log": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_layer_rows16' for 'sm_90'\nptxas info    : Function properties for direct_layer_rows16\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 0 barriers\nptxas info    : Compile time = 846.161 ms\nptxas info    : Compiling entry function 'direct_striped16' for 'sm_90'\nptxas info    : Function properties for direct_striped16\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 98.261 ms\nptxas info    : Compiling entry function 'direct_striped8' for 'sm_90'\nptxas info    : Function properties for direct_striped8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 138.790 ms\nptxas info    : Compiling entry function 'direct_subwarp16' for 'sm_90'\nptxas info    : Function properties for direct_subwarp16\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 0 barriers\nptxas info    : Compile time = 94.458 ms\nptxas info    : Compiling entry function 'direct_subwarp8' for 'sm_90'\nptxas info    : Function properties for direct_subwarp8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 0 barriers\nptxas info    : Compile time = 132.300 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.495 ms\n",
+    "upstream_text_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  },
+  "tma_rows": {
+    "source_sha256": "26f6ebf740b20ddba6ea69c612806799a36b5e94a86090ff5c2af1fd53f1c36c",
+    "ptx_sha256": "b266aaddb9ebad519f4bc549223abf532baf107022528b140263f4a47ead4111",
+    "cubin_sha256": "641cde4c7dc9d329d45b57e1915544fcf5c569b1774a5f7d4a3325714356ce50",
+    "compile_log": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_tma_rows' for 'sm_90'\nptxas info    : Function properties for direct_tma_rows\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 28 registers, used 0 barriers, 24600 bytes smem\nptxas info    : Compile time = 89.362 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.456 ms\n",
+    "upstream_text_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  }
+}

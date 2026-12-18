@@ -1,0 +1,212 @@
+{
+  "base_commit": "874380b68873cd7aaa225fd0b46826e97feda3d7",
+  "reference_profile": "tma_rows",
+  "submission_sha256": "22adec3bfacbf9378d0b96e6d118766456ce072cb7b6b1618ce8da2caadd044d",
+  "scope": "original approved proposal, 24 equally weighted performance cases",
+  "tracked_modified": 33,
+  "new_files": 15,
+  "files": {
+    "tasks/hicache-page-writeback/environment/Dockerfile": {
+      "sha256": "2ab26916108d282a2d5480210c2f3d32bb19f7bd6af28f6b7346fd3390221565",
+      "bytes": 1589
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md": {
+      "sha256": "8584288c310b7acb62f3bd4b6b3ca808c54cf624ab215d83fc96309edf7ccfd1",
+      "bytes": 9479
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py": {
+      "sha256": "ccbb4cb89df81c4568e1b7f19691c0c40439eea9a3eca176d569015eb177bef2",
+      "bytes": 36450
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py": {
+      "sha256": "a3f3c721a1b00e9d6dfd786a4e96dee12a504975fe4531af3ea122cebf322753",
+      "bytes": 5553
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/settings.json": {
+      "sha256": "048cc0c4c4eebdc01d3e6aa04070ec0e4ea605b163780f1784a4db8462567bda",
+      "bytes": 272
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py": {
+      "sha256": "1f5577517819fbc18f9c921f872603c45fcfbbcd31ebb4cbc7eb19e4e7fcd4b8",
+      "bytes": 3230
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp": {
+      "sha256": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+      "bytes": 19619
+    },
+    "tasks/hicache-page-writeback/instruction.md": {
+      "sha256": "f1004deed2a3bcc5234757ad04da562f9e08a701bd77f90a330f4d73d38f03e3",
+      "bytes": 5750
+    },
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md": {
+      "sha256": "d70a31739635548395d891daf8fa4a70436a730685ea4dcb6464a27a10fee9bf",
+      "bytes": 18668
+    },
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md": {
+      "sha256": "3653edb829e2bc66051725507621ac3235d105934c540376c74bfc08b08ab48f",
+      "bytes": 11982
+    },
+    "tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md": {
+      "sha256": "0d1aef5484039b8776a014fb5f2f2f07b91fa42fee5fc5a7e337e6a93f0ed2aa",
+      "bytes": 14040
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp": {
+      "sha256": "c2023376ab0ae50a8bfe95a7584f365c8b1710de53b0cf4621d91b5b3fbfc63c",
+      "bytes": 9581
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py": {
+      "sha256": "9230cc14d670eb1f90e4e8c09ae384088e5addc13e1e7d3b75bdf9465cbcffcf",
+      "bytes": 11756
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_direct_methods.py": {
+      "sha256": "1ba52b6a7bb8bbbc517af93ec9bd7eabfa51f2fcac98df6dc164981cd7b051b1",
+      "bytes": 1312
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_qualification.py": {
+      "sha256": "3c241a99af7b890e8b724da6e661d86a588b9714a63a90b07eeb05f5eaebc4b4",
+      "bytes": 14720
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_reference_package.py": {
+      "sha256": "37adc8d3ab65283f5cf26ae9d242fa3e23608becb16a88b8d3d694862c5130c2",
+      "bytes": 6133
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_research_probe.py": {
+      "sha256": "7444e7c3d6cf5df0640598a2bfc9eb66a6219a98d655c22584203d59f3b86577",
+      "bytes": 5352
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_review_regressions.py": {
+      "sha256": "c10594cdffc1b02cc39e67d37ea6c7e3c714d3b143dc95684dc36c4b8c935091",
+      "bytes": 8374
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_transfer_probe.py": {
+      "sha256": "01be0b978ae707af32663ac8c318f35e88a78e690b6b80dd70c67bf7f72b840b",
+      "bytes": 20980
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_warmup.py": {
+      "sha256": "784726ec036dd4e11b91bcbfd253affda62e104513bbd3975cb27139b52da123",
+      "bytes": 6159
+    },
+    "tasks/hicache-page-writeback/solution/qualification/qualify.py": {
+      "sha256": "f859145795c76684de03c2f6b0d2edbe2b4a51e735b7e78a473f5aca83f54932",
+      "bytes": 21804
+    },
+    "tasks/hicache-page-writeback/solution/qualification/transfer_probe.py": {
+      "sha256": "c7540888ff8262e65e669910d32b3e80e759cacf26eca3d9575fb739bed5bb2b",
+      "bytes": 33875
+    },
+    "tasks/hicache-page-writeback/solution/reference/plan.json": {
+      "sha256": "a6138250bad49922e2f620f653870dab33a54e358c2533530cd2684e485ebf6f",
+      "bytes": 1669
+    },
+    "tasks/hicache-page-writeback/solution/reference/run.py": {
+      "sha256": "bbc8dc38c40ae697eec2cc543ba164a6ccedd1fb014731b461325590da26eb22",
+      "bytes": 3453
+    },
+    "tasks/hicache-page-writeback/solution/reference/summary.md": {
+      "sha256": "0c9365c3f553048552a3afa809f19e98038b2e2d73a484501984422974fbbedb",
+      "bytes": 2197
+    },
+    "tasks/hicache-page-writeback/task.toml": {
+      "sha256": "7d695f96ecbae909212fa8e02ba65a8454d2d1486f804908a29b4030413c36f8",
+      "bytes": 2197
+    },
+    "tasks/hicache-page-writeback/tests/Dockerfile": {
+      "sha256": "52d887755e110f7112890a31293e798ff16a3e2b9803f7d43ccc12884803782f",
+      "bytes": 1424
+    },
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md": {
+      "sha256": "6499c6b2bc8478ca4f0570b1c2ecd2723f4cc1ac82e9ea5ee50e9821ee56dc80",
+      "bytes": 9653
+    },
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py": {
+      "sha256": "0145e6f11757d90e56d43d045197f21daabd74faa7eb815ca110d0c6c318e2a1",
+      "bytes": 36156
+    },
+    "tasks/hicache-page-writeback/tests/runtime/fixtures.py": {
+      "sha256": "a3f3c721a1b00e9d6dfd786a4e96dee12a504975fe4531af3ea122cebf322753",
+      "bytes": 5553
+    },
+    "tasks/hicache-page-writeback/tests/runtime/settings.json": {
+      "sha256": "048cc0c4c4eebdc01d3e6aa04070ec0e4ea605b163780f1784a4db8462567bda",
+      "bytes": 272
+    },
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py": {
+      "sha256": "1f5577517819fbc18f9c921f872603c45fcfbbcd31ebb4cbc7eb19e4e7fcd4b8",
+      "bytes": 3230
+    },
+    "tasks/hicache-page-writeback/tests/runtime/worker.cpp": {
+      "sha256": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+      "bytes": 19619
+    },
+    "tasks/hicache-page-writeback/environment/trusted/result_writer.py": {
+      "sha256": "58a47fcd53681db89e989340b38d1f5d64de6bb99d3a434f4a5dec58e5d0acf6",
+      "bytes": 659
+    },
+    "tasks/hicache-page-writeback/environment/workspace/runtime/wake.cu": {
+      "sha256": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+      "bytes": 696
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py": {
+      "sha256": "6786eee82f3924a79924fa6f0b70b4325aebffd915d74549eae893d3a97fb39f",
+      "bytes": 3504
+    },
+    "tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py": {
+      "sha256": "83794d12ac69f88ca106eb68118da11b41a2f090b7b6ef071bb79a709b6d16af",
+      "bytes": 5110
+    },
+    "tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py": {
+      "sha256": "a8e320834423206b92f21bb21a10516a4d3e111ada102a02775324eceaa53e83",
+      "bytes": 2749
+    },
+    "tasks/hicache-page-writeback/solution/qualification/legacy_scope.py": {
+      "sha256": "08261d3e0459c310acf15b10621c50b994104608e27e615d68974037dd711e55",
+      "bytes": 993
+    },
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py": {
+      "sha256": "6ed35828005c0122c8ca213892b76588676545897fc6fef742fff80cf2bceefb",
+      "bytes": 7189
+    },
+    "tasks/hicache-page-writeback/solution/qualification/target.json": {
+      "sha256": "989bd47ed1afd010bb1f7fda625bf01306843817b2ac33cfefb34eb40ebfc62c",
+      "bytes": 98
+    },
+    "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md": {
+      "sha256": "09ddff1ef20389f5485849aae6bab91f1f571104c06f4a1fe521acbafd82c383",
+      "bytes": 5163
+    },
+    "tasks/hicache-page-writeback/solution/reference/profile.json": {
+      "sha256": "a7787f9b5fd9cf2c863828a8da9e91af0fd2093cc7d78eb45c6fab27ceffd0fc",
+      "bytes": 28
+    },
+    "tasks/hicache-page-writeback/solution/reference/row_plan.json": {
+      "sha256": "af3f66c1302d1ad14533982054dc37e73aa9519b07be051a8b96dd3d1d2218ec",
+      "bytes": 925
+    },
+    "tasks/hicache-page-writeback/solution/reference/row_summary.md": {
+      "sha256": "22993d65dcd3527834d903b109ed0fd262ca536fdf656aee66432a0c331259f7",
+      "bytes": 2618
+    },
+    "tasks/hicache-page-writeback/solution/reference/tma_rows.cuh": {
+      "sha256": "cae72a34cff135bb8377136ad8dbd39590fc12d90e1fbe714f6923d06545bbcc",
+      "bytes": 7161
+    },
+    "tasks/hicache-page-writeback/tests/runtime/wake.cu": {
+      "sha256": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+      "bytes": 696
+    },
+    "tasks/hicache-page-writeback/tests/trusted/result_writer.py": {
+      "sha256": "58a47fcd53681db89e989340b38d1f5d64de6bb99d3a434f4a5dec58e5d0acf6",
+      "bytes": 659
+    }
+  },
+  "validation": {
+    "cpu_tests": 126,
+    "cpu_log": "cpu-approved-scope.log",
+    "additional_tma_model_log": "cpu-tma-original-eight-page.log",
+    "static": {
+      "PASS": 25,
+      "WARNING": 1
+    },
+    "gpu_measurements": 0
+  }
+}

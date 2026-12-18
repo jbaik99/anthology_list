@@ -1,0 +1,27 @@
+[
+  {
+    "profile": "candidate",
+    "ptx_and_cubin": "pass",
+    "unresolved_externs": false
+  },
+  {
+    "profile": "identity",
+    "ptx_and_cubin": "pass",
+    "unresolved_externs": false
+  },
+  {
+    "profile": "launch_128",
+    "ptx_and_cubin": "pass",
+    "unresolved_externs": false
+  },
+  {
+    "profile": "vector_128",
+    "ptx_and_cubin": "pass",
+    "unresolved_externs": false
+  },
+  {
+    "profile": "staged_2",
+    "ptx_and_cubin": "pass",
+    "unresolved_externs": false
+  }
+]

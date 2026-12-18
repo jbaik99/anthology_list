@@ -1,0 +1,117 @@
+{
+  "pr": 297,
+  "published_head": "52e84ae9bdb5a850209939ab685ddfa30db0b965",
+  "all_majors_closed": false,
+  "requirements": [
+    {
+      "source": "Approved technical proposal review 1; latest guide lines 640-641",
+      "requirement": "Engineering instructions; no reward-shape or hidden-mechanics disclosure",
+      "status": "Template and engineering wording retained. Latest guide explicitly forbids the old requested generic no-cheat sentence; it was not added. Reward-helper visibility remains an explicit review Note, not claimed hidden."
+    },
+    {
+      "source": "Approved technical proposal review 2",
+      "requirement": "Fresh non-answer destination and full check on every warm/timed call; already-there negative control",
+      "status": "Original prepare/oracle path unchanged; new trusted controls invoke the same full checks. Existing skip-copy/fresh-destination tests retained."
+    },
+    {
+      "source": "Approved technical proposal review 3; niy-ati overall review 5703140155",
+      "requirement": "Protect timing and pristine references from HMM-capable device code",
+      "status": "Separate non-CUDA supervisor, UID2000 worker, exact UVM/ATS guard and mapped-transport lifetime preserved. No GPU diagnostic clock or new host ABI added."
+    },
+    {
+      "source": "Approved technical proposal review 4; latest guide lifecycle",
+      "requirement": "Correct rollout procedure, Grok mean <0.7 and population variance >0.02; revise and rerun when task design misses the goals",
+      "status": "Current guide /calibration then explicit /run roster recorded. No completed agent calibration or human approval claimed."
+    },
+    {
+      "source": "Human Major 4416472708; QA 6540091386 finding 2",
+      "requirement": "Remove first-call bias; independent identity near unity, no noise-derived reward",
+      "status": "Accepted independent wake retained. New baseline-only controls before/after geometry, fixed symmetric bounds, whole-run infrastructure refusal. Eleven focused CPU tests passed; replay detects both known noisy evaluations and accepts four quiet ones. New hosted identity evidence still required."
+    },
+    {
+      "source": "Human Major 4416472713; QA 6462687890/6476240384/6490341730/6536609292/6540091386",
+      "requirement": "Nontrivial optimization headroom beyond simple vectorization; attainable measured anchor above host spread",
+      "status": "OPEN. New host-row bulk path now covers all original 24 cases and passes CPU/native checks, including all fifteen full-sized large cases. No GPU performance claim. Old 52e84ae9 TMA and vector ranges overlap. Existing 1.10 is provisional and has not become a justified release target."
+    },
+    {
+      "source": "Human review 5703140155 retains prior QA minors; QA 6462687890",
+      "requirement": "Strong launch-qualified baseline, not a trivial two-block correction",
+      "status": "Measured original 32x128 baseline preserved. Native .text.writeback SHA256 identical in all four packages."
+    },
+    {
+      "source": "QA 6462687890",
+      "requirement": "Documentation headings and unrelated files must not invalidate a correct submission",
+      "status": "Current advisory summary diagnostics and compiler-input-only allowlist retained. Missing or differently headed summary does not change acceptance."
+    },
+    {
+      "source": "QA 6476240384",
+      "requirement": "Baseline-only solve.sh; no author-probe dispatch in normal oracle path",
+      "status": "solve.sh and task.toml unchanged; no diagnostic solution.env table added. No Probe ZIP or nested evaluation is produced."
+    },
+    {
+      "source": "QA 6462687890; current guide dependency rules",
+      "requirement": "Pinned and consistent build environment",
+      "status": "Same CUDA image digest and pinned NumPy preserved. Runtime module hashes retained; no Docker or GPU build requested."
+    },
+    {
+      "source": "QA 6490341730/6536609292/6540091386",
+      "requirement": "Correct source attribution, current versus historical metadata and results",
+      "status": "Measured 52e84ae9 source archived explicitly. Actual six TMA results and incomplete five-result vector control recorded without rescoring. Old notes labeled historical; no new baseline statistics fabricated."
+    },
+    {
+      "source": "QA 6490341730",
+      "requirement": "Accurate quick/full development interface documentation",
+      "status": "Quick geometries and four edge cases remain documented consistently; original submission ABI and plan constraints preserved."
+    },
+    {
+      "source": "QA 6540091386 finding 3; inherited reward-disclosure Note",
+      "requirement": "Reward-clip visibility either removed or explicitly accepted by reviewer",
+      "status": "OPEN NOTE. Existing helper is still readable to container root; no false secrecy or reviewer acceptance claim. Hidden mapping and both helpers remain unchanged."
+    },
+    {
+      "source": "QA 6540091386 finding 4",
+      "requirement": "Prominent indication that non-Gen5 development timing is non-representative",
+      "status": "Instruction and final validation output now identify non-representative links. Public validation remains usable; protected Gen5 admission unchanged."
+    },
+    {
+      "source": "User constraints and approved proposal",
+      "requirement": "Keep all 24 cases equally weighted, including all fifteen large cases; no cheating or cherry-picking",
+      "status": "Case generator, settings, baseline, weights and target are unchanged. Entire unstable runs are refused using only trusted baseline data. No historical reward is removed, recomputed or relabeled as current."
+    },
+    {
+      "source": "User deadline and authorization",
+      "requirement": "No unapproved PR edits, commit/push or extra GPU collections; preserve existing Ready state",
+      "status": "PR/source branch unchanged. All work is in a separate proposed directory. Previously suggested 160-batch preparation withdrawn. Original final baseline remains unused, held; no new review request sent."
+    }
+  ],
+  "unchanged_assets_sha256": {
+    "environment/workspace/runtime/worker.cpp": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+    "environment/workspace/runtime/wake.cu": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+    "environment/workspace/runtime/fixtures.py": "a3f3c721a1b00e9d6dfd786a4e96dee12a504975fe4531af3ea122cebf322753",
+    "environment/workspace/runtime/settings.json": "048cc0c4c4eebdc01d3e6aa04070ec0e4ea605b163780f1784a4db8462567bda",
+    "environment/workspace/writeback_abi.cuh": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a",
+    "environment/workspace/starter/kernels.cu": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13",
+    "environment/workspace/starter/plan.json": "c5deecb4c3c8bc2032dfe83c4e17b005e4ef35ec091b2f49a6ad520bafa9e777",
+    "tests/runtime/worker.cpp": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+    "tests/runtime/wake.cu": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+    "tests/runtime/fixtures.py": "a3f3c721a1b00e9d6dfd786a4e96dee12a504975fe4531af3ea122cebf322753",
+    "tests/runtime/settings.json": "048cc0c4c4eebdc01d3e6aa04070ec0e4ea605b163780f1784a4db8462567bda",
+    "tests/writeback_abi.cuh": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a",
+    "tests/starter/kernels.cu": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13",
+    "tests/starter/plan.json": "c5deecb4c3c8bc2032dfe83c4e17b005e4ef35ec091b2f49a6ad520bafa9e777",
+    "task.toml": "7d695f96ecbae909212fa8e02ba65a8454d2d1486f804908a29b4030413c36f8",
+    "solution/solve.sh": "443ac99c49c9c4387fa7d5185c9d6e35d9a5a8633e8684767167c268e58a0bb8",
+    "environment/trusted/result_writer.py": "58a47fcd53681db89e989340b38d1f5d64de6bb99d3a434f4a5dec58e5d0acf6",
+    "tests/trusted/result_writer.py": "58a47fcd53681db89e989340b38d1f5d64de6bb99d3a434f4a5dec58e5d0acf6",
+    "environment/workspace/runtime/uvm_guard/UPSTREAM_AUDIT.md": "81640a39590897a80895a3559db679f8fc2bac9f38863a99e01f1c3bfba3315b",
+    "environment/workspace/runtime/uvm_guard/PROVENANCE.md": "20e804d3f027e239283e7ba042c147088e4924eec70c7b6dbe712646c2f5e97c",
+    "environment/workspace/runtime/uvm_guard/guard.cc": "8dbeb073b59fbfb2a0c29cf465f726b3c6b782f68cbe4b451bd730f88dca067d",
+    "environment/workspace/runtime/uvm_guard/guard.h": "249ad57974961b94dbae611310487f69fc320eac15f75c10c8ca5b9b0f404d4b",
+    "environment/workspace/runtime/uvm_guard/driver_adapter.h": "57dc465e71af044b9e677c7fd6be5289baaaec83c04f16dabdfb5281f0c8312e",
+    "tests/runtime/uvm_guard/UPSTREAM_AUDIT.md": "81640a39590897a80895a3559db679f8fc2bac9f38863a99e01f1c3bfba3315b",
+    "tests/runtime/uvm_guard/PROVENANCE.md": "20e804d3f027e239283e7ba042c147088e4924eec70c7b6dbe712646c2f5e97c",
+    "tests/runtime/uvm_guard/guard.cc": "8dbeb073b59fbfb2a0c29cf465f726b3c6b782f68cbe4b451bd730f88dca067d",
+    "tests/runtime/uvm_guard/guard.h": "249ad57974961b94dbae611310487f69fc320eac15f75c10c8ca5b9b0f404d4b",
+    "tests/runtime/uvm_guard/driver_adapter.h": "57dc465e71af044b9e677c7fd6be5289baaaec83c04f16dabdfb5281f0c8312e"
+  }
+}

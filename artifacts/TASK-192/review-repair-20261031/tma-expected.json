@@ -1,0 +1,11 @@
+{
+  "profile": "tma_rows",
+  "submission_sha256": "e22e37a45210d24206d55970e953b84dd87d73a7a9eb70af0ce0ae8ff7bd37b3",
+  "local_python310_protocol_sha256": "1e295436be5a398ce41ceb443016208ccffc59568414f1c8ed98e18ed92ff8f2",
+  "expected_hosted_python312_protocol_sha256": "781204b9f62557e0a64a8fcf696e330263371b2dc1d3e3bee466b63ca998a517",
+  "files": {
+    "plan.json": "a6138250bad49922e2f620f653870dab33a54e358c2533530cd2684e485ebf6f",
+    "tma_rows.cuh": "be70c5988749187e335b47ef6d0efd04ee354aec7dc111a8f1400a4f5908fdda",
+    "kernels.cu": "26f6ebf740b20ddba6ea69c612806799a36b5e94a86090ff5c2af1fd53f1c36c"
+  }
+}

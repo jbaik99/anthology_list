@@ -1,0 +1,1803 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -132,8 +132,10 @@
+ four correctness edge cases. All 24 performance cases, including the fifteen
+ large transfers, contribute equally to the aggregate. There is no advisory-only
+ subset. Each has two checked warm-up pairs. Fixed timed-pair counts are 192
+-at up to 4 MiB, 48 at up to 32 MiB, and twelve above 32 MiB, split equally
+-between execution orders. Counts depend only on payload size, never results.
++at up to 32 MiB and twelve above 32 MiB. Each measured block of four pairs has
++two occurrences of each first module in a seeded random order. Counts and
++orders are fixed before measurement, independently of results. Both modules
++refresh the CPU input transport after private references are materialized.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+ The case statistic is the ratio of the baseline and submission's fixed 25th
+ percentile of complete-call latency, using equal counts for both execution orders.
+@@ -178,3 +180,10 @@
+ The ordinary candidate timing, correctness oracle and equal case weights remain
+ unchanged. This guard detects fixed types of instability; its presence is not
+ device-performance evidence or proof of optimization headroom.
++
++CPU input refresh and complete source/destination byte checks finish before
++the next timed call. They may run on up to four other allowed physical cores;
++the timing processes and their sibling threads are excluded. Without spare
++cores these checks run serially. Selected destination words start from
++independent random non-answer values, without an invertible encoding of source
++values. Every timed result still receives the same full byte checks.
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/cpu_bulk.py b/tasks/hicache-page-writeback/environment/workspace/runtime/cpu_bulk.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/cpu_bulk.py
+@@ -0,0 +1,87 @@
++"""Synchronous CPU bulk work on cores separate from the timed processes."""
++import ctypes
++import os
++from concurrent.futures import ThreadPoolExecutor, wait
++
++from bytecheck import equal
++from cpu_placement import core_key
++
++
++def bulk_cpus(available, timing_cpus, maximum=4):
++    if maximum <= 0:
++        return []
++    used = {core_key(cpu) for cpu in timing_cpus}
++    result = []
++    for cpu in sorted(available):
++        key = core_key(cpu)
++        if key not in used:
++            result.append(cpu)
++            used.add(key)
++            if len(result) == maximum:
++                break
++    return result
++
++
++def _copy(operation):
++    destination, source, size = operation
++    ctypes.memmove(destination, source, size)
++
++
++def _equal(operation):
++    return equal(*operation)
++
++
++class BulkCPU:
++    def __init__(self, cpus):
++        self.cpus = tuple(cpus)
++        self.pending = []
++        self.running = False
++        self.affinity_errors = []
++        self.pool = None
++        if self.cpus:
++            assignments = iter(self.cpus)
++
++            def initialize():
++                cpu = next(assignments)
++                try:
++                    os.sched_setaffinity(0, {cpu})
++                except OSError as error:
++                    # Correctness does not depend on optional setup affinity.
++                    # No task result or host admission is selected by this.
++                    self.affinity_errors.append({'cpu': cpu, 'errno': error.errno})
++
++            self.pool = ThreadPoolExecutor(max_workers=len(self.cpus), initializer=initialize)
++
++    def _run(self, function, operations):
++        self.assert_idle()
++        self.running = True
++        try:
++            if self.pool is None:
++                return [function(operation) for operation in operations]
++            for operation in operations:
++                self.pending.append(self.pool.submit(function, operation))
++            return [future.result() for future in self.pending]
++        finally:
++            # Even a failed check must join all reads before buffers are reused.
++            wait(self.pending)
++            self.pending = []
++            self.running = False
++
++    def copy_ranges(self, operations):
++        self._run(_copy, operations)
++
++    def equal_pairs(self, operations):
++        return self._run(_equal, operations)
++
++    def assert_idle(self):
++        if self.running:
++            raise RuntimeError('CPU preparation/inspection overlaps the timed operation')
++
++    def diagnostics(self):
++        return {'cpus': list(self.cpus), 'workers': len(self.cpus),
++                'affinity_errors': self.affinity_errors, 'synchronous': True}
++
++    def close(self):
++        if self.pool is not None:
++            self.pool.shutdown(wait=True)
++            self.pool = None
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -28,6 +28,7 @@
+ from plan import InvalidSubmission, read_submission, select, summary_diagnostics
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
++from cpu_bulk import BulkCPU, bulk_cpus
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -207,6 +208,7 @@
+         self.original_affinity = None
+         self.timing_placement = None
+         self.transport = None
++        self.bulk = None
+         self.loaded_fixture = None
+         self.execution_budget = {"started": time.monotonic(), "candidate_seconds": 0.0}
+         self.stderr_path = directory / f"worker-{l}-{d}.log"
+@@ -230,7 +232,8 @@
+             self.device = ready.decode().strip()
+             if settings.get("timing_mode", "armed") == "armed":
+                 original = os.sched_getaffinity(0)
+-                supervisor_cpu, worker_cpu = choose(original, os.sched_getaffinity(self.process.pid))
++                worker_available = os.sched_getaffinity(self.process.pid)
++                supervisor_cpu, worker_cpu = choose(original, worker_available)
+                 self.send(f"PIN {worker_cpu}\n".encode())
+                 if self.line() != b"PINNED\n":
+                     raise EnvironmentFailure("Worker CPU placement failed")
+@@ -238,6 +241,9 @@
+                 os.sched_setaffinity(0, {supervisor_cpu})
+                 self.timing_placement = {"supervisor_cpu": supervisor_cpu, "worker_cpu": worker_cpu,
+                     "supervisor_core": core_key(supervisor_cpu), "worker_core": core_key(worker_cpu)}
++                available = original & worker_available
++                self.bulk = BulkCPU(bulk_cpus(available, (supervisor_cpu, worker_cpu)))
++                self.transport.bulk = self.bulk
+             elif settings["timing_mode"] != "blocking":
+                 raise EnvironmentFailure("Unknown trusted timing mode")
+             self.blocking_ping_seconds = []
+@@ -248,6 +254,8 @@
+             self.blocking_ping_seconds = self.blocking_ping_seconds[2:]
+             self.ping_seconds = self.ping_seconds[2:]
+         except BaseException:
++            if self.bulk:
++                self.bulk.close()
+             self.restore_affinity()
+             if hasattr(self, "process"):
+                 stop_process(self.process)
+@@ -331,11 +339,12 @@
+ 
+     def prepare(self, fixture):
+         self.candidate_phase = False
+-        if fixture is not self.loaded_fixture:
+-            self.loaded_fixture = None
+-            self.transport.load(fixture)
+-            fixture.expected  # build private references outside the timed call
+-            self.loaded_fixture = fixture
++        # Materialize private references before the identical CPU transport
++        # refresh used by BOTH modules. Neither operation is timed.
++        self.loaded_fixture = None
++        fixture.expected
++        self.transport.load(fixture)
++        self.loaded_fixture = fixture
+         self.send(f"PREPARE {len(fixture.src_pages)}\n".encode())
+         self.send(fixture.src_pages)
+         self.send(fixture.dst_pages)
+@@ -353,6 +362,9 @@
+         return self.timed_protocol(command, bool(module))
+ 
+     def timed_protocol(self, command, candidate, response=b"DONE\n", armed=None):
++        bulk = getattr(self, "bulk", None)
++        if bulk is not None:
++            bulk.assert_idle()
+         if armed is None:
+             armed = self.settings.get("timing_mode", "armed") == "armed"
+         if armed:
+@@ -414,11 +426,24 @@
+             raise InvalidSubmission("A guard, source pointer table, or index was modified")
+         snapshotted = time.monotonic()
+         offset = 0
++        comparisons = []
+         for kv in range(2):
+             actual = np.ndarray((TOKENS, self.l, self.d), dtype="<u2",
+                                 buffer=self.transport.snapshot, offset=offset)
+             offset += TOKENS * self.l * self.d * 2
+-            if not equal(actual, fixture.expected[kv]):
++            comparisons.append((actual, fixture.expected[kv]))
++        layer_bytes = TOKENS * self.d * 2
++        for kv in range(2):
++            actual = np.ndarray((self.l, TOKENS, self.d), dtype="<u2",
++                                buffer=self.transport.snapshot, offset=offset)
++            offset += self.l * layer_bytes
++            comparisons.append((actual, fixture.sources[kv]))
++        bulk = getattr(self, "bulk", None)
++        results = (bulk.equal_pairs(comparisons) if bulk is not None else
++                   [equal(actual, expected) for actual, expected in comparisons])
++        for kv in range(2):
++            actual = comparisons[kv][0]
++            if not results[kv]:
+                 # Locate failures only on the error path. Successful calls still
+                 # compare every selected and unselected destination byte.
+                 for page in range(128):
+@@ -426,12 +451,9 @@
+                                  fixture.expected[kv][page * PAGE:(page + 1) * PAGE]):
+                         raise InvalidSubmission(f"Destination mismatch: K/V={kv}, page={page}")
+                 raise InvalidSubmission(f"Destination changed during inspection: K/V={kv}")
+-        layer_bytes = TOKENS * self.d * 2
+         for kv in range(2):
+-            actual = np.ndarray((self.l, TOKENS, self.d), dtype="<u2",
+-                                buffer=self.transport.snapshot, offset=offset)
+-            offset += self.l * layer_bytes
+-            if not equal(actual, fixture.sources[kv]):
++            actual = comparisons[2 + kv][0]
++            if not results[2 + kv]:
+                 for layer in range(self.l):
+                     if not equal(actual[layer], fixture.sources[kv][layer]):
+                         raise InvalidSubmission(f"Source modified: K/V={kv}, layer={layer}")
+@@ -445,6 +467,8 @@
+                   "blocking_ipc_roundtrip_seconds": self.blocking_ping_seconds,
+                   "timing_placement": self.timing_placement,
+                   "timing_mode": self.settings.get("timing_mode", "armed")}
++        if getattr(self, "bulk", None) is not None:
++            result["cpu_bulk"] = self.bulk.diagnostics()
+         for line in self.stderr_path.read_text(errors="replace").splitlines():
+             for prefix, key in (("PLACEMENT ", "placement"), ("DESTINATION_NUMA ", "destination_numa")):
+                 if line.startswith(prefix):
+@@ -460,6 +484,8 @@
+         try:
+             stop_process(self.process)
+         finally:
++            if getattr(self, "bulk", None) is not None:
++                self.bulk.close()
+             self.restore_affinity()
+             self.process.stdin.close()
+             self.process.stdout.close()
+@@ -512,6 +538,7 @@
+     from fixtures import make_fixture
+     from stability import CONTROL_WARMUPS, summarize_identity
+     from timing_stats import pair_count
++    from timing_order import balanced_orders
+     repetitions = pair_count(settings, 2 * l * d * pages * PAGE * 2)
+     label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
+     control_directory = directory / label
+@@ -523,12 +550,15 @@
+     worker = None
+     try:
+         worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
++        order_key = [report.get("fixture_seed", 0), "identity", phase, l, d, pages]
++        orders = ([(i % 2, 1 - i % 2) for i in range(CONTROL_WARMUPS)] +
++                  balanced_orders(repetitions, order_key + ["timed"]))
+         for repetition in range(CONTROL_WARMUPS + repetitions):
+             seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
+             seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
+             fixture = make_fixture(l, d, pages, "contiguous", seed,
+                                    report["stability_mapping_bucket"])
+-            order = (0, 1) if repetition % 2 == 0 else (1, 0)
++            order = orders[repetition]
+             values = {}
+             for module in order:
+                 worker.prepare(fixture)
+@@ -660,13 +690,17 @@
+                           "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 from timing_stats import pair_count, summarize_pairs
++                from timing_order import balanced_orders
+                 repetitions = pair_count(settings, 2 * l * pages * PAGE * d * 2,
+                                          regression=record["role"] == "regression") if measured else 1
+                 warmups = settings["warmup_pairs"] if measured else 0
++                order_key = [report.get("fixture_seed", 0), l, d, pages, kind]
++                orders = ([(i % 2, 1 - i % 2) for i in range(warmups)] +
++                          balanced_orders(repetitions, order_key + ["timed"], allow_single=not measured))
+                 for repetition in range(warmups + repetitions):
+                     seed = int(rng.integers(0, 2**63))
+                     fixture = make_fixture(l, d, pages, kind, seed, suite["mapping_bucket"])
+-                    order = (0, 1) if repetition % 2 == 0 else (1, 0)
++                    order = orders[repetition]
+                     values = {}
+                     preparation = time.monotonic()
+                     for module in order:
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py b/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py
+@@ -101,9 +101,16 @@
+             s, d = int(src_page) * PAGE, int(dst_page) * PAGE
+             sources[kv][0, s, :len(edges)] = edges
+             expected = sources[kv][:, s:s + PAGE, :].transpose(1, 0, 2)
+-            # EVERY selected word differs from its answer, including the word
+-            # inspected by the retained "already copied" negative control.
+-            np.bitwise_xor(expected, np.uint16(0xffff), out=initial[kv][d:d + PAGE])
++            # Retain independent random poison. Reject coincident words rather
++            # than encoding the answer through an invertible transformation.
++            # Every selected word still differs, including the word inspected
++            # by the retained "already copied" negative control.
++            poison = initial[kv][d:d + PAGE]
++            matches = poison == expected
++            while np.any(matches):
++                poison[matches] = rng.integers(0, 65536, int(np.count_nonzero(matches)),
++                                               dtype=np.uint16)
++                matches = poison == expected
+     return Fixture(sources, initial, src_pages, dst_pages)
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+@@ -8,7 +8,7 @@
+   "full_timeout_seconds": 7000,
+   "small_pairs": 192,
+   "small_payload_bytes": 4194304,
+-  "medium_pairs": 48,
++  "medium_pairs": 192,
+   "medium_payload_bytes": 33554432,
+   "regression_pairs": 6
+ }
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py
+@@ -0,0 +1,20 @@
++"""Predeclared, balanced randomized orders; independent of measured results."""
++import hashlib
++import json
++import random
++
++
++def balanced_orders(count, key, *, allow_single=False):
++    if type(count) is not int or count < 0 or (count % 2 and not (allow_single and count == 1)):
++        raise ValueError("Require a fixed nonnegative even pair count")
++    seed = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).digest()
++    rng = random.Random(seed)
++    result = []
++    # Each four-pair block has two occurrences of each first module. The last
++    # two-pair block and correctness-only single pair are explicitly handled.
++    for start in range(0, count, 4):
++        length = min(4, count - start)
++        first = [0, 1] * (length // 2) if length != 1 else [rng.randrange(2)]
++        rng.shuffle(first)
++        result.extend((module, 1 - module) for module in first)
++    return result
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -66,10 +66,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v4",
++        "version": "trusted-identity-quantile-v6",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/transport.py b/tasks/hicache-page-writeback/environment/workspace/runtime/transport.py
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/transport.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/transport.py
+@@ -1,5 +1,6 @@
+ """Unregistered CPU bulk transport; control messages still use bounded pipes."""
+ import contextlib
++import ctypes
+ import fcntl
+ import mmap
+ import os
+@@ -31,12 +32,21 @@
+ 
+     def load(self, fixture):
+         offset = 0
++        bulk = getattr(self, 'bulk', None)
++        operations = []
++        destination = (ctypes.addressof(ctypes.c_char.from_buffer(self.input))
++                       if bulk is not None else None)
+         for array in (*fixture.sources, *fixture.initial):
+             data = memoryview(array).cast("B")
+             if len(data) != self.pool_bytes:
+                 raise ValueError("Fixture does not match transport geometry")
+-            self.input[offset:offset + len(data)] = data
++            if bulk is None:
++                self.input[offset:offset + len(data)] = data
++            else:
++                operations.append((destination + offset, array.ctypes.data, len(data)))
+             offset += len(data)
++        if bulk is not None:
++            bulk.copy_ranges(operations)
+ 
+     def close(self):
+         self.resources.close()
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,14 +1,21 @@
+ # Current author status and review requirements
+ 
+-The current local change adds per-CTA layer-address register reuse, invariant
+-layer/KV traversal and per-page mapping reuse, and repairs output pipelining and small-request measurement
+-on published source 3aed330. Collection 41195074213 completed four evaluations
+-and refused two baseline-only after-controls. Its three completed Gen5 results
+-have geometric-mean speedup 1.02537301x. The Gen4 result remains separately
+-labeled; missing results remain missing. The local read-completion change and
+-v4 sample counts are not measured by that collection. Actual results and
+-remaining human Major requirements are recorded in `REFERENCE_RESULTS.md`.
++The current local change adds a warp-issued asynchronous input producer for
++requests of one through eight pages while preserving the existing TMA producer
++for larger transfers and the common bulk host-output path. Both retain per-CTA
++layer-address register reuse and per-page mapping reuse. The v6 timing policy
++uses symmetric CPU transport preparation, balanced randomized order blocks and
++192 pairs up to 32 MiB. Published 1ff00883 completed four evaluations at a
++geometric-mean speedup of 1.0272552261x, then validation 3 failed an independent
++identity control and test 3 did not start. Those results do not measure the
++current producer or timing revision. Actual results and remaining human Major
++requirements are recorded in `REFERENCE_RESULTS.md`.
+ The previous measured source is preserved in `reference/measured_52e84ae9/`.
++
++The author evidence reader proposes a rounded-down, attained target only from
++complete matching-protocol identity/vector/reference collections whose
++conservative case envelopes separate above observed noise and profile spread.
++It does not overwrite the live target or claim that a fixed 1.10 is attainable.
+ 
+ The proposal changes device memory layout handling across all 24 original cases
+ and adds independent baseline-only stability controls before and after each measured geometry. The accepted neutral wake is unchanged. It does not
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,6 +1,35 @@
+ # Reference evidence and proposed revision
+ 
+-## Latest published result: 3aed330
++## Current local implementation and evidence policy
++
++The current source uses warp-issued asynchronous input gathers on requests of
++one through eight pages and the existing TMA input producer on larger requests.
++Both write the same host-row layout through the three-buffer TMA output path.
++All 24 proposal cases retain equal weight; the fifteen large cases continue to
++use an optimized kernel. The baseline and numeric target have not been changed.
++There is no GPU result for this producer or the v6 preparation/order policy.
++
++Local SM90 compilation uses 48 registers, 24,600 bytes of shared memory and no
++stack or spills. The upstream `.text.writeback` hash remains
++`0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80`.
++The author evidence reader proposes an achievable engineering target only from
++complete same-protocol identity/vector/reference collections with separation
++above observed noise and profile spread. It does not change live scoring or
++substitute old measurements for the new source. See `reference/TMA_NOTES.md`.
++
++## Latest published result: 1ff00883
++
++[Collection 41213690382](https://github.com/anthology-research/inference-optimization-1/actions/runs/41213690382)
++failed. Validation 1/test 1/validation 2/test 2 completed at
++1.0257565506601791x, 1.025969045671445x, 1.0286892638408405x and
++1.0286098365766525x. Their geometric mean is 1.0272552260578185x.
++Validation 3 stopped after thirteen cases when the independent L32/D256/pages8
++after-control measured 1.0104389802383467x, outside the fixed one-percent bound.
++Test 3 did not start. Missing evaluations remain missing; the four-result mean
++is a partial diagnostic, not a successful collection. These measurements use
++the previous producer and v4 timing, not the current source.
++
++## Historical result: 3aed330
+ 
+ [Collection 41195074213](https://github.com/anthology-research/inference-optimization-1/actions/runs/41195074213)
+ failed: four evaluations completed and two stopped after seven cases, in the
+@@ -22,13 +51,13 @@
+ The submission SHA256 is
+ `af227b1709b5d1463d6133a3cb54676d8ea29a0294af9bab784a755c9695ed32`.
+ 
+-## Current local repair
++## Historical v4 repair
+ 
+ The reference uses `cp.async.bulk.wait_group.read 1` before shared-buffer reuse
+ and preserves the full `wait_group 0` at exit. A two-stage CPU ownership model
+ separates source capture from host write completion and rejects omitted waits.
+ This is a kernel change, not a claim that existing results measure it.
+-The current source also caches a CTA's immutable layer addresses in unrolled
++That source also caches a CTA's immutable layer addresses in unrolled
+ registers, hoists fixed layer/KV ownership out of token traversal, and caches
+ current source/destination page indices separately. All 24 original cases use
+ this path with the unchanged launch plan. Generic dimensions/grids remain
+@@ -50,8 +79,8 @@
+ or retry marker. The historical v3 marker/status records above remain unchanged.
+ 
+ The original 24 equal weights, all fifteen large cases, upstream baseline,
+-neutral wake, oracle, HMM isolation and target remain unchanged. No current
+-vector or identity collection uses v4. Both human Major findings therefore
++neutral wake, oracle, HMM isolation and target remain unchanged. No fixed-vector
++or full identity collection qualified v4. Both human Major findings therefore
+ still require matching-protocol evidence; the prior vector/TMA gap is not
+ relabelled as evidence for this revision. The 1.10 target remains a separate
+ unresolved attainability issue, not a demonstrated gain from this repair.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -83,7 +83,32 @@
+   return values;
+ }
+ 
+-static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_writes = true) {
++template<unsigned GROUP, unsigned VECTORS>
++static void warp_fill_model(WritebackArgs a, hicache_host_rows::Tile tile, uint4* buffer,
++                            const std::array<const uint4*, 16>& bases,
++                            std::array<hicache_host_rows::TokenPage, 32>& mappings) {
++  hicache_host_rows::LayerBases<GROUP> typed;
++  std::copy_n(bases.begin(), GROUP, typed.value);
++  for (threadIdx.x = 0; threadIdx.x < 32; ++threadIdx.x)
++    hicache_host_rows::warp_prefetch<GROUP, VECTORS>(
++        a, tile, buffer, typed, mappings[threadIdx.x]);
++}
++
++static void warp_fill_dispatch(WritebackArgs a, hicache_host_rows::Tile tile, uint4* buffer,
++                               const std::array<const uint4*, 16>& bases,
++                               std::array<hicache_host_rows::TokenPage, 32>& mappings) {
++  switch (a.width) {
++    case 256: warp_fill_model<16,32>(a,tile,buffer,bases,mappings); break;
++    case 512: warp_fill_model<8,64>(a,tile,buffer,bases,mappings); break;
++    case 1024: warp_fill_model<4,128>(a,tile,buffer,bases,mappings); break;
++    case 2048: warp_fill_model<2,256>(a,tile,buffer,bases,mappings); break;
++    case 4096: warp_fill_model<1,512>(a,tile,buffer,bases,mappings); break;
++    default: throw std::runtime_error("unsupported warp producer width");
++  }
++}
++
++static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_writes = true,
++                            bool wait_inputs = true, bool sync_inputs = true) {
+   using namespace hicache_host_rows;
+   struct Pending { unsigned slot; Tile tile; };
+   struct Captured { Tile tile; std::vector<uint4> bytes; };
+@@ -91,11 +116,13 @@
+     if (block >= tile_count(a)) continue;
+     const Tile first = decode(a, block);
+     const bool cached = fixed_layer_owner(a, gridDim.x);
++    const bool warp = warp_gather_enabled(a, gridDim.x, blockDim.x);
+     const unsigned group = layers_per_tile(a.width);
+     const unsigned stride = cached ? gridDim.x / (2 * (a.layers / group)) : 0;
+     const unsigned count = cached ? (a.pages * 64 - first.token + stride - 1) / stride
+         : (tile_count(a) - block + gridDim.x - 1) / gridDim.x;
+     TokenPage source_page, destination_page;
++    std::array<TokenPage, 32> warp_source_pages{};
+     std::array<const uint4*, 16> bases{};
+     if (cached) {
+       switch (group) {
+@@ -113,12 +140,19 @@
+       return tile;
+     };
+     std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> buffer{};
++    std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> incoming{};
+     std::vector<Pending> pending;
+     std::vector<Captured> writes;
+     auto prefetch_model = [&](unsigned step, unsigned slot) {
+       for (const auto& p : pending) require(p.slot != slot, "live output buffer overwritten");
+       const Tile t = tile_at(step);
+       require(t.layers * t.vectors <= TILE_VECTORS, "host-row tile overflow");
++      if (warp) {
++        // Delayed input completion lets the model reject missing per-lane
++        // waits and publication, rather than making every input synchronous.
++        warp_fill_dispatch(a, t, incoming[slot].data(), bases, warp_source_pages);
++        return;
++      }
+       const size_t source_token = cached ? cached_token_index(a.src_indices, t.token, source_page)
+           : size_t(a.src_indices[t.token]);
+       require(source_token == size_t(a.src_indices[t.token]), "cached source mapping differs");
+@@ -148,6 +182,11 @@
+     }
+     unsigned slot = 0;
+     for (unsigned step = 0; step < count; ++step) {
++      if (warp && wait_inputs) {
++        for (unsigned vector = 0; vector < TILE_VECTORS; ++vector)
++          if (sync_inputs || vector % 32 == 0)
++            buffer[slot][vector] = incoming[slot][vector];
++      }
+       pending.push_back({slot, tile_at(step)});
+       if (wait_reads) while (pending.size() > 1) read_oldest();
+       // Exercise delayed host stores after their shared buffers were reused.
+@@ -186,7 +225,8 @@
+ static void check(unsigned layers, unsigned width, unsigned pages,
+                   unsigned mode, unsigned blocks, unsigned threads,
+                   unsigned first_method = 0, unsigned last_method = 13,
+-                  bool wait_reads = true, bool wait_writes = true) {
++                  bool wait_reads = true, bool wait_writes = true,
++                  bool wait_inputs = true, bool sync_inputs = true) {
+   constexpr unsigned GUARD = 16;
+   const unsigned pool_pages = std::max(5U, pages);
+   const unsigned tokens = pool_pages * 64;
+@@ -230,7 +270,7 @@
+   blockDim.x=threads; gridDim.x=blocks;
+   for (unsigned method = first_method; method < last_method; ++method) {
+     for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+-    if (method==12) host_rows_model(a, wait_reads, wait_writes);
++    if (method==12) host_rows_model(a, wait_reads, wait_writes, wait_inputs, sync_inputs);
+     else if (method==11) tma_model(a);
+     else if (method==3) shared_model<0, 0>(a);
+     else if (method==2) shared_dispatch_model(a);
+@@ -249,8 +289,28 @@
+       require(s[i]==(i<GUARD || i>=s.size()-GUARD ? uint16_t(0x5aa5) : word(kv,l,i-GUARD)),"source mutated");
+   }
+ }
+-int main(int argc, char**) {
++int main(int argc, char** argv) {
+   unsigned cases=0;
++  if (argc > 1 && std::string(argv[1]) == "--warp-input") {
++    for (auto shape : std::vector<std::array<unsigned,3>>{
++        {16,256,4},{16,1024,4},{32,256,8}})
++      for (unsigned mode=0; mode<3; ++mode) {
++        check(shape[0],shape[1],shape[2],mode,64,32,12,13); ++cases;
++      }
++    for (unsigned layers : {16U,64U}) for (unsigned width : {512U,2048U})
++      for (unsigned pages : {1U,3U,8U}) for (unsigned mode=0; mode<3; ++mode) {
++        check(layers,width,pages,mode,64,32,12,13); ++cases;
++      }
++    for (unsigned missing=0; missing<4; ++missing) {
++      bool rejected=false;
++      try {
++        check(16,256,4,2,64,32,12,13,missing!=0,missing!=1,missing!=2,missing!=3);
++      } catch (const std::runtime_error&) { rejected=true; }
++      require(rejected, "missing warp/input/output synchronization escaped the model");
++    }
++    std::cout << "Passed " << cases << " warp-input byte scenarios and four negative controls.\n";
++    return 0;
++  }
+   if (argc > 1) {
+     // Full-sized data for all 15 large regression cases, one case at a time.
+     // Only the newly submitted kernel runs; no CUDA timing is inferred.
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_attainable_target.py b/tasks/hicache-page-writeback/solution/author_checks/test_attainable_target.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_attainable_target.py
+@@ -0,0 +1,67 @@
++"""Reject noisy/overlapping evidence instead of inventing a numeric target."""
++from pathlib import Path
++import math
++import sys
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "solution/qualification"))
++from official_evidence import compare
++
++
++def report(values, cases=None):
++    return {
++        'protocol_sha256': 'same', 'baseline_sha256': 'same',
++        'evaluations': [{'speedup': value,
++                         'per_case': (cases[i] if cases is not None else {'case': value})}
++                        for i, value in enumerate(values)],
++    }
++
++
++class AttainableTarget(unittest.TestCase):
++    def test_target_is_achieved_by_all_references_and_is_not_a_preset_number(self):
++        reference = [1.06342, 1.0635, 1.064, 1.0645, 1.065, 1.0651]
++        result = compare(report([1.0001]*6), report([1.02]*6), report(reference))
++        proposal = result['target_proposal']
++        self.assertTrue(proposal['supported'])
++        self.assertEqual(proposal['target_speedup'], 1.0634)
++        self.assertLessEqual(proposal['target_speedup'], min(reference))
++        self.assertGreater(proposal['target_speedup'], 1.02 + proposal['required_separation_margin'])
++
++    def test_overlapping_control_and_reference_ranges_have_no_target(self):
++        proposal = compare(report([1.]*6), report([1.02,1.04]*3),
++                           report([1.03,1.05]*3))['target_proposal']
++        self.assertFalse(proposal['supported'])
++        self.assertIsNone(proposal['target_speedup'])
++
++    def test_host_spread_cannot_be_used_as_optimization_headroom(self):
++        proposal = compare(report([1.]*6), report([1.02]*6),
++                           report([1.04,1.041,1.042,1.043,1.044,1.06]))['target_proposal']
++        self.assertFalse(proposal['supported'])
++
++    def test_identity_noise_blocks_an_optimistic_anchor(self):
++        proposal = compare(report([1.006]*6), report([1.02]*6),
++                           report([1.07]*6))['target_proposal']
++        self.assertFalse(proposal['supported'])
++
++    def test_mixed_case_control_envelope_prevents_regression_inflating_the_gap(self):
++        identity = report([1.]*6, [{'a': 1., 'b': 1.}]*6)
++        vector = report([1.]*6, [{'a': 1.10, 'b': .90}]*3 + [{'a': .90, 'b': 1.10}]*3)
++        reference = report([1.05]*6, [{'a': 1.05, 'b': 1.05}]*6)
++        proposal = compare(identity, vector, reference)['target_proposal']
++        self.assertAlmostEqual(proposal['best_baseline_or_vector_case_envelope'], 1.10)
++        self.assertFalse(proposal['supported'])
++
++    def test_opposite_identity_case_biases_cannot_cancel_into_a_supported_target(self):
++        identity = report([math.sqrt(1.02 * .98)]*6, [{'a': 1.02, 'b': .98}]*6)
++        vector = report([1.01]*6, [{'a': 1.01, 'b': 1.01}]*6)
++        reference = report([1.10]*6, [{'a': 1.10, 'b': 1.10}]*6)
++        proposal = compare(identity, vector, reference)['target_proposal']
++        self.assertTrue(proposal['identity_aggregates_within_point_three_percent'])
++        self.assertFalse(proposal['identity_cases_within_one_percent'])
++        self.assertFalse(proposal['supported'])
++        self.assertIsNone(proposal['target_speedup'])
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+@@ -49,8 +49,9 @@
+         settings = json.loads((TASK / "environment/workspace/runtime/settings.json").read_text())
+         self.assertEqual(pair_count(settings, 1 << 20), 192)
+         self.assertEqual(pair_count(settings, 4 << 20), 192)
+-        self.assertEqual(pair_count(settings, 16 << 20), 48)
+-        self.assertEqual(pair_count(settings, 32 << 20), 48)
++        self.assertEqual(pair_count(settings, 16 << 20), 192)
++        self.assertEqual(pair_count(settings, 32 << 20), 192)
++        self.assertEqual(pair_count(settings, (32 << 20) + 1), 12)
+         self.assertEqual(pair_count(settings, 128 << 20), 12)
+         self.assertEqual(pair_count(settings, 1 << 30, True), 6)
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_bulk.py b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_bulk.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_bulk.py
+@@ -0,0 +1,112 @@
++"""CPU bulk work must finish before timing and retain every byte check."""
++import os
++from pathlib import Path
++import sys
++import threading
++import unittest
++from unittest import mock
++
++import numpy as np
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / 'environment/workspace/runtime'))
++import evaluate
++from cpu_bulk import BulkCPU, bulk_cpus
++from transport import BulkTransport
++
++
++class BulkChecks(unittest.TestCase):
++    def pool(self):
++        pool = BulkCPU(sorted(os.sched_getaffinity(0))[:2])
++        self.addCleanup(pool.close)
++        return pool
++
++    def test_core_selection_excludes_timing_cores_and_their_siblings(self):
++        with mock.patch('cpu_bulk.core_key', side_effect=lambda cpu: cpu // 2):
++            self.assertEqual(bulk_cpus(range(16), (0, 2)), [4, 6, 8, 10])
++            self.assertEqual(bulk_cpus(range(4), (0, 2)), [])
++            self.assertEqual(bulk_cpus(range(16), (0, 2), 0), [])
++
++    def test_copy_refreshes_same_fixture_and_preserves_guards(self):
++        pool = self.pool()
++        arrays = [np.arange(4096, dtype=np.uint16) + i for i in range(4)]
++        fixture = mock.Mock(sources=arrays[:2], initial=arrays[2:])
++        transport = BulkTransport(arrays[0].nbytes)
++        self.addCleanup(transport.close)
++        transport.bulk = pool
++        for delta in (0, 17):
++            arrays[3][:] += delta
++            transport.load(fixture)
++            actual = np.frombuffer(transport.input, dtype=np.uint16).copy()
++            np.testing.assert_array_equal(actual, np.concatenate(arrays))
++            pool.assert_idle()
++        destination = np.full(4098, 0xabcd, dtype=np.uint16)
++        pool.copy_ranges([(destination.ctypes.data + 2, arrays[0].ctypes.data, arrays[0].nbytes)])
++        np.testing.assert_array_equal(destination[1:-1], arrays[0])
++        self.assertEqual((destination[0], destination[-1]), (0xabcd, 0xabcd))
++
++    def test_full_comparisons_detect_first_middle_last_and_bad_shape(self):
++        pool = self.pool()
++        expected = [np.arange(8192, dtype=np.uint16) + i for i in range(4)]
++        for pair in range(4):
++            for position in (0, 4096, 8191):
++                actual = [array.copy() for array in expected]
++                actual[pair][position] ^= np.uint16(1)
++                self.assertEqual(pool.equal_pairs(zip(actual, expected)),
++                                 [i != pair for i in range(4)])
++        with self.assertRaises(ValueError):
++            pool.equal_pairs([(expected[0][::2], expected[0])])
++        pool.assert_idle()
++        self.assertEqual(pool.equal_pairs(zip(expected, expected)), [True] * 4)
++
++    def test_exception_joins_other_checks_before_releasing_buffers(self):
++        pool = self.pool()
++        entered, release, finished = threading.Event(), threading.Event(), threading.Event()
++        errors = []
++        def operation(value):
++            if value == 0:
++                raise ValueError('deliberate check failure')
++            entered.set()
++            if not release.wait(5):
++                raise RuntimeError('test release missing')
++            finished.set()
++        def run():
++            try:
++                pool._run(operation, [0, 1])
++            except Exception as error:
++                errors.append(error)
++        runner = threading.Thread(target=run)
++        runner.start()
++        try:
++            self.assertTrue(entered.wait(5))
++            self.assertTrue(runner.is_alive())
++            with self.assertRaises(RuntimeError):
++                pool.assert_idle()
++            worker = object.__new__(evaluate.Worker)
++            worker.bulk = pool
++            worker.send = mock.Mock()
++            with self.assertRaisesRegex(RuntimeError, 'overlaps'):
++                worker.timed_protocol(b'RUN\n', True)
++            worker.send.assert_not_called()
++        finally:
++            release.set()
++            runner.join(5)
++        self.assertFalse(runner.is_alive())
++        self.assertTrue(finished.is_set())
++        self.assertEqual(len(errors), 1)
++        self.assertIsInstance(errors[0], ValueError)
++        pool.assert_idle()
++
++    def test_serial_fallback_keeps_all_checks(self):
++        pool = BulkCPU([])
++        self.addCleanup(pool.close)
++        a = np.arange(1024, dtype=np.uint16)
++        b = a.copy()
++        b[-1] ^= np.uint16(1)
++        self.assertEqual(pool.equal_pairs([(a, a), (a, b)]), [True, False])
++        self.assertEqual(pool.diagnostics()['workers'], 0)
++        pool.assert_idle()
++
++
++if __name__ == '__main__':
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_cpu_contract.py
+@@ -179,6 +179,20 @@
+ 
+ @unittest.skipUnless(importlib.util.find_spec("numpy"), "NumPy required for oracle checks")
+ class Oracle(unittest.TestCase):
++    def test_poison_does_not_encode_answer_as_bitwise_inverse(self):
++        import numpy as np
++        from fixtures import make_fixture
++        for kind in ("boundary", "contiguous", "permuted", "scattered"):
++            fixture = make_fixture(2, 8, 3, kind, 192, 0)
++            for kv in range(2):
++                for dst in fixture.dst_pages:
++                    dst = int(dst)
++                    poison = fixture.initial[kv][dst * 64:(dst + 1) * 64]
++                    answer = fixture.expected_page(kv, dst)
++                    self.assertTrue(np.all(poison != answer))
++                    self.assertFalse(np.array_equal(np.bitwise_not(poison), answer))
++                    self.assertGreater(np.unique(np.bitwise_xor(poison, answer)).size, 256)
++
+     def test_selected_poison_differs_word_for_word_and_oracle_is_indexed_copy(self):
+         import numpy as np
+         from fixtures import make_fixture
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -0,0 +1,105 @@
++"""Regression checks for the proposed ordering and preparation correction."""
++import importlib.util
++from pathlib import Path
++import sys
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
++import evaluate
++from timing_order import balanced_orders
++from timing_stats import summarize_pairs, protocol_receipt
++
++
++class BalancedPreparation(unittest.TestCase):
++    def test_both_calls_refresh_transport_before_worker_preparation(self):
++        operations = []
++        class Fixture:
++            @property
++            def expected(self):
++                operations.append("private-oracle")
++            src_pages = b"source"
++            dst_pages = b"destination"
++        class Transport:
++            def load(self, fixture):
++                operations.append("transport")
++        worker = object.__new__(evaluate.Worker)
++        worker.loaded_fixture = None
++        worker.transport = Transport()
++        worker.send = lambda value: operations.append("worker-request")
++        worker.line = lambda: b"PREPARED\n"
++        fixture = Fixture()
++        worker.prepare(fixture)
++        first = list(operations)
++        operations.clear()
++        worker.prepare(fixture)
++        self.assertEqual(first, operations)
++        self.assertEqual(operations[:2], ["private-oracle", "transport"])
++
++
++class PredeclaredOrder(unittest.TestCase):
++    def test_medium_identity_uses_the_same_fixed_192_pairs_and_full_checks(self):
++        import json
++        import tempfile
++        from unittest import mock
++        import fixtures
++        worker = mock.Mock(device="CPU-ONLY-MOCK")
++        worker.timed_call.return_value = .001
++        worker.inspect.return_value = {}
++        worker.diagnostics.return_value = {}
++        settings = json.loads((TASK/"environment/workspace/runtime/settings.json").read_text())
++        report = {"stability_mapping_bucket": "CPU-ONLY"}
++        with tempfile.TemporaryDirectory() as directory:
++            with mock.patch.object(evaluate, "REPORTS", Path(directory)), \
++                 mock.patch.object(evaluate, "Worker", return_value=worker) as factory, \
++                 mock.patch.object(fixtures, "make_fixture", return_value=object()):
++                evaluate.run_identity_stability(32, 256, 8, "TRUSTED", {}, Path(directory),
++                                                settings, 123., report, "before")
++        self.assertEqual(factory.call_args.args[2:4], ("TRUSTED", "TRUSTED"))
++        self.assertEqual(len(report["stability_controls"][0]["pairs"]), 192)
++        self.assertEqual(worker.prepare.call_count, 388)
++        self.assertEqual(worker.inspect.call_count, 388)
++        self.assertEqual(settings["medium_pairs"], settings["small_pairs"])
++        self.assertEqual(settings["pairs"], 12)
++
++    def test_balanced_in_each_block_and_for_complete_run(self):
++        for count in (0, 2, 6, 12, 48, 192):
++            for seed in range(100):
++                orders = balanced_orders(count, [seed, "fixed geometry"])
++                self.assertEqual(len(orders), count)
++                self.assertEqual(sum(o[0] == 0 for o in orders), count // 2)
++                for start in range(0, count, 4):
++                    block = orders[start:start+4]
++                    self.assertEqual(sum(o[0] == 0 for o in block), len(block) // 2)
++                self.assertTrue(all(set(o) == {0, 1} for o in orders))
++
++    def test_reproducible_without_a_timing_or_submission_argument(self):
++        self.assertEqual(balanced_orders(192, [1, 2, "timed"]),
++                         balanced_orders(192, [1, 2, "timed"]))
++        self.assertGreater(len({tuple(balanced_orders(48, [seed])) for seed in range(20)}), 10)
++
++    def test_single_correctness_pair_requires_explicit_permission(self):
++        for value in (-2, 1, 3, True, 1.0):
++            with self.assertRaises(ValueError):
++                balanced_orders(value, "key")
++        self.assertEqual(len(balanced_orders(1, "edge", allow_single=True)), 1)
++
++    def test_fixed_latency_ratio_and_every_observation_are_preserved(self):
++        for seed in range(100):
++            orders = balanced_orders(48, [seed])
++            pairs = [{"order": list(order), "runs": {
++                "0": {"seconds": .0015}, "1": {"seconds": .001}}} for order in orders]
++            self.assertAlmostEqual(summarize_pairs(pairs)["speedup"], 1.5)
++            self.assertEqual(len(pairs), 48)
++
++    def test_both_runtime_receipts_bind_the_new_schedule(self):
++        import json
++        paths = [TASK / "environment/workspace/runtime", TASK / "tests/runtime"]
++        receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
++        self.assertEqual(receipts[0], receipts[1])
++        self.assertIn("timing_order.py", receipts[0]["source_sha256"])
++        self.assertEqual(receipts[0]["version"], "trusted-identity-quantile-v6")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py b/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py
+@@ -0,0 +1,29 @@
++"""Check actual warp gather addresses and delayed buffer ownership on CPU."""
++from pathlib import Path
++import subprocess
++import tempfile
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++
++
++class WarpInput(unittest.TestCase):
++    def test_full_bytes_maps_guards_and_missing_waits(self):
++        with tempfile.TemporaryDirectory(prefix="hicache-warp-input-") as directory:
++            binary = Path(directory) / "warp-input"
++            build = subprocess.run([
++                "g++", "-std=c++17", "-O2", "-Wall", "-Wextra", "-Wno-unknown-pragmas",
++                "-I", str(TASK / "environment/workspace"),
++                "-I", str(TASK / "solution/comparator"),
++                "-I", str(TASK / "solution/reference"),
++                str(TASK / "solution/author_checks/direct_methods_test.cpp"), "-o", str(binary),
++            ], capture_output=True, text=True, timeout=120)
++            self.assertEqual(build.returncode, 0, build.stderr)
++            run = subprocess.run([str(binary), "--warp-input"], capture_output=True,
++                                 text=True, timeout=180)
++            self.assertEqual(run.returncode, 0, run.stderr)
++            self.assertIn("Passed 45 warp-input byte scenarios and four negative controls", run.stdout)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-identity-quantile-v4":
++            if protocol["version"] != "trusted-identity-quantile-v6":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+@@ -135,6 +135,39 @@
+         max(1., max(r['per_case'][key] for r in identity['evaluations']),
+             max(r['per_case'][key] for r in vector['evaluations'])))
+         for key in reference['evaluations'][0]['per_case']}
++    profile_spans = {name: max(series) - min(series)
++                     for name, series in zip(('identity', 'vector', 'reference'), values)}
++    keys = reference['evaluations'][0]['per_case']
++    control_envelope = math.exp(statistics.mean(math.log(max(
++        1., max(r['per_case'][key] for r in identity['evaluations']),
++        max(r['per_case'][key] for r in vector['evaluations']))) for key in keys))
++    reference_envelope = math.exp(statistics.mean(math.log(min(
++        r['per_case'][key] for r in reference['evaluations'])) for key in keys))
++    # Author-side evidence only: no target or reward configuration is changed.
++    # Use the worst per-case reference and the best baseline/vector envelope,
++    # so a poor vector result on one workload cannot manufacture headroom.
++    margin = max(10 * noise, 3 * max(profile_spans.values()))
++    attainable = math.floor(reference_envelope * 10000) / 10000
++    identity_cases_within_bound = all(abs(value - 1) <= .01
++        for row in identity['evaluations'] for value in row['per_case'].values())
++    identity_aggregate_within_bound = all(abs(value - 1) <= .003 for value in values[0])
++    identity_within_bounds = identity_cases_within_bound and identity_aggregate_within_bound
++    target_supported = identity_within_bounds and attainable > control_envelope + margin
++    target_proposal = {
++        'author_diagnostic_only': True,
++        'supported': target_supported,
++        'target_speedup': attainable if target_supported else None,
++        'best_baseline_or_vector_case_envelope': control_envelope,
++        'worst_reference_case_envelope': reference_envelope,
++        'required_separation_margin': margin,
++        'identity_cases_within_one_percent': identity_cases_within_bound,
++        'identity_aggregates_within_point_three_percent': identity_aggregate_within_bound,
++        'profile_spans': profile_spans,
++        'basis': 'A rounded-down speedup achieved by every recorded reference evaluation; '
++                'above the best per-case control envelope by at least ten times identity '
++                'deviation and three times each profile range. Not a grading rule or '
++                'review approval. Calibration still determines the final target.',
++    }
+     return {"identity": identity, "vector": vector, "reference": reference,
+             "per_case_host_spreads": spreads,
+             "per_case_reference_min_minus_best_baseline_or_vector_max": conservative_case_gaps,
+@@ -142,6 +175,7 @@
+             "reference_min_minus_best_baseline_or_vector_max": separation,
+             "gap_exceeds_ten_times_identity_deviation": separation > 10 * noise,
+             "reference_geomean": math.exp(statistics.mean(math.log(s) for s in values[2])),
++            "target_proposal": target_proposal,
+             "note": "Actual official rewards are retained, not recalculated. "
+                     "Inspect all host and case spreads before anchor selection; this is not review approval."}
+ 
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -1,4 +1,40 @@
+ # Proposed host-row bulk-transfer implementation
++
++## Current warp-input producer
++
++For requests of one through eight pages with a complete producer warp and
++fixed layer ownership, all 32 lanes gather source vectors through `cp.async`.
++Layer bases, vector widths and loop bounds are specialized before traversal.
++Two 4 KiB input groups form one 8 KiB tile; two tiles are prefetched into the
++existing three-buffer ring. Each lane waits for its own input groups and
++publishes shared-memory writes before the leader submits one TMA host store.
++The leader's bulk source-read wait is followed by a warp barrier before any
++producer refills the released buffer. The final full bulk wait still completes
++every host write. Larger requests retain the prior TMA input producer; they do
++not use the baseline as a fallback. Generic dimensions and launch shapes retain
++the existing host-row implementation.
++
++This operand-specific choice addresses the setup cost of many small source
++segments while retaining a contiguous bulk output. The H100 characterization
++paper linked below studies cases where small-transfer TMA overhead is not
++amortized. FlashInfer also implements warp-issued asynchronous input copies.
++Those results motivate this implementation; they are not measured speedups for
++this write-back operation. The fixed public-size policy covers every mapping
++mode and intermediate request size, without selecting measured winners.
++
++The compiled reference uses 48 registers, 24,600 bytes of shared memory, zero
++stack and zero spills. The unchanged upstream kernel's machine-code hash is
++identical. CPU byte models cover all nine small proposal cases, additional
++widths and page counts, duplicate sources, guards and delayed buffer ownership.
++They reject missing input waits, warp publication, output-read waits and final
++write waits. These checks do not establish GPU ordering or performance.
++
++Published `1ff00883` used the previous input producer and v4 timing. Its four
++completed evaluations have geometric-mean speedup 1.0272552261x; validation 3
++stopped after thirteen cases in an independent identity control, and test 3 did
++not start. The collection failed. None of those timings measures this producer.
++
++## Earlier source history
+ 
+ Collection 41195074213 measured predecessor source 3aed330: four full evaluations
+ completed and two stopped in baseline-only controls. The three completed Gen5
+@@ -40,8 +76,8 @@
+ plan. Other grids and partial layer groups keep the generic host-row path.
+ No large case falls back to the baseline. Source-table reads drop from 8,192
+ to 1,024 for 4 MiB, and from 524,288 to 512 for 1 GiB; these are operation counts,
+-not speedups. Native SM90 compilation uses 39 registers, 24,600 bytes of shared
+-memory, no stack and no spills.
++not speedups. That source used 39 registers and 24,600 bytes of shared memory;
++the current combined kernel uses 48 registers, with no stack or spills.
+ 
+ The ABI's full-page token ordering permits caching each current request page's
+ source and destination starting indices. The token offset within that page is
+@@ -57,9 +93,10 @@
+ read from shared memory before that buffer is refilled. It does not wait for
+ the corresponding host write. The final full wait completes every host write.
+ This decouples input prefetch from remote-write completion without releasing
+-output early. Per-buffer transaction barriers retain phase,
+-and all output groups complete before exit. Only the issuing thread operates
+-the pipeline; a CTA-wide transpose barrier is unnecessary.
++output early. Per-buffer transaction barriers retain phase in the bulk-input
++path, and all output groups complete before exit. Its single input producer
++needs no cooperative transpose barrier. The warp-input path instead requires
++the per-lane waits and warp barriers described above.
+ 
+ The plan uses 64 blocks of 32 threads for one through eight pages and 128 blocks
+ of 32 threads otherwise. The proposed algorithm handles every original geometry
+@@ -82,10 +119,25 @@
+ 
+ The accepted neutral wake remains unchanged. Independent trusted-baseline
+ controls bracket each measured geometry; the new timing-protocol receipt is
+-`trusted-identity-quantile-v4`. Fixed counts are 192 pairs at up to 4 MiB,
+-48 at up to 32 MiB and 12 above 32 MiB for both measurements and trusted controls.
+-These counts address the wide baseline-only uncertainty observed with twelve
+-pairs; they are not selected from candidate results. The 1% case and 0.3% aggregate
++`trusted-identity-quantile-v6`. Fixed counts are 192 pairs at up to 32 MiB
++and 12 above 32 MiB for both measurements and trusted controls. Each measured
++four-pair block contains two occurrences of each first module in a seeded random
++order. Both modules refresh the CPU input transport after private references
++are materialized. Counts and ordering are fixed before measurements; the
++medium-case increase is based on baseline-only uncertainty, not candidate gains.
++CPU input refresh and all four full source/destination byte comparisons may use
++up to four separate allowed physical cores, excluding both timing cores and
++their siblings. All CPU tasks join before the next ARM handshake; timing refuses
++to begin while any bulk CPU operation is active. Systems without spare cores
++use the same operations serially. This reduces off-clock preparation overhead
++without changing the timed work, bytes checked, or the 7,000-second budget.
++
++Selected destination words retain independent random initial values, with only
++accidental answer matches resampled. The previous answer-XOR poison encoded an
++invertible answer in the worker's destination; it is not retained. A CPU negative
++control confirms that destination inversion cannot produce the required copy.
++The existing one-word-per-page no-copy negative control remains mandatory.
++The 1% case and 0.3% aggregate
+ bounds, 1.5x slow-call factor and 20% second-mode limit are unchanged.
+ Either sign of excessive identity bias or a sustained second latency mode
+ refuses the entire environment. Per-call dispersion remains diagnostic. Controls never load
+@@ -97,6 +149,18 @@
+ case or trial is removed because its timing or achieved speedup is unfavorable.
+ The metric, correctness oracle, target and original baseline are unchanged.
+ Earlier protocol results cannot qualify this proposed protocol.
++
++## Attainable-target evidence
++
++The author evidence reader requires six valid representative evaluations for
++each identity/vector/reference collection, at least three GPUs each and an
++identical timing receipt. It reports a proposed engineering target only when
++the worst per-case reference envelope exceeds the best baseline/vector envelope
++by ten times observed identity deviation and three times each profile's range.
++The proposal rounds the achieved reference envelope down. It neither edits the
++task target nor changes reward, validity or host-admission rules. If evidence
++overlaps, it emits no proposed target. Project calibration still determines the
++final target; an arbitrary 1.10 is not treated as demonstrated attainability.
+ 
+ ## Engineering references
+ 
+@@ -112,3 +176,10 @@
+ article's warp-shuffle stencil or assume the article's measured gains apply.
+ This is an independent byte-copy implementation, with no arithmetic conversion,
+ compression, skipped output, additional host ABI or change to the oracle.
++
++The independent warp-input implementation also follows the instruction semantics
++illustrated in [FlashInfer's async-copy wrappers](https://github.com/flashinfer-ai/flashinfer/blob/main/include/flashinfer/cp_async.cuh).
++The operand-selection rationale is informed by
++[When and Why to Use TMA](https://arxiv.org/abs/2610.34907), a Hopper
++characterization study. Neither framework code nor the paper supplies a claimed
++performance result for this task.
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -1,7 +1,10 @@
+ ## Submitted solution
+ 
+-Proposed one-token host-row gather using three 8 KiB shared buffers. Bulk source
+-segments arrive directly in final layer order and one bulk write emits a tile.
++One-token host-row gather using three 8 KiB shared buffers. For requests of one
++through eight pages, a complete warp gathers source segments with `cp.async`
++directly into final layer order. Larger requests keep the TMA input producer.
++One TMA bulk write emits each tile. Per-lane input waits, cross-proxy publication
++and warp synchronization make the gathered data available to the output leader.
+ Buffer reuse waits for the preceding bulk source read; a full wait at exit
+ completes every host write. This lets input prefetch overlap pending host stores.
+ Fixed layer/KV ownership lets each CTA load its immutable layer addresses once
+@@ -14,11 +17,12 @@
+ 
+ ## Experiments
+ 
+-The read-completion and metadata-reuse changes have no GPU result. Their predecessor at 3aed330 completed
+-four full evaluations, with two more stopped by baseline-only controls; the
+-three completed Gen5 evaluations had geometric-mean speedup 1.02537301x.
+-Those results do not measure this change or establish an advantage over the
+-fixed vector control under the same protocol. The previously
++The warp-input change has no GPU result. Published 1ff00883 completed four
++evaluations with geometric-mean speedup 1.0272552261x, then validation 3 stopped
++in a baseline-only control and test 3 did not start. That collection failed.
++Those results do not measure this producer or the current v6 measurement
++protocol, and do not establish an advantage over the fixed vector control.
++The previously
+ measured 52e84ae9 source and its actual results are preserved separately under
+ `measured_52e84ae9/`; its 1.02204015x aggregate does not describe this source.
+ CPU byte/lifetime models and SM90 compilation are only local checks. Reproduce
+diff --git a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+--- a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
++++ b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+@@ -94,6 +94,17 @@
+   return a.layers % group == 0 && blocks % (2 * (a.layers / group)) == 0;
+ }
+ 
++// Small requests amortize little of the per-layer bulk-load setup. Their
++// producer is a complete warp; the existing bulk host-store path is shared.
++// This policy depends only on public dimensions, never on measured timings.
++__device__ __forceinline__ bool warp_gather_enabled(WritebackArgs a,
++                                                    unsigned blocks, unsigned threads) {
++  return a.pages > 0 && a.pages <= 8 && threads >= 32 &&
++      fixed_layer_owner(a, blocks) &&
++      (a.width == 256 || a.width == 512 || a.width == 1024 ||
++       a.width == 2048 || a.width == 4096);
++}
++
+ template<unsigned GROUP>
+ __device__ __forceinline__ LayerBases<GROUP> load_layer_bases(WritebackArgs a, Tile first) {
+   LayerBases<GROUP> result;
+@@ -111,6 +122,36 @@
+ }
+ __device__ __forceinline__ unsigned prefetch_slot(unsigned slot) {
+   return slot == 0 ? 2 : slot - 1;
++}
++
++template<unsigned GROUP, unsigned VECTORS>
++__device__ __forceinline__ void warp_prefetch(WritebackArgs a, Tile tile,
++                                               uint4* buffer,
++                                               const LayerBases<GROUP>& bases,
++                                               TokenPage& mapping) {
++  static_assert(VECTORS % 32 == 0, "A warp must cover complete vector stripes");
++  static_assert(GROUP * VECTORS == TILE_VECTORS, "The producer fills one full tile");
++  const size_t offset = cached_token_index(a.src_indices, tile.token, mapping) * VECTORS;
++#pragma unroll
++  for (unsigned layer = 0; layer < GROUP; ++layer) {
++#pragma unroll
++    for (unsigned stripe = 0; stripe < VECTORS / 32; ++stripe) {
++      const unsigned column = stripe * 32 + threadIdx.x;
++      auto* output = buffer + layer * VECTORS + column;
++      const auto* input = bases.value[layer] + offset + column;
++#if defined(__CUDA_ARCH__)
++      const unsigned address = static_cast<unsigned>(__cvta_generic_to_shared(output));
++      asm volatile("cp.async.cg.shared.global [%0], [%1], 16;" ::
++                   "r"(address), "l"(input) : "memory");
++      // Eight 16-byte operations per lane form a 4 KiB warp group. Each
++      // 8 KiB tile has two groups; at most two tiles are prefetched.
++      if ((layer * (VECTORS / 32) + stripe + 1) % 8 == 0)
++        asm volatile("cp.async.commit_group;" ::: "memory");
++#else
++      *output = *input;
++#endif
++    }
++  }
+ }
+ 
+ #if defined(__CUDA_ARCH__)
+@@ -176,6 +217,53 @@
+   flush_to(t, buffer, destination(a, t));
+ }
+ 
++template<unsigned GROUP, unsigned VECTORS>
++__device__ __forceinline__ void run_warp_cached(WritebackArgs a,
++                                                 uint4 (*buffer)[TILE_VECTORS]) {
++  Tile tile = decode(a, blockIdx.x);
++  const unsigned first_token = tile.token;
++  const unsigned stride = gridDim.x / (2 * (a.layers / GROUP));
++  const unsigned end = a.pages * 64;
++  const auto bases = load_layer_bases<GROUP>(a, tile);
++  TokenPage source_page, destination_page;
++  auto* output = reinterpret_cast<uint4*>(tile.kv ? a.dst_v : a.dst_k);
++  for (unsigned slot = 0; slot < 2; ++slot) {
++    tile.token = first_token + slot * stride;
++    if (tile.token < end)
++      warp_prefetch<GROUP, VECTORS>(a, tile, buffer[slot], bases, source_page);
++  }
++  unsigned slot = 0;
++  for (unsigned token = first_token; token < end; token += stride) {
++    tile.token = token;
++    // Each future tile accounts for two committed input groups per lane.
++    if (token + stride < end)
++      asm volatile("cp.async.wait_group 2;" ::: "memory");
++    else
++      asm volatile("cp.async.wait_group 0;" ::: "memory");
++    // Every producer publishes its completed shared writes before lane zero
++    // submits the bulk store. A leader-only input wait would be insufficient.
++    asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
++    __syncwarp();
++    if (threadIdx.x == 0) {
++      const size_t destination_token = cached_token_index(a.dst_indices, token, destination_page);
++      flush_to(tile, buffer[slot], output +
++          (destination_token * a.layers + tile.layer) * VECTORS);
++      asm volatile("cp.async.bulk.wait_group.read 1;" ::: "memory");
++    }
++    // The leader's read-completion wait releases the older output buffer to
++    // ALL input producers. Host-write completion remains a separate final wait.
++    __syncwarp();
++    const unsigned next = token + 2 * stride;
++    if (next < end) {
++      tile.token = next;
++      warp_prefetch<GROUP, VECTORS>(a, tile, buffer[prefetch_slot(slot)], bases, source_page);
++    }
++    slot = next_slot(slot);
++  }
++  if (threadIdx.x == 0)
++    asm volatile("cp.async.bulk.wait_group 0;" ::: "memory");
++}
++
+ template<unsigned GROUP>
+ __device__ __forceinline__ void run_cached(WritebackArgs a,
+                                             uint4 (*buffer)[TILE_VECTORS],
+@@ -233,12 +321,23 @@
+     }
+     return;
+   }
+-  // Only the DMA leader uses shared memory; no cooperative transpose remains.
+-  if (threadIdx.x != 0) return;
+   const unsigned count = tile_count(a);
+   if (blockIdx.x >= count) return;
+   __shared__ __align__(16) uint4 buffer[BUFFER_COUNT][TILE_VECTORS];
+   __shared__ __align__(8) unsigned long long barrier[BUFFER_COUNT];
++  if (warp_gather_enabled(a, gridDim.x, blockDim.x)) {
++    if (threadIdx.x >= 32) return;
++    switch (a.width) {
++      case 256: run_warp_cached<16, 32>(a, buffer); break;
++      case 512: run_warp_cached<8, 64>(a, buffer); break;
++      case 1024: run_warp_cached<4, 128>(a, buffer); break;
++      case 2048: run_warp_cached<2, 256>(a, buffer); break;
++      case 4096: run_warp_cached<1, 512>(a, buffer); break;
++    }
++    return;
++  }
++  // Transfer-heavy and generic requests retain the existing TMA producer.
++  if (threadIdx.x != 0) return;
+   for (unsigned slot = 0; slot < BUFFER_COUNT; ++slot)
+     asm volatile("mbarrier.init.shared::cta.b64 [%0], 1;" ::
+                  "r"(shared_address(barrier + slot)) : "memory");
+diff --git a/tasks/hicache-page-writeback/task.toml b/tasks/hicache-page-writeback/task.toml
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -24,17 +24,17 @@
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean over 24 proposal-suite order-balanced trimmed-log paired complete-call ratios; every proposal case has equal weight."
++description = "Geometric mean over 24 proposal-suite ratios of fixed 25th-percentile complete-call latencies over balanced orders; every proposal case has equal weight."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+ name = "latency_ms"
+-description = "Arithmetic mean of median candidate complete-call latencies over the 24 primary proposal cases."
++description = "Arithmetic mean of 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
+ direction = "lower_better"
+ 
+ [[metadata.metrics]]
+ name = "payload_gbps"
+-description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by median candidate complete-call time, in decimal GB/s."
++description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by 25th-percentile candidate complete-call time, in decimal GB/s."
+ direction = "higher_better"
+ 
+ [agent]
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -134,8 +134,10 @@
+ four correctness edge cases. All 24 performance cases, including the fifteen
+ large transfers, contribute equally to the aggregate. There is no advisory-only
+ subset. Each has two checked warm-up pairs. Fixed timed-pair counts are 192
+-at up to 4 MiB, 48 at up to 32 MiB, and twelve above 32 MiB, split equally
+-between execution orders. Counts depend only on payload size, never results.
++at up to 32 MiB and twelve above 32 MiB. Each measured block of four pairs has
++two occurrences of each first module in a seeded random order. Counts and
++orders are fixed before measurement, independently of results. Both modules
++refresh the CPU input transport after private references are materialized.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+ The case statistic is the ratio of the baseline and submission's fixed 25th
+ percentile of complete-call latency, using equal counts for both execution orders.
+@@ -180,3 +182,10 @@
+ The ordinary candidate timing, correctness oracle and equal case weights remain
+ unchanged. This guard detects fixed types of instability; its presence is not
+ device-performance evidence or proof of optimization headroom.
++
++CPU input refresh and complete source/destination byte checks finish before
++the next timed call. They may run on up to four other allowed physical cores;
++the timing processes and their sibling threads are excluded. Without spare
++cores these checks run serially. Selected destination words start from
++independent random non-answer values, without an invertible encoding of source
++values. Every timed result still receives the same full byte checks.
+diff --git a/tasks/hicache-page-writeback/tests/runtime/cpu_bulk.py b/tasks/hicache-page-writeback/tests/runtime/cpu_bulk.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/cpu_bulk.py
+@@ -0,0 +1,87 @@
++"""Synchronous CPU bulk work on cores separate from the timed processes."""
++import ctypes
++import os
++from concurrent.futures import ThreadPoolExecutor, wait
++
++from bytecheck import equal
++from cpu_placement import core_key
++
++
++def bulk_cpus(available, timing_cpus, maximum=4):
++    if maximum <= 0:
++        return []
++    used = {core_key(cpu) for cpu in timing_cpus}
++    result = []
++    for cpu in sorted(available):
++        key = core_key(cpu)
++        if key not in used:
++            result.append(cpu)
++            used.add(key)
++            if len(result) == maximum:
++                break
++    return result
++
++
++def _copy(operation):
++    destination, source, size = operation
++    ctypes.memmove(destination, source, size)
++
++
++def _equal(operation):
++    return equal(*operation)
++
++
++class BulkCPU:
++    def __init__(self, cpus):
++        self.cpus = tuple(cpus)
++        self.pending = []
++        self.running = False
++        self.affinity_errors = []
++        self.pool = None
++        if self.cpus:
++            assignments = iter(self.cpus)
++
++            def initialize():
++                cpu = next(assignments)
++                try:
++                    os.sched_setaffinity(0, {cpu})
++                except OSError as error:
++                    # Correctness does not depend on optional setup affinity.
++                    # No task result or host admission is selected by this.
++                    self.affinity_errors.append({'cpu': cpu, 'errno': error.errno})
++
++            self.pool = ThreadPoolExecutor(max_workers=len(self.cpus), initializer=initialize)
++
++    def _run(self, function, operations):
++        self.assert_idle()
++        self.running = True
++        try:
++            if self.pool is None:
++                return [function(operation) for operation in operations]
++            for operation in operations:
++                self.pending.append(self.pool.submit(function, operation))
++            return [future.result() for future in self.pending]
++        finally:
++            # Even a failed check must join all reads before buffers are reused.
++            wait(self.pending)
++            self.pending = []
++            self.running = False
++
++    def copy_ranges(self, operations):
++        self._run(_copy, operations)
++
++    def equal_pairs(self, operations):
++        return self._run(_equal, operations)
++
++    def assert_idle(self):
++        if self.running:
++            raise RuntimeError('CPU preparation/inspection overlaps the timed operation')
++
++    def diagnostics(self):
++        return {'cpus': list(self.cpus), 'workers': len(self.cpus),
++                'affinity_errors': self.affinity_errors, 'synchronous': True}
++
++    def close(self):
++        if self.pool is not None:
++            self.pool.shutdown(wait=True)
++            self.pool = None
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -28,6 +28,7 @@
+ from plan import InvalidSubmission, read_submission, select, summary_diagnostics
+ from transport import BulkTransport
+ from cpu_placement import choose, core_key
++from cpu_bulk import BulkCPU, bulk_cpus
+ 
+ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parent
+@@ -208,6 +209,7 @@
+         self.original_affinity = None
+         self.timing_placement = None
+         self.transport = None
++        self.bulk = None
+         self.loaded_fixture = None
+         self.execution_budget = {"started": time.monotonic(), "candidate_seconds": 0.0}
+         self.stderr_path = directory / f"worker-{l}-{d}.log"
+@@ -231,7 +233,8 @@
+             self.device = ready.decode().strip()
+             if settings.get("timing_mode", "armed") == "armed":
+                 original = os.sched_getaffinity(0)
+-                supervisor_cpu, worker_cpu = choose(original, os.sched_getaffinity(self.process.pid))
++                worker_available = os.sched_getaffinity(self.process.pid)
++                supervisor_cpu, worker_cpu = choose(original, worker_available)
+                 self.send(f"PIN {worker_cpu}\n".encode())
+                 if self.line() != b"PINNED\n":
+                     raise EnvironmentFailure("Worker CPU placement failed")
+@@ -239,6 +242,9 @@
+                 os.sched_setaffinity(0, {supervisor_cpu})
+                 self.timing_placement = {"supervisor_cpu": supervisor_cpu, "worker_cpu": worker_cpu,
+                     "supervisor_core": core_key(supervisor_cpu), "worker_core": core_key(worker_cpu)}
++                available = original & worker_available
++                self.bulk = BulkCPU(bulk_cpus(available, (supervisor_cpu, worker_cpu)))
++                self.transport.bulk = self.bulk
+             elif settings["timing_mode"] != "blocking":
+                 raise EnvironmentFailure("Unknown trusted timing mode")
+             self.blocking_ping_seconds = []
+@@ -249,6 +255,8 @@
+             self.blocking_ping_seconds = self.blocking_ping_seconds[2:]
+             self.ping_seconds = self.ping_seconds[2:]
+         except BaseException:
++            if self.bulk:
++                self.bulk.close()
+             self.restore_affinity()
+             if hasattr(self, "process"):
+                 stop_process(self.process)
+@@ -332,11 +340,12 @@
+ 
+     def prepare(self, fixture):
+         self.candidate_phase = False
+-        if fixture is not self.loaded_fixture:
+-            self.loaded_fixture = None
+-            self.transport.load(fixture)
+-            fixture.expected  # build private references outside the timed call
+-            self.loaded_fixture = fixture
++        # Materialize private references before the identical CPU transport
++        # refresh used by BOTH modules. Neither operation is timed.
++        self.loaded_fixture = None
++        fixture.expected
++        self.transport.load(fixture)
++        self.loaded_fixture = fixture
+         self.send(f"PREPARE {len(fixture.src_pages)}\n".encode())
+         self.send(fixture.src_pages)
+         self.send(fixture.dst_pages)
+@@ -354,6 +363,9 @@
+         return self.timed_protocol(command, bool(module))
+ 
+     def timed_protocol(self, command, candidate, response=b"DONE\n", armed=None):
++        bulk = getattr(self, "bulk", None)
++        if bulk is not None:
++            bulk.assert_idle()
+         if armed is None:
+             armed = self.settings.get("timing_mode", "armed") == "armed"
+         if armed:
+@@ -415,11 +427,24 @@
+             raise InvalidSubmission("A guard, source pointer table, or index was modified")
+         snapshotted = time.monotonic()
+         offset = 0
++        comparisons = []
+         for kv in range(2):
+             actual = np.ndarray((TOKENS, self.l, self.d), dtype="<u2",
+                                 buffer=self.transport.snapshot, offset=offset)
+             offset += TOKENS * self.l * self.d * 2
+-            if not equal(actual, fixture.expected[kv]):
++            comparisons.append((actual, fixture.expected[kv]))
++        layer_bytes = TOKENS * self.d * 2
++        for kv in range(2):
++            actual = np.ndarray((self.l, TOKENS, self.d), dtype="<u2",
++                                buffer=self.transport.snapshot, offset=offset)
++            offset += self.l * layer_bytes
++            comparisons.append((actual, fixture.sources[kv]))
++        bulk = getattr(self, "bulk", None)
++        results = (bulk.equal_pairs(comparisons) if bulk is not None else
++                   [equal(actual, expected) for actual, expected in comparisons])
++        for kv in range(2):
++            actual = comparisons[kv][0]
++            if not results[kv]:
+                 # Locate failures only on the error path. Successful calls still
+                 # compare every selected and unselected destination byte.
+                 for page in range(128):
+@@ -427,12 +452,9 @@
+                                  fixture.expected[kv][page * PAGE:(page + 1) * PAGE]):
+                         raise InvalidSubmission(f"Destination mismatch: K/V={kv}, page={page}")
+                 raise InvalidSubmission(f"Destination changed during inspection: K/V={kv}")
+-        layer_bytes = TOKENS * self.d * 2
+         for kv in range(2):
+-            actual = np.ndarray((self.l, TOKENS, self.d), dtype="<u2",
+-                                buffer=self.transport.snapshot, offset=offset)
+-            offset += self.l * layer_bytes
+-            if not equal(actual, fixture.sources[kv]):
++            actual = comparisons[2 + kv][0]
++            if not results[2 + kv]:
+                 for layer in range(self.l):
+                     if not equal(actual[layer], fixture.sources[kv][layer]):
+                         raise InvalidSubmission(f"Source modified: K/V={kv}, layer={layer}")
+@@ -446,6 +468,8 @@
+                   "blocking_ipc_roundtrip_seconds": self.blocking_ping_seconds,
+                   "timing_placement": self.timing_placement,
+                   "timing_mode": self.settings.get("timing_mode", "armed")}
++        if getattr(self, "bulk", None) is not None:
++            result["cpu_bulk"] = self.bulk.diagnostics()
+         for line in self.stderr_path.read_text(errors="replace").splitlines():
+             for prefix, key in (("PLACEMENT ", "placement"), ("DESTINATION_NUMA ", "destination_numa")):
+                 if line.startswith(prefix):
+@@ -461,6 +485,8 @@
+         try:
+             stop_process(self.process)
+         finally:
++            if getattr(self, "bulk", None) is not None:
++                self.bulk.close()
+             self.restore_affinity()
+             self.process.stdin.close()
+             self.process.stdout.close()
+@@ -513,6 +539,7 @@
+     from fixtures import make_fixture
+     from stability import CONTROL_WARMUPS, summarize_identity
+     from timing_stats import pair_count
++    from timing_order import balanced_orders
+     repetitions = pair_count(settings, 2 * l * d * pages * PAGE * 2)
+     label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
+     control_directory = directory / label
+@@ -524,12 +551,15 @@
+     worker = None
+     try:
+         worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
++        order_key = [report.get("fixture_seed", 0), "identity", phase, l, d, pages]
++        orders = ([(i % 2, 1 - i % 2) for i in range(CONTROL_WARMUPS)] +
++                  balanced_orders(repetitions, order_key + ["timed"]))
+         for repetition in range(CONTROL_WARMUPS + repetitions):
+             seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
+             seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
+             fixture = make_fixture(l, d, pages, "contiguous", seed,
+                                    report["stability_mapping_bucket"])
+-            order = (0, 1) if repetition % 2 == 0 else (1, 0)
++            order = orders[repetition]
+             values = {}
+             for module in order:
+                 worker.prepare(fixture)
+@@ -654,13 +684,17 @@
+                           "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 from timing_stats import pair_count, summarize_pairs
++                from timing_order import balanced_orders
+                 repetitions = pair_count(settings, 2 * l * pages * PAGE * d * 2,
+                                          regression=record["role"] == "regression") if measured else 1
+                 warmups = settings["warmup_pairs"] if measured else 0
++                order_key = [report.get("fixture_seed", 0), l, d, pages, kind]
++                orders = ([(i % 2, 1 - i % 2) for i in range(warmups)] +
++                          balanced_orders(repetitions, order_key + ["timed"], allow_single=not measured))
+                 for repetition in range(warmups + repetitions):
+                     seed = int(rng.integers(0, 2**63))
+                     fixture = make_fixture(l, d, pages, kind, seed, suite["mapping_bucket"])
+-                    order = (0, 1) if repetition % 2 == 0 else (1, 0)
++                    order = orders[repetition]
+                     values = {}
+                     preparation = time.monotonic()
+                     for module in order:
+diff --git a/tasks/hicache-page-writeback/tests/runtime/fixtures.py b/tasks/hicache-page-writeback/tests/runtime/fixtures.py
+--- a/tasks/hicache-page-writeback/tests/runtime/fixtures.py
++++ b/tasks/hicache-page-writeback/tests/runtime/fixtures.py
+@@ -101,9 +101,16 @@
+             s, d = int(src_page) * PAGE, int(dst_page) * PAGE
+             sources[kv][0, s, :len(edges)] = edges
+             expected = sources[kv][:, s:s + PAGE, :].transpose(1, 0, 2)
+-            # EVERY selected word differs from its answer, including the word
+-            # inspected by the retained "already copied" negative control.
+-            np.bitwise_xor(expected, np.uint16(0xffff), out=initial[kv][d:d + PAGE])
++            # Retain independent random poison. Reject coincident words rather
++            # than encoding the answer through an invertible transformation.
++            # Every selected word still differs, including the word inspected
++            # by the retained "already copied" negative control.
++            poison = initial[kv][d:d + PAGE]
++            matches = poison == expected
++            while np.any(matches):
++                poison[matches] = rng.integers(0, 65536, int(np.count_nonzero(matches)),
++                                               dtype=np.uint16)
++                matches = poison == expected
+     return Fixture(sources, initial, src_pages, dst_pages)
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/tests/runtime/settings.json b/tasks/hicache-page-writeback/tests/runtime/settings.json
+--- a/tasks/hicache-page-writeback/tests/runtime/settings.json
++++ b/tasks/hicache-page-writeback/tests/runtime/settings.json
+@@ -8,7 +8,7 @@
+   "full_timeout_seconds": 7000,
+   "small_pairs": 192,
+   "small_payload_bytes": 4194304,
+-  "medium_pairs": 48,
++  "medium_pairs": 192,
+   "medium_payload_bytes": 33554432,
+   "regression_pairs": 6
+ }
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_order.py b/tasks/hicache-page-writeback/tests/runtime/timing_order.py
+new file mode 100644
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_order.py
+@@ -0,0 +1,20 @@
++"""Predeclared, balanced randomized orders; independent of measured results."""
++import hashlib
++import json
++import random
++
++
++def balanced_orders(count, key, *, allow_single=False):
++    if type(count) is not int or count < 0 or (count % 2 and not (allow_single and count == 1)):
++        raise ValueError("Require a fixed nonnegative even pair count")
++    seed = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).digest()
++    rng = random.Random(seed)
++    result = []
++    # Each four-pair block has two occurrences of each first module. The last
++    # two-pair block and correctness-only single pair are explicitly handled.
++    for start in range(0, count, 4):
++        length = min(4, count - start)
++        first = [0, 1] * (length // 2) if length != 1 else [rng.randrange(2)]
++        rng.shuffle(first)
++        result.extend((module, 1 - module) for module in first)
++    return result
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -66,10 +66,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v4",
++        "version": "trusted-identity-quantile-v6",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py", "cpu_bulk.py", "transport.py", "bytecheck.py", "cpu_placement.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+diff --git a/tasks/hicache-page-writeback/tests/runtime/transport.py b/tasks/hicache-page-writeback/tests/runtime/transport.py
+--- a/tasks/hicache-page-writeback/tests/runtime/transport.py
++++ b/tasks/hicache-page-writeback/tests/runtime/transport.py
+@@ -1,5 +1,6 @@
+ """Unregistered CPU bulk transport; control messages still use bounded pipes."""
+ import contextlib
++import ctypes
+ import fcntl
+ import mmap
+ import os
+@@ -31,12 +32,21 @@
+ 
+     def load(self, fixture):
+         offset = 0
++        bulk = getattr(self, 'bulk', None)
++        operations = []
++        destination = (ctypes.addressof(ctypes.c_char.from_buffer(self.input))
++                       if bulk is not None else None)
+         for array in (*fixture.sources, *fixture.initial):
+             data = memoryview(array).cast("B")
+             if len(data) != self.pool_bytes:
+                 raise ValueError("Fixture does not match transport geometry")
+-            self.input[offset:offset + len(data)] = data
++            if bulk is None:
++                self.input[offset:offset + len(data)] = data
++            else:
++                operations.append((destination + offset, array.ctypes.data, len(data)))
+             offset += len(data)
++        if bulk is not None:
++            bulk.copy_ranges(operations)
+ 
+     def close(self):
+         self.resources.close()

@@ -1,0 +1,86 @@
+{
+  "base_head": "c4cc99a4f12e660f1bd3c69cd3f4fe0fb26a711a",
+  "changed_files": 24,
+  "source_files": {
+    "tasks/hicache-page-writeback/environment/trusted/result_writer.py": "0853063e35e01fbca5df26fb670306bcbf5f7614522a1971334e7f26d3752969",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md": "f93c6247752320d112688f498f86707012b409516c0dd89b13d4ae023d702adc",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py": "9bba550d67f44560e48a79d771fe1ce3db9ecc2869c16d7221463b07a5a6fa4e",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7",
+    "tasks/hicache-page-writeback/instruction.md": "ac640e5985cfdb388c5bcc05c3e349bc6135e51b2956b8fb2097137a543e72a1",
+    "tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md": "5947289615827695e4e643b1fa386f0b188bf9a8e6f4f4a6b9df454519a45341",
+    "tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md": "58f26cfd4f2efd22f579044ebc95d1a7f93b56e89b4cfba070a5ba84db39251f",
+    "tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp": "770d7db9325118648a2cd079648e15451c4879584cc2c18d89e89f6b7f43fb81",
+    "tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py": "2287bc52ad086a1376f1f4b989c91129945f7959a8c731efc6c8db3d929b8ce8",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py": "2002a81170a18c3ff91e9daf9362871fc3a62fe08fcca15e878bcc969236e9e8",
+    "tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py": "f89f3b9844a86137c8b39582cee980c04849ebeb81cdccdb34959d548feb59d8",
+    "tasks/hicache-page-writeback/solution/author_checks/test_warp_input.py": "9e3977c8c299dc2f01ece0e6a25b8582aba95348a763370dd5132a683fe25005",
+    "tasks/hicache-page-writeback/solution/qualification/fixed_profiles.py": "b42277a71866acfef281ae39054017941354ba0bd15e2a84755eed2356741c75",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py": "3d269b633117932db1479e0d301062182281fb5b35f8f1c55bb3e344701e10cb",
+    "tasks/hicache-page-writeback/solution/qualification/target.json": "726a30050a3d41b9a84638a9ecbec0f5341d70679a2c7e2718d09845a6e1b888",
+    "tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md": "0003b16aac2b28ff90174eb5ef283b203704fa74255cff19114651474906b755",
+    "tasks/hicache-page-writeback/solution/reference/plan.json": "b036620729a327a87efbae0c645fef682bdad84a590301d26aad0e959056f1b7",
+    "tasks/hicache-page-writeback/solution/reference/summary.md": "71d4ecfd90e179c44f5b1579dfa7472ce3ba7b97f88cb01587edb91976ee829c",
+    "tasks/hicache-page-writeback/solution/reference/tma_rows.cuh": "8ac36da7968bc6f8f93e3a97943fed5072b5e904f8fb63beb41fbf0d3d114e24",
+    "tasks/hicache-page-writeback/task.toml": "06c6fb7154c268d8c4b9622754210c8bca1d5af33d220475c0bbdf179d09cb41",
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md": "aa8170ce5a0562c513d67a1409bf1503304fed28df2553b2103afc1a4a60dd5d",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py": "9bba550d67f44560e48a79d771fe1ce3db9ecc2869c16d7221463b07a5a6fa4e",
+    "tasks/hicache-page-writeback/tests/runtime/worker.cpp": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7",
+    "tasks/hicache-page-writeback/tests/trusted/result_writer.py": "0853063e35e01fbca5df26fb670306bcbf5f7614522a1971334e7f26d3752969"
+  },
+  "patch_sha256": "0ba9d6935a490e4a8f853769926d2eca8d9671f4ff278df096ba60c5ccd4f18c",
+  "cpu": {
+    "passed": 171,
+    "seconds": 252.343,
+    "log": "cpu-all.log"
+  },
+  "static": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "device": {
+    "gpu_execution": false,
+    "profile_changed": false,
+    "baseline_machine_code_identical": true,
+    "baseline_machine_code_sha256": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80",
+    "registers": 96,
+    "shared_memory_bytes": 49152,
+    "stack_bytes": 0,
+    "spill_stores": 0,
+    "spill_loads": 0,
+    "externals_or_module_storage": false,
+    "source_sha256": "8ac36da7968bc6f8f93e3a97943fed5072b5e904f8fb63beb41fbf0d3d114e24",
+    "plan": {
+      "version": 1,
+      "default": {
+        "form": "direct",
+        "entry": "direct_tma_rows",
+        "blocks": 128,
+        "threads": 32
+      },
+      "rules": []
+    },
+    "worker_native_build": true,
+    "worker_source_sha256": "5786404724774558a98f79f61904ab3c531c1dca5a891a3653b94d0af1e112b7"
+  },
+  "protected_files_identical": 23,
+  "original_suite": {
+    "cases": 24,
+    "large_cases": 15,
+    "equal_weights": true
+  },
+  "operation_counts": "operation-counts.json",
+  "whitespace": "passed for local diff and entire PR task against base",
+  "source_snapshot_matches": true,
+  "report": "REPORT.ko.txt",
+  "profile_changed": false,
+  "new_gpu_runs": 0,
+  "committed_or_pushed": false,
+  "pr_body_changed": false,
+  "performance_headroom_measured": false,
+  "qa_passed": false,
+  "engineering_target": {
+    "value": 1.05,
+    "gpu_measured": false,
+    "calibrated": false
+  }
+}

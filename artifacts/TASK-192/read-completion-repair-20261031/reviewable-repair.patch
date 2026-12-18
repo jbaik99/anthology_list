@@ -1,0 +1,779 @@
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+index e3f681aa..ee6c29c6 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md
+@@ -131,8 +131,9 @@ isolation admission remains required before candidate execution.
+ Full validation reports the approved proposal's 24 performance workloads and
+ four correctness edge cases. All 24 performance cases, including the fifteen
+ large transfers, contribute equally to the aggregate. There is no advisory-only
+-subset. Each has two checked warm-up pairs; 4 MiB cases use 24 timed pairs and
+-all other performance cases use twelve, split equally between execution orders.
++subset. Each has two checked warm-up pairs. Fixed timed-pair counts are 192
++at up to 4 MiB, 48 at up to 32 MiB, and twelve above 32 MiB, split equally
++between execution orders. Counts depend only on payload size, never results.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+ The case statistic is the ratio of the baseline and submission's fixed 25th
+ percentile of complete-call latency, using equal counts for both execution orders.
+@@ -158,7 +159,8 @@ or a slow implementation.
+ Before and after each measured L/D geometry, a separate worker loads the trusted
+ baseline into both module slots. No submitted module is loaded in that worker.
+ It uses the largest measured page count for that geometry, contiguous mappings,
+-two checked warm-up pairs and twelve checked timed pairs, balanced by order.
++two checked warm-up pairs and the same fixed payload-size pair count as
++performance measurements, balanced by order.
+ Every call gets fresh non-answer output and full source/output/mapping checks.
+ The baseline controls and all raw call timings remain in the report.
+ 
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+index c3eedade..508b2b4c 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -506,17 +506,20 @@ def run_identity_stability(l, d, pages, baseline, baseline_plan, directory,
+                            settings, deadline, report, phase):
+     """Execute trusted code in BOTH slots, with no submitted module loaded."""
+     from fixtures import make_fixture
+-    from stability import CONTROL_PAIRS, CONTROL_WARMUPS, summarize_identity
++    from stability import CONTROL_WARMUPS, summarize_identity
++    from timing_stats import pair_count
++    repetitions = pair_count(settings, 2 * l * d * pages * PAGE * 2)
+     label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
+     control_directory = directory / label
+     control_directory.mkdir(mode=0o755)
+     record = {"L": l, "D": d, "pages": pages, "mapping": "contiguous",
+-              "phase": phase, "trusted_only": True, "warmup_pairs": [], "pairs": []}
++              "phase": phase, "trusted_only": True, "timed_pairs": repetitions,
++              "warmup_pairs": [], "pairs": []}
+     report.setdefault("stability_controls", []).append(record)
+     worker = None
+     try:
+         worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
+-        for repetition in range(CONTROL_WARMUPS + CONTROL_PAIRS):
++        for repetition in range(CONTROL_WARMUPS + repetitions):
+             seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
+             seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
+             fixture = make_fixture(l, d, pages, "contiguous", seed,
+@@ -533,7 +536,7 @@ def run_identity_stability(l, d, pages, baseline, baseline_plan, directory,
+             del fixture
+             atomic_json(REPORTS / "details.json", report)
+         record["worker"] = worker.diagnostics()
+-        record["summary"] = summarize_identity(record["pairs"])
++        record["summary"] = summarize_identity(record["pairs"], repetitions)
+         atomic_json(REPORTS / "details.json", report)
+         if not record["summary"]["passed"]:
+             raise EnvironmentUnsupported("Trusted baseline stability failed: " +
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+index 185ab8d2..4809a8cd 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+@@ -6,7 +6,9 @@
+   "call_timeout_seconds": 30,
+   "io_timeout_seconds": 180,
+   "full_timeout_seconds": 7000,
+-  "small_pairs": 24,
++  "small_pairs": 192,
+   "small_payload_bytes": 4194304,
++  "medium_pairs": 48,
++  "medium_payload_bytes": 33554432,
+   "regression_pairs": 6
+ }
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py b/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
+index 724b0454..00cfa677 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/stability.py
+@@ -10,9 +10,11 @@ SLOW_FACTOR = 1.5
+ MAX_SLOW_FRACTION = .20
+ 
+ 
+-def summarize_identity(pairs):
++def summarize_identity(pairs, expected_pairs=CONTROL_PAIRS):
+     from timing_stats import summarize_pairs
+-    if len(pairs) != CONTROL_PAIRS:
++    if type(expected_pairs) is not int or expected_pairs <= 0 or expected_pairs % 2:
++        raise ValueError("Trusted identity requires a fixed positive even pair count")
++    if len(pairs) != expected_pairs:
+         raise ValueError("Incomplete trusted identity control")
+     summary = summarize_pairs(pairs)
+     ratios = [math.log(p["runs"]["0"]["seconds"] / p["runs"]["1"]["seconds"])
+diff --git a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+index cb1454b4..35c71165 100644
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -53,6 +53,7 @@ def paired_speedup(pairs):
+ def pair_count(settings, payload_bytes, regression=False):
+     count = (settings["regression_pairs"] if regression else
+              settings["small_pairs"] if payload_bytes <= settings["small_payload_bytes"] else
++             settings["medium_pairs"] if payload_bytes <= settings["medium_payload_bytes"] else
+              settings["pairs"])
+     if type(count) is not int or count <= 0 or count % 2:
+         raise ValueError("The timed pair count must be a positive even integer")
+@@ -65,7 +66,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v3",
++        "version": "trusted-identity-quantile-v4",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
+diff --git a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+index 23c3ae56..a6853bfe 100644
+--- a/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/AUTHOR_NOTES.md
+@@ -1,9 +1,12 @@
+ # Current author status and review requirements
+ 
+-The current local change repairs measurement on published source 83fad76.
+-The host-row kernel is unchanged from that commit. Collection 41182458192
+-compiled it but stopped in trusted controls before submitted execution. The latest v2 control refusal and completed earlier vector/TMA results are recorded without
+-rescoring in `REFERENCE_RESULTS.md`. They do not close either human Major.
++The current local change repairs output pipelining and small-request measurement
++on published source 3aed330. Collection 41195074213 completed four evaluations
++and refused two baseline-only after-controls. Its three completed Gen5 results
++have geometric-mean speedup 1.02537301x. The Gen4 result remains separately
++labeled; missing results remain missing. The local read-completion change and
++v4 sample counts are not measured by that collection. Actual results and
++remaining human Major requirements are recorded in `REFERENCE_RESULTS.md`.
+ The previous measured source is preserved in `reference/measured_52e84ae9/`.
+ 
+ The proposal changes device memory layout handling across all 24 original cases
+diff --git a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+index 4caf14ef..989c1703 100644
+--- a/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
++++ b/tasks/hicache-page-writeback/solution/REFERENCE_RESULTS.md
+@@ -1,6 +1,52 @@
+ # Reference evidence and proposed revision
+ 
+-## Measurement revision after 83fad76
++## Latest published result: 3aed330
++
++[Collection 41195074213](https://github.com/anthology-research/inference-optimization-1/actions/runs/41195074213)
++failed: four evaluations completed and two stopped after seven cases, in the
++after-control for L16/D256/pages4. The missing tests remain missing.
++
++| Evaluation | Speedup | Link / status |
++|---|---:|---|
++| Validation 1 | 1.0269575377770728 | Gen5 x16, valid |
++| Test 1 | 1.0259708601739832 | Gen5 x16, valid |
++| Validation 2 | 1.0231943549944247 | Gen5 x16, valid |
++| Test 2 | missing | Control 0.986195684566833; refused |
++| Validation 3 | 1.0097124295758415 | Gen4 x16, non-representative |
++| Test 3 | missing | Control 1.011892864513167; refused |
++
++The three completed Gen5 results have geometric mean 1.0253730126190737x;
++small-case mean 1.0451145140754452x and large-case mean 1.0137075592511493x.
++Including the labeled Gen4 result gives 1.0214352413627052x across four valid
++evaluations. Neither aggregate is a complete six-result qualification.
++The submission SHA256 is
++`af227b1709b5d1463d6133a3cb54676d8ea29a0294af9bab784a755c9695ed32`.
++
++## Current local repair
++
++The reference uses `cp.async.bulk.wait_group.read 1` before shared-buffer reuse
++and preserves the full `wait_group 0` at exit. A two-stage CPU ownership model
++separates source capture from host write completion and rejects omitted waits.
++This is a kernel change, not a claim that existing results measure it.
++
++Twelve-pair baseline controls have wide sampling uncertainty, especially at
++4 MiB: order-stratified paired-bootstrap 95% intervals had median width 4.55
++percentage points across twelve such controls, and none lay entirely in
++0.99--1.01. Both failed controls' intervals include unity; that diagnostic alone
++does not establish that either host is stable. Their recorded failures are kept.
++The fixed v4 policy uses 192 pairs up to 4 MiB, 48 up to 32 MiB, and 12 above
++32 MiB in both candidate measurements and independent baseline-only controls.
++It changes neither the percentile nor any stability threshold. Every call is
++reset and fully checked, with all raw samples retained and no passing retry.
++
++The original 24 equal weights, all fifteen large cases, upstream baseline,
++neutral wake, oracle, HMM isolation and target remain unchanged. No current
++vector or identity collection uses v4. Both human Major findings therefore
++still require matching-protocol evidence; the prior vector/TMA gap is not
++relabelled as evidence for this revision. The 1.10 target remains a separate
++unresolved attainability issue, not a demonstrated gain from this repair.
++
++## Historical measurement revision after 83fad76
+ 
+ The official collection 41182458192 ran three validation environments. Each
+ stopped in the first 16/256/4 baseline-only control before submitted execution;
+@@ -25,7 +71,7 @@ episodes still refuses the two affected evaluations. The old official results
+ are not rescored, relabeled or used to qualify v3. Fresh matching-protocol
+ identity/vector/reference evidence and an attainable anchor are still required.
+ 
+-## Current local proposal
++## Historical v3 proposal before its official result
+ 
+ This local measurement revision is based on published 83fad76. Its device
+ source and plan are unchanged; collection 41182458192 compiled them but did not
+diff --git a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+index d1effa10..929c611b 100644
+--- a/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
++++ b/tasks/hicache-page-writeback/solution/REVIEW_REPAIR.md
+@@ -1,5 +1,29 @@
+ # Review response and implementation status (2026-10-31)
+ 
++## Current repair after collection 41195074213
++
++The latest published source is 3aed330. Four reference evaluations completed;
++two stopped in trusted identity controls. Three completed Gen5 runs measure
++1.02319435--1.02695754x; the fourth completed run is labeled Gen4 and is not
++representative. Actual source hashes and all results are in REFERENCE_RESULTS.md.
++
++The local repair changes the host-row pipeline to wait for bulk source reads
++before buffer reuse, with full host-write completion retained at exit. It also
++uses fixed 192/48/12 pair counts by payload in both measurements and controls,
++preserving the 1%/0.3% stability bounds and second-mode refusal. A lower quantile
++with twelve pairs did not have adequate precision on the smallest controls.
++Gen4 or unlabelled timing cannot qualify the author comparison.
++
++These changes preserve all 24 original equal weights, the strong baseline,
++fresh destinations, full per-call byte comparisons, neutral wake, HMM guard,
++separate CPU oracle/timing and the direct/staged ABI. Neither human Major has
++matching-protocol qualification yet. In particular, this repair does not prove
++an attainable 1.10 target or a reference/vector gap above cross-host spread.
++The readable reward mapping still requires the reviewer's disposition; it is
++not treated as secret. No new QA or human approval is claimed.
++
++## Historical repair before the v3 reference results
++
+ This revision addresses human threads 4416472708 / 4416472713 and QA comment
+ 6536609292. It preserves the measured row-owned reference, historical kernels,
+ original proposal's 24 equally weighted performance cases, untouched starter,
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+index 2a73e53e..271c3ee8 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
++++ b/tasks/hicache-page-writeback/solution/author_checks/direct_methods_test.cpp
+@@ -71,15 +71,18 @@ static void shared_dispatch_model(WritebackArgs a) {
+ }
+ // Execute the experiment's actual tile/address/transpose helpers. memcpy models
+ // bulk engines only: this validates bytes and guards, not Hopper ordering.
+-// Delay global stores until the modeled bulk wait, so premature reuse of an
+-// input/output buffer is caught by both the ownership assertion and full bytes.
+-static void host_rows_model(WritebackArgs a) {
++// Separate source-read completion from global-write completion. Delayed writes
++// own captured bytes, while unread copies still own the original shared slot.
++// This is a byte/ownership model, not a simulation of Hopper execution timing.
++static void host_rows_model(WritebackArgs a, bool wait_reads = true, bool wait_writes = true) {
+   using namespace hicache_host_rows;
+   struct Pending { unsigned slot; Tile tile; };
++  struct Captured { Tile tile; std::vector<uint4> bytes; };
+   for (unsigned block = 0; block < gridDim.x; ++block) {
+     if (block >= tile_count(a)) continue;
+     std::array<std::array<uint4, TILE_VECTORS>, BUFFER_COUNT> buffer{};
+     std::vector<Pending> pending;
++    std::vector<Captured> writes;
+     auto prefetch_model = [&](unsigned index, unsigned slot) {
+       for (const auto& p : pending) require(p.slot != slot, "live output buffer overwritten");
+       const Tile t = decode(a, index);
+@@ -89,11 +92,17 @@ static void host_rows_model(WritebackArgs a) {
+         std::copy_n(source_at_offset(a, t, layer, token_offset), t.vectors,
+                     buffer[slot].data() + layer * t.vectors);
+     };
+-    auto complete_oldest = [&] {
++    auto read_oldest = [&] {
+       const auto p = pending.front();
+-      std::copy_n(buffer[p.slot].data(), p.tile.layers * p.tile.vectors, destination(a, p.tile));
++      const auto* begin = buffer[p.slot].data();
++      writes.push_back({p.tile, std::vector<uint4>(begin, begin + p.tile.layers * p.tile.vectors)});
+       pending.erase(pending.begin());
+     };
++    auto write_oldest = [&] {
++      const auto& w = writes.front();
++      std::copy(w.bytes.begin(), w.bytes.end(), destination(a, w.tile));
++      writes.erase(writes.begin());
++    };
+     for (unsigned slot = 0; slot < 2; ++slot) {
+       const unsigned index = block + slot * gridDim.x;
+       if (index < tile_count(a)) prefetch_model(index, slot);
+@@ -101,12 +110,19 @@ static void host_rows_model(WritebackArgs a) {
+     unsigned slot = 0;
+     for (unsigned index = block; index < tile_count(a); index += gridDim.x) {
+       pending.push_back({slot, decode(a, index)});
+-      while (pending.size() > 1) complete_oldest();
++      if (wait_reads) while (pending.size() > 1) read_oldest();
++      // Exercise delayed host stores after their shared buffers were reused.
++      // Eight is a bounded adversarial schedule for this CPU model, not an
++      // assumption about the device's number of outstanding transactions.
++      while (writes.size() > 8) write_oldest();
+       const unsigned next = index + 2 * gridDim.x;
+       if (next < tile_count(a)) prefetch_model(next, prefetch_slot(slot));
+       slot = next_slot(slot);
+     }
+-    while (!pending.empty()) complete_oldest();
++    if (wait_writes) {
++      while (!pending.empty()) read_oldest();
++      while (!writes.empty()) write_oldest();
++    }
+   }
+ }
+ 
+@@ -130,7 +146,8 @@ static void tma_model(WritebackArgs a) {
+ }
+ static void check(unsigned layers, unsigned width, unsigned pages,
+                   unsigned mode, unsigned blocks, unsigned threads,
+-                  unsigned first_method = 0, unsigned last_method = 13) {
++                  unsigned first_method = 0, unsigned last_method = 13,
++                  bool wait_reads = true, bool wait_writes = true) {
+   constexpr unsigned GUARD = 16;
+   const unsigned pool_pages = std::max(5U, pages);
+   const unsigned tokens = pool_pages * 64;
+@@ -174,7 +191,7 @@ static void check(unsigned layers, unsigned width, unsigned pages,
+   blockDim.x=threads; gridDim.x=blocks;
+   for (unsigned method = first_method; method < last_method; ++method) {
+     for (auto& d:destinations) std::fill(d.begin(),d.end(),0xa55a);
+-    if (method==12) host_rows_model(a);
++    if (method==12) host_rows_model(a, wait_reads, wait_writes);
+     else if (method==11) tma_model(a);
+     else if (method==3) shared_model<0, 0>(a);
+     else if (method==2) shared_dispatch_model(a);
+@@ -235,5 +252,17 @@ int main(int argc, char**) {
+     }
+   for (auto shape : std::vector<std::array<unsigned, 3>>{{16,256,4},{16,1024,4},{32,256,8}})
+     for (unsigned mode=0; mode<3; ++mode) check(shape[0],shape[1],shape[2],mode,64,32,12,13);
++  for (bool skip_reads : {true, false}) {
++    bool rejected = false;
++    try {
++      check(3,24,1,2,1,32,12,13,!skip_reads,skip_reads);
++    } catch (const std::runtime_error& error) {
++      const std::string reason = error.what();
++      rejected = reason == (skip_reads ? "live output buffer overwritten" :
++                                         "output/guard/unselected mismatch");
++    }
++    require(rejected, "missing bulk read/write wait escaped the ownership model");
++  }
++  std::cout << "Rejected missing source-read and final-write waits.\n";
+   std::cout<<"Passed "<<cases<<" CPU scenarios, thirteen execution paths each. CUDA async/synchronization and performance untested.\n";
+ }
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+index 5a5ca03f..0ec5c83e 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_balanced_statistics.py
+@@ -47,9 +47,11 @@ class BalancedStatistics(unittest.TestCase):
+ 
+     def test_geometry_budgets_are_fixed_and_both_orders_receive_equal_counts(self):
+         settings = json.loads((TASK / "environment/workspace/runtime/settings.json").read_text())
+-        self.assertEqual(pair_count(settings, 1 << 20), 24)
+-        self.assertEqual(pair_count(settings, 4 << 20), 24)
+-        self.assertEqual(pair_count(settings, 16 << 20), 12)
++        self.assertEqual(pair_count(settings, 1 << 20), 192)
++        self.assertEqual(pair_count(settings, 4 << 20), 192)
++        self.assertEqual(pair_count(settings, 16 << 20), 48)
++        self.assertEqual(pair_count(settings, 32 << 20), 48)
++        self.assertEqual(pair_count(settings, 128 << 20), 12)
+         self.assertEqual(pair_count(settings, 1 << 30, True), 6)
+ 
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+index 578d8a5b..dbf8544d 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py
+@@ -42,7 +42,8 @@ class FixedPackaging(unittest.TestCase):
+ def synthetic_report():
+     runtime = TASK / "environment/workspace/runtime"
+     settings = json.loads((runtime / "settings.json").read_text())
+-    output = {"status": "valid", "timing_protocol": protocol_receipt(runtime, settings),
++    output = {"status": "valid", "timing_representative": True,
++              "timing_protocol": protocol_receipt(runtime, settings),
+               "submission_sha256": "SYNTHETIC", "baseline_sha256": "SYNTHETIC-BASELINE",
+               "hardware": {"gpu": {"stdout": "GPU UUID : GPU-synthetic-0"}}, "cases": []}
+     for l, d, p, k, measured in official_evidence.cases() + official_evidence.regression_cases():
+@@ -60,11 +61,12 @@ def synthetic_report():
+         pages = max(p for ll, dd, p, k, measured in official_evidence.cases()
+                     if measured and (ll, dd) == (l, d))
+         for phase in ("before", "after"):
++            count = pair_count(settings, 2*l*d*pages*64*2)
+             raw = [{"order": [i % 2, 1-i % 2], "runs": {
+-                "0": {"seconds": .01}, "1": {"seconds": .01}}} for i in range(CONTROL_PAIRS)]
++                "0": {"seconds": .01}, "1": {"seconds": .01}}} for i in range(count)]
+             output["stability_controls"].append({"L": l, "D": d, "pages": pages,
+                 "mapping": "contiguous", "phase": phase, "trusted_only": True,
+-                "warmup_pairs": raw[:2], "pairs": raw, "summary": summarize_identity(raw)})
++                "warmup_pairs": raw[:2], "pairs": raw, "summary": summarize_identity(raw, count)})
+     output["stability_summary"] = summarize_controls(output["stability_controls"])
+     return output
+ 
+@@ -108,6 +110,14 @@ class OfficialEvidence(unittest.TestCase):
+             with self.assertRaises(ValueError):
+                 official_evidence.compare(report, changed, report)
+ 
++    def test_nonrepresentative_or_unlabelled_link_cannot_qualify(self):
++        for mutate in (lambda i, r: r.update(timing_representative=False),
++                       lambda i, r: r.pop('timing_representative'),
++                       lambda i, r: r.update(pcie_link_warning='Gen4 x16')):
++            with tempfile.TemporaryDirectory() as tmp:
++                with self.assertRaisesRegex(ValueError, 'representative Gen5'):
++                    official_evidence.read_collection(self.collection(Path(tmp), mutate))
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+index 0f50462f..07368e9e 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_stability_guard.py
+@@ -92,6 +92,17 @@ class FixedStabilityRules(unittest.TestCase):
+             summarize_identity(raw_pairs()[:-1])
+         self.assertFalse(summarize_controls([])['passed'])
+ 
++    def test_expanded_controls_require_every_predeclared_pair(self):
++        for count in (48, 192):
++            pairs = [{'order': [i % 2, 1-i % 2], 'runs': {
++                '0': {'seconds': 1.}, '1': {'seconds': 1.}}} for i in range(count)]
++            self.assertTrue(summarize_identity(pairs, count)['passed'])
++            with self.assertRaises(ValueError):
++                summarize_identity(pairs[:-2], count)
++            for pair in pairs:
++                pair['runs']['1']['seconds'] = 1.03
++            self.assertFalse(summarize_identity(pairs, count)['passed'])
++
+ 
+ class TrustedWorkerControl(unittest.TestCase):
+     def run_control(self, slow=False, invalid=False):
+@@ -109,6 +120,7 @@ class TrustedWorkerControl(unittest.TestCase):
+         if invalid:
+             worker.inspect.side_effect = evaluate.InvalidSubmission('trusted bytes differ')
+         report = {'stability_mapping_bucket': 'SYNTHETIC'}
++        settings = json.loads((TASK/'environment/workspace/runtime/settings.json').read_text())
+         with tempfile.TemporaryDirectory() as directory:
+             root = Path(directory)
+             with mock.patch.object(evaluate, 'REPORTS', root), \
+@@ -116,7 +128,7 @@ class TrustedWorkerControl(unittest.TestCase):
+                  mock.patch.object(fixtures, 'make_fixture', return_value=object()):
+                 try:
+                     evaluate.run_identity_stability(16, 256, 4, 'TRUSTED', {}, root,
+-                                                    {}, 123., report, 'before')
++                                                    settings, 123., report, 'before')
+                 except (evaluate.EnvironmentFailure, evaluate.EnvironmentUnsupported):
+                     worker.close.assert_called_once()
+                     self.assertEqual(factory.call_args.args[2:4], ('TRUSTED', 'TRUSTED'))
+@@ -126,10 +138,10 @@ class TrustedWorkerControl(unittest.TestCase):
+     def test_both_slots_use_trusted_baseline_and_every_output_is_checked(self):
+         worker, factory, report = self.run_control()
+         self.assertEqual(factory.call_args.args[2:4], ('TRUSTED', 'TRUSTED'))
+-        self.assertEqual(worker.prepare.call_count, 28)
+-        self.assertEqual(worker.inspect.call_count, 28)
++        self.assertEqual(worker.prepare.call_count, 388)
++        self.assertEqual(worker.inspect.call_count, 388)
+         self.assertEqual(len(report['stability_controls'][0]['warmup_pairs']), 2)
+-        self.assertEqual(len(report['stability_controls'][0]['pairs']), 12)
++        self.assertEqual(len(report['stability_controls'][0]['pairs']), 192)
+         self.assertTrue(report['stability_controls'][0]['summary']['passed'])
+         worker.close.assert_called_once()
+ 
+diff --git a/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py b/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
+index d5a97409..4203198d 100644
+--- a/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_warmup.py
+@@ -29,7 +29,7 @@ class WarmupChecks(unittest.TestCase):
+         if fail_warmup:
+             worker.inspect.side_effect = [{}, InvalidSubmission("bad candidate warm-up")]
+         if fail_regression:
+-            worker.inspect.side_effect = [{}] * 53 + [InvalidSubmission("bad large transfer")]
++            worker.inspect.side_effect = [{}] * 389 + [InvalidSubmission("bad large transfer")]
+         fixture = object()
+         report = {}
+         with tempfile.TemporaryDirectory() as temporary, contextlib.ExitStack() as stack:
+@@ -61,16 +61,16 @@ class WarmupChecks(unittest.TestCase):
+         result, report, worker = self.evaluate_one_case()
+         case = report["cases"][0]
+         self.assertEqual(len(case["warmup_pairs"]), 2)
+-        self.assertEqual(len(case["pairs"]), 24)
++        self.assertEqual(len(case["pairs"]), 192)
+         self.assertEqual([p["speedup"] for p in case["warmup_pairs"]], [100, 100])
+-        self.assertEqual([p["speedup"] for p in case["pairs"]], [2] * 24)
++        self.assertEqual([p["speedup"] for p in case["pairs"]], [2] * 192)
+         self.assertEqual(case["pairs"][0]["runs"]["1"]["snapshot_seconds"], 0.25)
+         self.assertEqual(case["pairs"][0]["runs"]["1"]["oracle_seconds"], 0.125)
+-        # All 52 outputs receive complete checks, including the four warmups.
++        # All 388 outputs receive complete checks, including the four warmups.
+         self.assertEqual(result["speedup"], 2)
+         self.assertNotIn("target_speedup", report["settings"])
+-        self.assertEqual(worker.prepare.call_count, 52)
+-        self.assertEqual(worker.inspect.call_count, 52)
++        self.assertEqual(worker.prepare.call_count, 388)
++        self.assertEqual(worker.inspect.call_count, 388)
+         worker.close.assert_called_once()
+ 
+     def test_incorrect_warmup_is_rejected_before_any_score(self):
+@@ -91,7 +91,7 @@ class WarmupChecks(unittest.TestCase):
+         self.assertTrue(report["large_transfer_regression"]["correctness_required"])
+         self.assertFalse(report["large_transfer_regression"]["in_primary_aggregate"])
+         self.assertNotIn("reward", result)
+-        self.assertEqual(worker.inspect.call_count, 68)
++        self.assertEqual(worker.inspect.call_count, 404)
+         self.assertEqual(len(report["cases"][1]["pairs"]), 6)
+         self.assertFalse(report["cases"][1]["scored"])
+         self.assertEqual(report["cases"][0]["order_medians"], {"0": 2, "1": 2})
+@@ -106,8 +106,8 @@ class WarmupChecks(unittest.TestCase):
+         self.assertTrue(all(c["scored"] for c in report["cases"]))
+         self.assertEqual(len(report["cases"][1]["pairs"]), 12)
+         self.assertNotIn("large_transfer_regression", report)
+-        self.assertEqual(worker.prepare.call_count, 80)
+-        self.assertEqual(worker.inspect.call_count, 80)
++        self.assertEqual(worker.prepare.call_count, 416)
++        self.assertEqual(worker.inspect.call_count, 416)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+index 52e75cd7..885a74d8 100644
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -33,11 +33,13 @@ def read_collection(path):
+             reward = json.loads(archive.read(name.removesuffix("details.json") + "reward.json"))
+             if report["status"] != "valid" or reward["invalid"] != 0:
+                 raise ValueError("Every official evaluation must be valid")
++            if report.get("timing_representative") is not True or report.get("pcie_link_warning"):
++                raise ValueError("Qualification requires explicitly representative Gen5 timing")
+             protocol = dict(report["timing_protocol"])
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-identity-quantile-v3":
++            if protocol["version"] != "trusted-identity-quantile-v4":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+@@ -52,7 +54,8 @@ def read_collection(path):
+                 seen_controls.add(key)
+                 if len(control["warmup_pairs"]) != CONTROL_WARMUPS:
+                     raise ValueError("Missing identity warm-up pairs")
+-                calculated = summarize_identity(control["pairs"])
++                count = pair_count(protocol["settings"], 2 * key[0] * key[1] * pages * 64 * 2)
++                calculated = summarize_identity(control["pairs"], count)
+                 if not calculated["passed"] or calculated != control["summary"]:
+                     raise ValueError("Unstable or inconsistent identity control")
+             aggregate_control = summarize_controls(controls)
+diff --git a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+index 5893c382..070bdbcc 100644
+--- a/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
++++ b/tasks/hicache-page-writeback/solution/reference/TMA_NOTES.md
+@@ -1,10 +1,11 @@
+ # Proposed host-row bulk-transfer implementation
+ 
+-The host-row source was published in 83fad76 and compiled in the hosted image
+-in collection 41182458192. All three validations stopped in the baseline-only
+-control before submitted execution; hidden runs did not start. There is no GPU
+-correctness or performance result for this source. The local v3 changes affect
+-measurement, not the kernel. The older measured 52e84ae9 source is retained in
++Collection 41195074213 measured predecessor source 3aed330: four full evaluations
++completed and two stopped in baseline-only controls. The three completed Gen5
++evaluations have a geometric-mean speedup of 1.02537301x. The fourth used a Gen4
++link and remains a separately labeled non-representative result. The local source
++now changes output waiting; none of those results measures this change.
++The older measured 52e84ae9 source is retained in
+ `measured_52e84ae9/`. That collection measured 1.02204015x across six valid
+ evaluations; the fixed vector control measured 1.01912842x across five valid
+ evaluations and had one admission failure. These overlapping results did not
+@@ -30,8 +31,11 @@ instead of 47, while the static bulk-copy instruction counts and 28-register,
+ and resource counts, not a measured latency improvement.
+ 
+ Three shared buffers overlap input prefetch with pending output. A bulk-group
+-wait after the current store has been committed completes the older output
+-before its buffer is refilled. Per-buffer transaction barriers retain phase,
++read wait after the current store has been committed completes the older output's
++read from shared memory before that buffer is refilled. It does not wait for
++the corresponding host write. The final full wait completes every host write.
++This decouples input prefetch from remote-write completion without releasing
++output early. Per-buffer transaction barriers retain phase,
+ and all output groups complete before exit. Only the issuing thread operates
+ the pipeline; a CTA-wide transpose barrier is unnecessary.
+ 
+@@ -47,13 +51,21 @@ is still compiled into the module, and remains the benchmark baseline.
+ 
+ The CPU model executes the actual tile/address helpers and checks full bytes,
+ guards, source/mapping preservation and unselected output. Delayed output
+-completion also checks that no live shared output buffer is reused. CPU models
++completion separates captured source bytes from pending host stores, checks
++that unread shared buffers are never reused, and delays host writes beyond
++buffer reuse. Negative controls omit the source-read wait or the final write
++wait and must fail. CPU models
+ and native SM90 compilation do not establish GPU ordering, correctness or speed.
+ The complete submitted source must pass the ordinary full GPU validation.
+ 
+ The accepted neutral wake remains unchanged. Independent trusted-baseline
+ controls bracket each measured geometry; the new timing-protocol receipt is
+-`trusted-identity-quantile-v3`. Either sign of excessive identity bias or a sustained second latency mode
++`trusted-identity-quantile-v4`. Fixed counts are 192 pairs at up to 4 MiB,
++48 at up to 32 MiB and 12 above 32 MiB for both measurements and trusted controls.
++These counts address the wide baseline-only uncertainty observed with twelve
++pairs; they are not selected from candidate results. The 1% case and 0.3% aggregate
++bounds, 1.5x slow-call factor and 20% second-mode limit are unchanged.
++Either sign of excessive identity bias or a sustained second latency mode
+ refuses the entire environment. Per-call dispersion remains diagnostic. Controls never load
+ submitted code and never examine the candidate's achieved performance. All
+ accepted complete-call timing remains in the isolated CPU supervisor.
+@@ -68,5 +80,7 @@ The [NVIDIA PTX ISA](https://docs.nvidia.com/cuda/parallel-thread-execution/inde
+ defines global-to-shared bulk copies with transaction barriers and
+ shared-to-global bulk copies with bulk-group completion. Its memory-model
+ requirements, including shared-memory reuse and async proxy ordering, apply.
++The [bulk-group wait specification](https://docs.nvidia.com/cuda/archive/12.8.0/parallel-thread-execution/index.html#data-movement-and-conversion-instructions-cp-async-bulk-wait-group)
++distinguishes `.read` source completion from full destination completion.
+ This is an independent byte-copy implementation, with no arithmetic conversion,
+ compression, skipped output, additional host ABI or change to the oracle.
+diff --git a/tasks/hicache-page-writeback/solution/reference/summary.md b/tasks/hicache-page-writeback/solution/reference/summary.md
+index 4608898c..1baf1ba8 100644
+--- a/tasks/hicache-page-writeback/solution/reference/summary.md
++++ b/tasks/hicache-page-writeback/solution/reference/summary.md
+@@ -2,13 +2,19 @@
+ 
+ Proposed one-token host-row gather using three 8 KiB shared buffers. Bulk source
+ segments arrive directly in final layer order and one bulk write emits a tile.
++Buffer reuse waits for the preceding bulk source read; a full wait at exit
++completes every host write. This lets input prefetch overlap pending host stores.
+ No shared-memory transpose is needed. The fixed plan uses 64 x 32 for one through
+ eight pages and 128 x 32 for every other request size, across all 24 original
+ workloads. The baseline source, task scope and target are unchanged.
+ 
+ ## Experiments
+ 
+-This source has no GPU correctness or performance result. The previously
++The read-completion change has no GPU result. Its predecessor at 3aed330 completed
++four full evaluations, with two more stopped by baseline-only controls; the
++three completed Gen5 evaluations had geometric-mean speedup 1.02537301x.
++Those results do not measure this change or establish an advantage over the
++fixed vector control under the same protocol. The previously
+ measured 52e84ae9 source and its actual results are preserved separately under
+ `measured_52e84ae9/`; its 1.02204015x aggregate does not describe this source.
+ CPU byte/lifetime models and SM90 compilation are only local checks. Reproduce
+diff --git a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+index baeae62a..b6d86cef 100644
+--- a/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
++++ b/tasks/hicache-page-writeback/solution/reference/tma_rows.cuh
+@@ -1,4 +1,4 @@
+-// Local, unmeasured alternative to the measured 2-layer transpose kernel.
++// Host-row gathering; shared-buffer reuse waits only for bulk source reads.
+ // Gather layer segments directly into their final one-token host-row order.
+ // PTX bulk-copy/mbarrier semantics follow NVIDIA's SM90 ISA documentation.
+ #pragma once
+@@ -154,10 +154,11 @@ extern "C" __global__ void direct_tma_rows(WritebackArgs a) {
+     phases ^= 1U << slot;
+     asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
+     flush(a, tile, buffer[slot]);
+-    // The next prefetch reuses the PREVIOUS output's buffer. With the current
+-    // write committed, wait_group 1 completes that older write before reuse.
+-    // The third buffer retains two prefetched inputs without a shared transpose.
+-    asm volatile("cp.async.bulk.wait_group 1;" ::: "memory");
++    // The next prefetch reuses the PREVIOUS output's shared buffer. Only its
++    // source read must finish before reuse; waiting for the remote host write
++    // here unnecessarily couples input prefetch to PCIe completion. The final
++    // full wait below still completes every write before this CTA returns.
++    asm volatile("cp.async.bulk.wait_group.read 1;" ::: "memory");
+     const unsigned next = index + 2 * gridDim.x;
+     const unsigned reuse = prefetch_slot(slot);
+     if (next < count) prefetch(a, decode(a, next), buffer[reuse], barrier + reuse);
+diff --git a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+index 7ada61d6..52b51ff3 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
++++ b/tasks/hicache-page-writeback/tests/runtime/CONTRACT.md
+@@ -133,8 +133,9 @@ submission. Both evaluators enforce the same memory-isolation admission probes.
+ Full validation reports the approved proposal's 24 performance workloads and
+ four correctness edge cases. All 24 performance cases, including the fifteen
+ large transfers, contribute equally to the aggregate. There is no advisory-only
+-subset. Each has two checked warm-up pairs; 4 MiB cases use 24 timed pairs and
+-all other performance cases use twelve, split equally between execution orders.
++subset. Each has two checked warm-up pairs. Fixed timed-pair counts are 192
++at up to 4 MiB, 48 at up to 32 MiB, and twelve above 32 MiB, split equally
++between execution orders. Counts depend only on payload size, never results.
+ Every call starts from fresh non-answer contents and receives full byte checks.
+ The case statistic is the ratio of the baseline and submission's fixed 25th
+ percentile of complete-call latency, using equal counts for both execution orders.
+@@ -160,7 +161,8 @@ or a slow implementation.
+ Before and after each measured L/D geometry, a separate worker loads the trusted
+ baseline into both module slots. No submitted module is loaded in that worker.
+ It uses the largest measured page count for that geometry, contiguous mappings,
+-two checked warm-up pairs and twelve checked timed pairs, balanced by order.
++two checked warm-up pairs and the same fixed payload-size pair count as
++performance measurements, balanced by order.
+ Every call gets fresh non-answer output and full source/output/mapping checks.
+ The baseline controls and all raw call timings remain in the report.
+ 
+diff --git a/tasks/hicache-page-writeback/tests/runtime/evaluate.py b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+index 86e58c73..46292b66 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -507,17 +507,20 @@ def run_identity_stability(l, d, pages, baseline, baseline_plan, directory,
+                            settings, deadline, report, phase):
+     """Execute trusted code in BOTH slots, with no submitted module loaded."""
+     from fixtures import make_fixture
+-    from stability import CONTROL_PAIRS, CONTROL_WARMUPS, summarize_identity
++    from stability import CONTROL_WARMUPS, summarize_identity
++    from timing_stats import pair_count
++    repetitions = pair_count(settings, 2 * l * d * pages * PAGE * 2)
+     label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
+     control_directory = directory / label
+     control_directory.mkdir(mode=0o755)
+     record = {"L": l, "D": d, "pages": pages, "mapping": "contiguous",
+-              "phase": phase, "trusted_only": True, "warmup_pairs": [], "pairs": []}
++              "phase": phase, "trusted_only": True, "timed_pairs": repetitions,
++              "warmup_pairs": [], "pairs": []}
+     report.setdefault("stability_controls", []).append(record)
+     worker = None
+     try:
+         worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
+-        for repetition in range(CONTROL_WARMUPS + CONTROL_PAIRS):
++        for repetition in range(CONTROL_WARMUPS + repetitions):
+             seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
+             seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
+             fixture = make_fixture(l, d, pages, "contiguous", seed,
+@@ -534,7 +537,7 @@ def run_identity_stability(l, d, pages, baseline, baseline_plan, directory,
+             del fixture
+             atomic_json(REPORTS / "details.json", report)
+         record["worker"] = worker.diagnostics()
+-        record["summary"] = summarize_identity(record["pairs"])
++        record["summary"] = summarize_identity(record["pairs"], repetitions)
+         atomic_json(REPORTS / "details.json", report)
+         if not record["summary"]["passed"]:
+             raise EnvironmentUnsupported("Trusted baseline stability failed: " +
+diff --git a/tasks/hicache-page-writeback/tests/runtime/settings.json b/tasks/hicache-page-writeback/tests/runtime/settings.json
+index 185ab8d2..4809a8cd 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/settings.json
++++ b/tasks/hicache-page-writeback/tests/runtime/settings.json
+@@ -6,7 +6,9 @@
+   "call_timeout_seconds": 30,
+   "io_timeout_seconds": 180,
+   "full_timeout_seconds": 7000,
+-  "small_pairs": 24,
++  "small_pairs": 192,
+   "small_payload_bytes": 4194304,
++  "medium_pairs": 48,
++  "medium_payload_bytes": 33554432,
+   "regression_pairs": 6
+ }
+diff --git a/tasks/hicache-page-writeback/tests/runtime/stability.py b/tasks/hicache-page-writeback/tests/runtime/stability.py
+index 724b0454..00cfa677 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/stability.py
++++ b/tasks/hicache-page-writeback/tests/runtime/stability.py
+@@ -10,9 +10,11 @@ SLOW_FACTOR = 1.5
+ MAX_SLOW_FRACTION = .20
+ 
+ 
+-def summarize_identity(pairs):
++def summarize_identity(pairs, expected_pairs=CONTROL_PAIRS):
+     from timing_stats import summarize_pairs
+-    if len(pairs) != CONTROL_PAIRS:
++    if type(expected_pairs) is not int or expected_pairs <= 0 or expected_pairs % 2:
++        raise ValueError("Trusted identity requires a fixed positive even pair count")
++    if len(pairs) != expected_pairs:
+         raise ValueError("Incomplete trusted identity control")
+     summary = summarize_pairs(pairs)
+     ratios = [math.log(p["runs"]["0"]["seconds"] / p["runs"]["1"]["seconds"])
+diff --git a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+index cb1454b4..35c71165 100644
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -53,6 +53,7 @@ def paired_speedup(pairs):
+ def pair_count(settings, payload_bytes, regression=False):
+     count = (settings["regression_pairs"] if regression else
+              settings["small_pairs"] if payload_bytes <= settings["small_payload_bytes"] else
++             settings["medium_pairs"] if payload_bytes <= settings["medium_payload_bytes"] else
+              settings["pairs"])
+     if type(count) is not int or count <= 0 or count % 2:
+         raise ValueError("The timed pair count must be a positive even integer")
+@@ -65,7 +66,7 @@ def protocol_receipt(runtime, settings):
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v3",
++        "version": "trusted-identity-quantile-v4",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+                           for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},

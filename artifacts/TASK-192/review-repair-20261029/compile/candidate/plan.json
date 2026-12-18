@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "default": {
+    "form": "direct",
+    "entry": "direct_page_stream8",
+    "blocks": 32,
+    "threads": 128
+  },
+  "rules": []
+}

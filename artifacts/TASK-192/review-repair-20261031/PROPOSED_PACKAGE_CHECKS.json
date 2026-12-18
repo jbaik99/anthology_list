@@ -1,0 +1,21 @@
+{
+  "published_head": "52e84ae9bdb5a850209939ab685ddfa30db0b965",
+  "pr_changed": false,
+  "gpu_runs": 0,
+  "cpu": {
+    "passed": 138,
+    "seconds": 210.333,
+    "log": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/index-hoist-cpu.log"
+  },
+  "static": {
+    "passed": 25,
+    "failed": 0,
+    "warnings": 1
+  },
+  "patch_sha256": "685e8aaf9c0db10fa2b385181f48834bc9d986300fb53c62b8d47af37ae8db85",
+  "patch_apply_and_whitespace_check": "PASS",
+  "review_map": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/REVIEW_MAP.json",
+  "not_a_release_qualification": "No GPU performance or accepted review for the proposed source; 1.10 is still unqualified.",
+  "index_hoist_proof": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/index-hoist-proof.json",
+  "expected_submission": "/home/ubuntu/anthology/artifacts/TASK-192/review-repair-20261031/proposed-final-expected.json"
+}

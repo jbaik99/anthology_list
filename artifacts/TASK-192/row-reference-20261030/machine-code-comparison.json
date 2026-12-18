@@ -1,0 +1,12 @@
+{
+  "compiler": "CUDA 12.8.93, SM90, no GPU execution",
+  "baseline_machine_code_identical": true,
+  "entry_sha256": {
+    ".text.direct_layer_rows16": "60438aba188f897fe5d475a7f91080cad80371ae834a70f3a3d417bb7810569d",
+    ".text.direct_striped16": "25157cb479a66f65a1c03bcf838bb0c971d7a0bfb3b88883011dcf8d6a021201",
+    ".text.direct_striped8": "528a48bf536e06328418b912ab5e96608cad948474f6bda95d4dc725a82b016b",
+    ".text.direct_subwarp16": "1c5b00b93627d2c6beee378ea60d6b71c19f7b6c04ba2924577df19aa865e52d",
+    ".text.direct_subwarp8": "36b0be041f7d2c77a66dd66e131746fdc5239701f5d88d296ba016a89b22f0a6",
+    ".text.writeback": "0a27d59aa5dad7c2bc5c99e1c4ecfa5d3551045beb00dfceb5295da8ca99ef80"
+  }
+}

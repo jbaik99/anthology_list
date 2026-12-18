@@ -1,0 +1,20 @@
+{
+  "environment/workspace/starter/kernels.cu": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13",
+  "environment/workspace/starter/plan.json": "c5deecb4c3c8bc2032dfe83c4e17b005e4ef35ec091b2f49a6ad520bafa9e777",
+  "tests/starter/kernels.cu": "48da5bda079af3c6d25215ff87ab735db9ab0c006ba3904cb9c5d3a4476c8a13",
+  "tests/starter/plan.json": "c5deecb4c3c8bc2032dfe83c4e17b005e4ef35ec091b2f49a6ad520bafa9e777",
+  "environment/workspace/writeback_abi.cuh": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a",
+  "tests/writeback_abi.cuh": "b98f57d355d1277aca33f6ab0a3433030914cead5fd2c537cf0fe5e5cab0507a",
+  "environment/workspace/runtime/settings.json": "2f337245b600a4508728f540af3514710f652da3f76ba2665507d16b512692d8",
+  "tests/runtime/settings.json": "2f337245b600a4508728f540af3514710f652da3f76ba2665507d16b512692d8",
+  "environment/workspace/runtime/stability.py": "b27cd2cf9e3fef4ced263051e663e440930ffba04ae0abba7e4a753906ca484b",
+  "tests/runtime/stability.py": "b27cd2cf9e3fef4ced263051e663e440930ffba04ae0abba7e4a753906ca484b",
+  "environment/workspace/runtime/evaluate.py": "29160ab685489a14bd7c216b44b39d3cd355a9e40dee9ef1764fb9b817be252c",
+  "tests/runtime/evaluate.py": "5ed37725f25d78ca55f807baf8dad28e28dfe58bec97f608612d3b0db122d15b",
+  "environment/workspace/runtime/worker.cpp": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+  "tests/runtime/worker.cpp": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+  "environment/workspace/runtime/fixtures.py": "258f01a9733d95d089218934a8cdbccdcde87afee829ae81fb3b27841a6f6dac",
+  "tests/runtime/fixtures.py": "258f01a9733d95d089218934a8cdbccdcde87afee829ae81fb3b27841a6f6dac",
+  "solution/baseline.sh": "483bd2d713c83c4fe476a6836eee327e518248338489e837d5629c2ae85bbb88",
+  "solution/reference/profile.json": "a7787f9b5fd9cf2c863828a8da9e91af0fd2093cc7d78eb45c6fab27ceffd0fc"
+}

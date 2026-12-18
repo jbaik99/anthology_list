@@ -1,0 +1,22 @@
+{
+  "base_head": "f80c096bc0c49bd0d75fb7cbdc232286142ddd7d",
+  "file_count": 2,
+  "files": [
+    "tasks/hicache-page-writeback/task.toml",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md"
+  ],
+  "patch_sha256": "6f0d108c86640c5c88b95943f03c6753ad7f3e1bd743d1fec0180d3827105ee4",
+  "runtime_code_changed": false,
+  "source_applied": false,
+  "commits": 0,
+  "pushes": 0,
+  "gpu_runs": 0,
+  "pr_body_changed": false,
+  "qa_comment": "https://github.com/anthology-research/inference-optimization-1/pull/297#issuecomment-6590039812",
+  "static_counts": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "patch_apply_and_whitespace_check": true,
+  "unchanged_runtime_and_gpu_file_count": 83
+}

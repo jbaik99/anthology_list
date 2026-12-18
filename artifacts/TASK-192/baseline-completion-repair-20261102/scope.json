@@ -1,0 +1,5 @@
+{
+  "base_head": "8817daae248d5c66f42508ff8650ce6d1317ce1e",
+  "current_pr_modified": false,
+  "scope": "Completion-wait change only. Preserve all kernels, plans, scoring, admission, controls, oracle, watchdog and final context synchronization. Unapplied review patch; no GPU/commit/push/PR changes."
+}

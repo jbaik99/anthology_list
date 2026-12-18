@@ -1,0 +1,122 @@
+{
+    "id": "97ae3670-724e-4596-8931-9756909744c1",
+    "task_name": "inference-optimization-1/hicache-page-writeback",
+    "trial_name": "probe-task__NJv8KE7",
+    "trial_uri": "file:///jobs/jobs/8158ea1b-5f89-47d2-bea9-76dbd29f0f65/da8858ac-07e4-44a3-9f14-b58e9e0acd10/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65/probe-task__NJv8KE7",
+    "task_id": {
+        "path": "/work/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65/probe-task"
+    },
+    "source": null,
+    "task_checksum": "35a811808cd4452ab10cbd244895be5c07f28855a1c15daa73a559443dea2b79",
+    "config": {
+        "task": {
+            "path": "/work/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65/probe-task",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "probe-task__NJv8KE7",
+        "trials_dir": "/jobs/jobs/8158ea1b-5f89-47d2-bea9-76dbd29f0f65/da8858ac-07e4-44a3-9f14-b58e9e0acd10/probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "oracle",
+            "import_path": null,
+            "model_name": null,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "env": {
+                "SEED": "0",
+                "RSI_BASELINE_RUN": "1"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "daytona",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {
+                "ttl_minutes": 30,
+                "labels": {
+                    "argo.launch_id": "da8858ac-07e4-44a3-9f14-b58e9e0acd10",
+                    "argo.probe_id": "8158ea1b-5f89-47d2-bea9-76dbd29f0f65",
+                    "rsi.kind": "probe",
+                    "rsi.repository": "anthology-research/inference-optimization-1",
+                    "rsi.run_id": "probe-8158ea1b-5f89-47d2-bea9-76dbd29f0f65"
+                }
+            },
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": true
+        },
+        "artifacts": [
+            "/workspace/submission"
+        ],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "d39ab186-d5d9-4633-8a88-c9b088fa774b",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "oracle",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": null,
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-10-27T16:59:32.858486Z",
+    "finished_at": "2026-10-27T17:12:09.016762Z",
+    "environment_setup": {
+        "started_at": "2026-10-27T16:59:33.388331Z",
+        "finished_at": "2026-10-27T16:59:36.316996Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-10-27T16:59:36.830358Z",
+        "finished_at": "2026-10-27T16:59:36.830463Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-10-27T16:59:36.830562Z",
+        "finished_at": "2026-10-27T17:11:59.140979Z"
+    },
+    "verifier": null,
+    "step_results": null
+}

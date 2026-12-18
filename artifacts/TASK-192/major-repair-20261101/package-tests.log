@@ -1,0 +1,9 @@
+test_approved_proposal_retains_every_original_case_in_primary_metric (test_reference_package.ReferencePackage) ... ok
+test_fixed_candidate_and_controls_package_without_altering_starter (test_reference_package.ReferencePackage) ... ok
+test_reference_entrypoint_packages_without_starting_nested_evaluation (test_reference_package.ReferencePackage) ... ok
+test_reference_packaging_does_not_touch_evaluator_reports_or_lock (test_reference_package.ReferencePackage) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.026s
+
+OK

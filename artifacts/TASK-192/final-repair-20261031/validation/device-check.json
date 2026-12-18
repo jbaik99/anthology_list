@@ -1,0 +1,10 @@
+{
+  "head_before_repair": "3aed330591f3d7fd9b26595295d025f8f79cd3b7",
+  "source_sha256": "4cedabd09f84520b1fc29f4cb5736cc3ca1dd7bdff36027190fbc119a63a885d",
+  "ptx_sha256": "01863989d70225aad807a7a66606cb72227c344253646fe69361b7cf6c415b36",
+  "cubin_sha256": "31601c095ef24cd108c2aad5b3c7dfcc194bed2cb4d3db0740e96607824d5ca5",
+  "read_completion_wait": true,
+  "full_completion_at_exit": true,
+  "ptxas": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_tma_rows' for 'sm_90'\nptxas info    : Function properties for direct_tma_rows\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 39 registers, used 0 barriers, 24600 bytes smem\nptxas info    : Compile time = 239.363 ms\nptxas info    : Compiling entry function 'writeback' for 'sm_90'\nptxas info    : Function properties for writeback\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 9.111 ms\n",
+  "gpu_executed": false
+}

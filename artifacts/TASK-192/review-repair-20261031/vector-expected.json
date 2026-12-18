@@ -1,0 +1,29 @@
+{
+  "head_sha": "fafefc0ce9f5af769fa7ecca464f838e983b09df",
+  "profile": "vector_128",
+  "submission_sha256": "8aa2ec61410118d3a8a8206f0331757e899adb1f0ececa466ad5464506929ef0",
+  "timing_protocol": {
+    "version": "dedicated-wake-trimmed-log-v1",
+    "settings": {
+      "pairs": 12,
+      "warmup_pairs": 2,
+      "scratch_bytes": 268435456,
+      "build_timeout_seconds": 300,
+      "call_timeout_seconds": 30,
+      "io_timeout_seconds": 180,
+      "full_timeout_seconds": 7000,
+      "small_pairs": 24,
+      "small_payload_bytes": 4194304,
+      "regression_pairs": 6
+    },
+    "source_sha256": {
+      "worker.cpp": "3fc1803f97fba13b4c7856b3363870cbfb06bef33596007fba3e9bcc539ee82b",
+      "wake.cu": "4cfbdba5693771e4f522efe47f76766e43f490a7743cbf4f3b372f4f3bc482ba",
+      "timing_stats.py": "1f5577517819fbc18f9c921f872603c45fcfbbcd31ebb4cbc7eb19e4e7fcd4b8",
+      "fixtures.py": "a3f3c721a1b00e9d6dfd786a4e96dee12a504975fe4531af3ea122cebf322753"
+    },
+    "supervisor_worker_sha256": "80da81455b0b1b8f2862d919584868cde942729ba1dabb16fe66f3be0f577d1c",
+    "sha256": "1e295436be5a398ce41ceb443016208ccffc59568414f1c8ed98e18ed92ff8f2"
+  },
+  "scope": "approved original 24 cases; all equally weighted"
+}

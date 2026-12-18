@@ -1,0 +1,57 @@
+Implementation response for d91561efd7a60eb201b3230d16bc7b33868324aa
+
+This response addresses the current implementation QA and the original human review. The implementation retains the approved 24 equally weighted cases, including all 15 large cases, and the unchanged launch-tuned SGLang starter.
+
+Current measured evidence
+https://github.com/anthology-research/inference-optimization-1/actions/runs/41328001336/artifacts/13091594513
+
+Evaluation       Speedup       Status
+validation 1     1.007777882x   valid; Gen4 x16, timing non-representative
+test 1           1.030545254x   valid; Gen5 x16
+validation 2     missing       unsupported driver 580.126.16; zero cases executed
+test 2           missing       not started after validation 2 failed admission
+validation 3     1.014118638x   valid; Gen5 x16
+test 3           1.026646244x   valid; Gen5 x16
+
+The collection result is failure because two required results are missing. Missing runs are not scored as zero and the four completed results are not presented as a complete qualification.
+
+Both completed test evaluations improve all 24 cases. Their large-case geometric-mean speedups are 1.027957594x and 1.013889337x. Validation 3 regresses on the three L16/D1024/P4 mapping cases (0.98327–0.98557x). These observations are retained.
+
+All four completed evaluations use submission SHA256 b32518e7992a2fe8349ebf77f66779e4eb73257f951913d29418b50e297085db and timing receipt 0a8a645b9fb63e6b188e2ee1586526d47d36bfab3d4f3e22f6dc5b98ce233d5a. Each passed correctness and all 14 independent identity controls.
+
+QA finding: validation duration, large-case quick feedback, deadline attribution
+Disposition: fixed at this head, as confirmed by the current QA.
+Verifier wall time is 47.4–59.7 minutes. Quick mode includes 128 MiB and 1 GiB cases. The global deadline attributes an overrun to the candidate only under the stated per-call/cumulative-time conditions. Per-call resets, full byte checks, the full estimator and control thresholds are unchanged.
+
+QA finding: identical-submission variation across admitted hosts
+Disposition: implementation repair completed; cross-class qualification remains open.
+The active candidate has removed bulk/TMA host output. It uses ordinary coalesced SM vector stores and two input buffers. Its entry retains the historical name direct_tma_rows for ABI compatibility; TMA is used only for local GPU-to-shared input on wide rows. The actual compiled PTX contains no bulk/TMA host-output instruction.
+The preceding af936cb submission's valid 0.911076x result remains in the record. It measures the preceding source. The current collection contains no completed 00:09.0-class run, so the current source's behavior on that class is not established.
+The three completed Gen5 results span 1.01412–1.03055x. They include different input suites and hosts, so the observations establish variation but do not isolate its cause. No host is excluded because the candidate performed poorly. The driver rejection is a distinct pre-test memory-protection compatibility failure.
+
+Human/QA finding: headroom beyond straightforward vectorization
+Disposition: open.
+The current measurements establish repeatable correctness and positive speedup on the completed Gen5 evaluations. They do not establish matched-protocol separation from the fixed vector and launch-only controls, or a wider set of independently useful optimization levers above the strong starter.
+The 1.05 target is provisional; the current Gen5 reference measurements do not reach it. The target, baseline, case weights and operation have not been changed to turn these observations into a passing qualification.
+This is the remaining task-design finding from the approved proposal's hosted qualification safeguard. It cannot be closed by relabeling historical vector results, changing the reward anchors, or substituting baseline calibration for a candidate comparison.
+
+QA finding: agent-visible reward mapping
+Disposition: justified for the mandatory machine-readable output; optional narration can be removed.
+TASK_REQUIREMENTS.md requires validation and test to apply equivalent reward calculations and write finite numeric reward.json fields. Removing the reward or using a different public mapping would violate that contract.
+https://github.com/anthology-research/inference-optimization-1/blob/main/docs/TASK_REQUIREMENTS.md#validation-and-test-contract
+The same human reviewer accepted this disposition in:
+https://github.com/anthology-research/inference-optimization-1/pull/156#pullrequestreview-5697282718
+https://github.com/anthology-research/inference-optimization-1/pull/286#pullrequestreview-5694550803
+Current stdout/quick/detailed feedback reports engineering metrics. The mandatory result file remains. No claim is made that the installed helper is inaccessible. The remaining schema comment and public mapping-bucket machinery are visible; no hidden seeds, data or oracle bytes are disclosed by that machinery.
+
+QA finding: Gen4 development hosts
+Disposition: open environment qualification issue.
+The current development evaluator records a non-representative warning, whereas hidden evaluation refuses non-Gen5-x16 hosts. No actual agent rollout is claimed qualified by the four reference results. The current healthcheck verifies files only. A link-aware setup check and verification of host-replacement behavior are needed before claiming aligned development and evaluation provisioning.
+
+Baseline and check-in status
+task.toml intentionally marks baseline statistics provisional because the CPU-input/transport receipt changed. The preceding af936cb baseline is not relabeled as a d91561efd baseline. A matching full baseline collection is outstanding.
+The latest QA has run on this head. This response does not mark open performance findings resolved, declare Ready for Check-in, or request a waiver based solely on the small observed percentage.
+
+Request
+Please re-review the current implementation and this disposition against the approved proposal and your existing findings. The concrete engineering repairs and measured improvements are recorded above; the remaining performance-qualification and environment conditions are explicitly identified for your technical review.
+

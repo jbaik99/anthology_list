@@ -1,0 +1,74 @@
+{
+  "base_head": "f80c096bc0c49bd0d75fb7cbdc232286142ddd7d",
+  "files": [
+    "tasks/hicache-page-writeback/environment/workspace/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/fixtures.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/mapped_host.h",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/environment/workspace/runtime/worker.cpp",
+    "tasks/hicache-page-writeback/instruction.md",
+    "tasks/hicache-page-writeback/solution/HOST_ALLOCATION_REPAIR.md",
+    "tasks/hicache-page-writeback/solution/author_checks/test_fixed_official_profiles.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_gen4_development.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_mapped_host.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_memory_admission.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py",
+    "tasks/hicache-page-writeback/solution/author_checks/test_warmup.py",
+    "tasks/hicache-page-writeback/solution/qualification/official_evidence.py",
+    "tasks/hicache-page-writeback/task.toml",
+    "tasks/hicache-page-writeback/tests/runtime/CONTRACT.md",
+    "tasks/hicache-page-writeback/tests/runtime/evaluate.py",
+    "tasks/hicache-page-writeback/tests/runtime/fixtures.py",
+    "tasks/hicache-page-writeback/tests/runtime/mapped_host.h",
+    "tasks/hicache-page-writeback/tests/runtime/timing_stats.py",
+    "tasks/hicache-page-writeback/tests/runtime/worker.cpp"
+  ],
+  "file_count": 22,
+  "patch_sha256": "ac9e4311faf9063cbf2579ced035ca985d1bbf4695ad879f7701c3e3abbec369",
+  "production_applied": false,
+  "commits": 0,
+  "pushes": 0,
+  "new_gpu_jobs": 0,
+  "external_messages": 0,
+  "static_checks": {
+    "PASS": 25,
+    "WARNING": 1
+  },
+  "worker_compile_and_link": "passed with CUDA 12.8 headers and ARM driver stub; no device execution",
+  "candidate_host_major_closed": false,
+  "gpu_performance_effect": "not measured; allocation-path repair hypothesis",
+  "gen4_rollout_issue": "quick feedback restored; equivalent admitted rollout hardware is not established",
+  "cpu_suite": {
+    "initial_full_run": {
+      "tests": 211,
+      "failures": 1,
+      "errors": 9,
+      "seconds": 318.285
+    },
+    "repairs": "Shared protocol-version constant; version assertion updated; isolated warmup tests mock hardware admission explicitly.",
+    "affected_rerun": {
+      "tests": 37,
+      "failures": 0,
+      "errors": 0,
+      "seconds": 12.549,
+      "exit_code": 0,
+      "modules": [
+        "test_gen4_development",
+        "test_mapped_host",
+        "test_memory_admission",
+        "test_fixed_official_profiles",
+        "test_order_preparation",
+        "test_warmup"
+      ]
+    },
+    "note": "The repaired affected tests passed. A second full-suite run has not been performed."
+  },
+  "gpu_source_files_unchanged": 20,
+  "settings_and_stability_thresholds_unchanged": true,
+  "fixture_python_ast_unchanged": true,
+  "runtime_mirrors_match": true,
+  "patch_apply_and_whitespace_check": "passed",
+  "recommendation": "Withheld: not a final submission. Allocation-path causality and GPU effect were not established; Gen4 quick feedback did not close the host-allocation finding.",
+  "replacement_startup_repair": "../preagent-host-repair-20261103/"
+}

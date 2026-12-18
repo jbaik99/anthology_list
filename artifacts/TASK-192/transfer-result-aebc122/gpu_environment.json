@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "command": "nvidia-smi --query-gpu=driver_version,clocks.sm,clocks.max.sm,clocks.mem,clocks_throttle_reasons.active,temperature.gpu,power.draw --format=csv,noheader",
+  "samples": [
+    {
+      "phase": "agent_start",
+      "environment": "agent",
+      "step": null,
+      "captured_at": "2026-10-28T16:34:25.108059+00:00",
+      "gpus": [
+        {
+          "driver_version": "580.105.08",
+          "sm_clock_mhz": 345,
+          "sm_clock_max_mhz": 1980,
+          "mem_clock_mhz": 2619,
+          "throttle_reasons": "0x0000000000000001",
+          "temperature_c": 34,
+          "power_w": 73.27
+        }
+      ],
+      "raw": "580.105.08, 345 MHz, 1980 MHz, 2619 MHz, 0x0000000000000001, 34, 73.27 W",
+      "error": null
+    },
+    {
+      "phase": "agent_end",
+      "environment": "agent",
+      "step": null,
+      "captured_at": "2026-10-28T17:11:43.680924+00:00",
+      "gpus": [
+        {
+          "driver_version": "580.105.08",
+          "sm_clock_mhz": 345,
+          "sm_clock_max_mhz": 1980,
+          "mem_clock_mhz": 2619,
+          "throttle_reasons": "0x0000000000000001",
+          "temperature_c": 37,
+          "power_w": 74.5
+        }
+      ],
+      "raw": "580.105.08, 345 MHz, 1980 MHz, 2619 MHz, 0x0000000000000001, 37, 74.50 W",
+      "error": null
+    },
+    {
+      "phase": "verifier_start",
+      "environment": "agent",
+      "step": null,
+      "captured_at": "2026-10-28T17:12:00.880826+00:00",
+      "gpus": [
+        {
+          "driver_version": "580.105.08",
+          "sm_clock_mhz": 345,
+          "sm_clock_max_mhz": 1980,
+          "mem_clock_mhz": 2619,
+          "throttle_reasons": "0x0000000000000001",
+          "temperature_c": 36,
+          "power_w": 74.11
+        }
+      ],
+      "raw": "580.105.08, 345 MHz, 1980 MHz, 2619 MHz, 0x0000000000000001, 36, 74.11 W",
+      "error": null
+    },
+    {
+      "phase": "verifier_end",
+      "environment": "agent",
+      "step": null,
+      "captured_at": "2026-10-28T17:24:16.170412+00:00",
+      "gpus": [
+        {
+          "driver_version": "580.105.08",
+          "sm_clock_mhz": 345,
+          "sm_clock_max_mhz": 1980,
+          "mem_clock_mhz": 2619,
+          "throttle_reasons": "0x0000000000000001",
+          "temperature_c": 32,
+          "power_w": 72.96
+        }
+      ],
+      "raw": "580.105.08, 345 MHz, 1980 MHz, 2619 MHz, 0x0000000000000001, 32, 72.96 W",
+      "error": null
+    }
+  ]
+}

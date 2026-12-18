@@ -1,0 +1,81 @@
+{
+  "gpu_execution": false,
+  "performance_established": false,
+  "commands": [
+    {
+      "command": [
+        "g++",
+        "-std=c++17",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unknown-pragmas",
+        "-I",
+        "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+        "cpu_model.cpp",
+        "-o",
+        "cpu_model"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "./cpu_model"
+      ],
+      "exit_code": 0,
+      "output": "Passed 55 CPU scenarios, three methods each. CUDA async/synchronization and performance untested.\n"
+    },
+    {
+      "command": [
+        "/tmp/hicache-build-tools/cuda-arm/bin/nvcc",
+        "-std=c++17",
+        "-O3",
+        "-arch=compute_90",
+        "--ptx",
+        "--relocatable-device-code=false",
+        "-I",
+        "/home/ubuntu/anthology/inference-optimization-1/tasks/hicache-page-writeback/environment/workspace",
+        "kernels.cu",
+        "-o",
+        "methods.ptx"
+      ],
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "/tmp/hicache-build-tools/cuda-arm/bin/ptxas",
+        "-v",
+        "-O3",
+        "-arch=sm_90",
+        "methods.ptx",
+        "-o",
+        "methods.cubin"
+      ],
+      "exit_code": 0,
+      "output": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function 'direct_shared_pipeline' for 'sm_90'\nptxas info    : Function properties for direct_shared_pipeline\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 30 registers, used 1 barriers, 32768 bytes smem\nptxas info    : Compile time = 84.272 ms\nptxas info    : Compiling entry function 'direct_page_stream8' for 'sm_90'\nptxas info    : Function properties for direct_page_stream8\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 0 barriers\nptxas info    : Compile time = 525.794 ms\nptxas info    : Compiling entry function 'direct_page_stream4' for 'sm_90'\nptxas info    : Function properties for direct_page_stream4\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 40 registers, used 0 barriers\nptxas info    : Compile time = 267.012 ms\n"
+    },
+    {
+      "command": [
+        "git",
+        "-C",
+        "/home/ubuntu/anthology/inference-optimization-1",
+        "apply",
+        "--check",
+        "/home/ubuntu/anthology/artifacts/TASK-192/review-methods-aebc122/review-cleanup.patch"
+      ],
+      "exit_code": 0,
+      "output": ""
+    }
+  ],
+  "ptx_admission": "passes current production regex checks",
+  "plans_validated": 3,
+  "source_sha256": {
+    "direct_methods.cuh": "de863edcec86f4ea046a77709047304059eefa64ccf5c76e479391106481b2ea",
+    "kernels.cu": "aa5295d1a561190c2a9b9cbd6d51676e2fc342aa9b2327c74f720c369d26bae5",
+    "cpu_model.cpp": "8c62954f8b91c2ddaac9faefa903c4875439c541c23e7d431cce1e4813fe34d7",
+    "candidate-plans.json": "ccb7c75ff28c0d6aad05f49f05f562e10df2017abc1157808be838d04d936374",
+    "review-cleanup.patch": "d859bff80abf2cf3a5bb0435fb620a40701282ee2ad5d1fead08409c7cf95cf9"
+  }
+}

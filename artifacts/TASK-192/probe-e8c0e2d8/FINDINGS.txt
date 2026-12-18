@@ -1,0 +1,50 @@
+TASK-192 probe e8c0e2d8 — result audit
+Run time: 2026-10-29 13:03:31–14:12:13 KST (Harbor job); author comparison 4081.56 s (68 min 1.56 s).
+Archive SHA-256: 8e146f4b91b55bb5e654c111ad35f2c559415bcc03d1f144c0a71eab94397a6b
+
+DECISION: target_not_established; full_suite_qualified=false. Not ready to submit as a successful optimization or proceed to calibration.
+Target: 1.20x. Independent 24-case geometric mean: 0.9138510684x.
+Equivalent geometric-mean candidate/baseline latency ratio: 1.0942702094 (9.427% longer).
+13 cases faster, 11 slower. Baseline identity geometric mean 0.9956134508x; identity aggregate p95 absolute deviation 1.1865%.
+Simple combination 0.7902989777x. Being 1.1563x faster than that losing combination does not satisfy the baseline target.
+
+EXECUTION/CORRECTNESS:
+- Source and runtime SHA-256 values match the uploaded direct-methods package.
+- All 24 cases have 12 screening profiles with 1 warmup and 2 accepted pairs.
+- All 24 confirmation cases and all 3 additional geometries have 2 warmups and 5 accepted pairs per selected plan.
+- 53 correctness edges passed; 5 negative controls rejected. No candidate was disqualified.
+- 1484 successful checked pairs = 53 edges + 864 screen + 504 confirmation + 63 additional; five deliberately failing negative controls are counted separately.
+- Eight HMM admission probes returned the expected outcomes.
+- Raw latency ratios and aggregate were independently recomputed. Each selected execution matches the corresponding screened execution.
+- No timeout, incomplete budget, source mismatch, or plan-entry/launch mismatch explains the failure.
+
+GEOMETRY RESULTS (each combines contiguous/permuted/scattered equally):
+L/D/pages | selected entry, blocks x threads | screening | independent confirmation
+16/256/4 | direct_vector, 128x256 | 1.118667x | 1.072295x
+16/1024/4 | direct_warp_cg, 256x256 | 1.035843x | 0.599643x
+32/256/8 | direct_shared_pipeline, 128x128 | 1.098324x | 1.001846x
+32/1024/16 | direct_vector, 128x256 | 1.033623x | 0.823956x
+64/512/16 | direct_page_stream8, 32x128 | 1.024581x | 1.024297x
+16/2048/64 | direct_page_stream8, 128x128 | 1.014041x | 0.810834x
+64/1024/32 | direct_page_stream8, 32x128 | 1.015778x | 1.040293x
+64/1024/64 | direct_shared_pipeline, 32x128 | 1.018749x | 1.060665x
+
+INTERPRETATION:
+- Best single screened new profile: direct_page_stream8 at 32x128, 1.037460x across 24 cases. It was not independently confirmed on all 24 cases, so it is not a validated substitute result.
+- Large regressions came from selected direct_warp_cg (16/1024/4), direct_vector (32/1024/16), and direct_page_stream8 at 128 blocks (16/2048/64).
+- New 32-block methods retained about 2.4%, 4.0%, and 6.1% geometric-mean gains in three confirmed geometries. These local gains do not establish the overall target.
+- Selected execution configuration was unchanged between phases; data/mappings, worker allocations/context, timing phase and surrounding execution history changed. The logs do not isolate which of these caused the phase-dependent regressions.
+- GPU clocks/per-phase physical placement were not measured sufficiently to assign a causal explanation. A definitive hardware, NUMA, cache or concurrency explanation would be speculative.
+- A post-hoc calculation replacing every losing confirmed case with exact 1.0 gives only 1.025663x. This is a diagnostic using confirmation results, not a new valid submission measurement; it cannot be used for scoring or declared as success.
+
+PROCESS CORRECTION:
+- The actual Harbor trial config sets verifier.disable=true; verifier_result is null.
+- Therefore the platform probe did NOT perform a follow-up official evaluation. Earlier guidance reserving 40 minutes specifically for such evaluation was inaccurate.
+- Top-level Harbor mean=0.0 is not a scored candidate reward: there are no verifier rewards in this archive.
+- All correctness/performance findings above are from the author comparison, not official baseline calibration.
+
+NEXT DECISION:
+- Do not rerun this unchanged ZIP or advance to official baseline/review as though performance is qualified.
+- The present algorithms/selection do not deliver the promised 1.20x. Selection stabilization alone does not supply the missing headroom.
+- Any next implementation needs a concrete kernel-performance change plus evidence distinguishing launch-count sensitivity and changed inputs/allocation/context. Its experiment scope should be reported before another GPU run.
+- This audit did not modify repository source, commit/push, start GPU work or create a replacement upload.

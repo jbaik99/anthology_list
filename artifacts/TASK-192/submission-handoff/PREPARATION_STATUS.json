@@ -1,0 +1,36 @@
+{
+  "recorded_on": "2026-10-28",
+  "baseline_manual_requests_allowed": 1,
+  "baseline_manual_requests_made": 0,
+  "new_platform_probes_made": 0,
+  "remote_pr_created": false,
+  "local_cpu_tests": {
+    "passed": 32,
+    "skipped": 0
+  },
+  "local_static_checks": {
+    "passed": 25,
+    "warnings": 1,
+    "failed": 0,
+    "checker_revision": "9c9a1fa6"
+  },
+  "source_builds": {
+    "x86_64": [
+      "bootstrap",
+      "worker shared library",
+      "guard test executable"
+    ],
+    "cuda_sm90": [
+      "baseline",
+      "staged",
+      "combined",
+      "negative controls",
+      "admission PTX"
+    ],
+    "executed_on_gpu": false,
+    "native_seccomp_test_executed": false,
+    "docker_images_built": false
+  },
+  "latest_workflow_source_revision": "96127bac465936c0f0f1f9153ba4ca0ef0e35cf3",
+  "source_archive_sha256": "e3f0f9259e91db8252cd963fc274a238a92d9d90c76901a239b4879cdd16c9d5"
+}

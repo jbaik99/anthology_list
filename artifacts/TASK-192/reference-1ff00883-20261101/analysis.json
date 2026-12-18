@@ -1,0 +1,135 @@
+{
+  "head": "1ff008834bc940ef62a38ebc466d28319f8e4577",
+  "workflow": 41213690382,
+  "official_result": "failure",
+  "valid_evaluations": 4,
+  "validation3": "measurement_unstable_after_13_cases",
+  "test3": "not_started_after_validation_failure",
+  "valid_geomean": 1.0272552260578185,
+  "records": [
+    {
+      "path": "run-1/harbor-primary-output/41204258078-reference-validation-1/calibration-task__4aJuczD/verifier/details.json",
+      "status": "valid",
+      "error": null,
+      "cases": 28,
+      "result": {
+        "invalid": 0,
+        "speedup": 1.0257565506601791,
+        "latency_ms": 5.8681894479166665,
+        "payload_gbps": 49.89121020784143
+      },
+      "small_speedup": 1.0414870193728327,
+      "large_speedup": 1.016432543865193,
+      "stability_summary": {
+        "passed": true,
+        "speedup": 1.0005459965234549,
+        "signed_deviation": 0.0005459965234548836,
+        "threshold": 0.003
+      },
+      "failed_control": null
+    },
+    {
+      "path": "run-1/harbor-test-output/41204258078-reference-test-1/calibration-test-task__Jab9qRG/verifier/details.json",
+      "status": "valid",
+      "error": null,
+      "cases": 28,
+      "result": {
+        "invalid": 0,
+        "speedup": 1.025969045671445,
+        "latency_ms": 5.85214334375,
+        "payload_gbps": 50.08379565348632
+      },
+      "small_speedup": 1.0425825641466828,
+      "large_speedup": 1.01612827930619,
+      "stability_summary": {
+        "passed": true,
+        "speedup": 1.0002207712201365,
+        "signed_deviation": 0.0002207712201365286,
+        "threshold": 0.003
+      },
+      "failed_control": null
+    },
+    {
+      "path": "run-2/harbor-primary-output/41204258078-reference-validation-2/calibration-task__4686f9x/verifier/details.json",
+      "status": "valid",
+      "error": null,
+      "cases": 28,
+      "result": {
+        "invalid": 0,
+        "speedup": 1.0286892638408405,
+        "latency_ms": 5.8480245,
+        "payload_gbps": 50.07561765926516
+      },
+      "small_speedup": 1.0561574798093722,
+      "large_speedup": 1.0125524390302156,
+      "stability_summary": {
+        "passed": true,
+        "speedup": 1.0008371942144234,
+        "signed_deviation": 0.000837194214423409,
+        "threshold": 0.003
+      },
+      "failed_control": null
+    },
+    {
+      "path": "run-2/harbor-test-output/41204258078-reference-test-2/calibration-test-task__ddELF3e/verifier/details.json",
+      "status": "valid",
+      "error": null,
+      "cases": 28,
+      "result": {
+        "invalid": 0,
+        "speedup": 1.0286098365766525,
+        "latency_ms": 5.840188625000001,
+        "payload_gbps": 50.36181707319048
+      },
+      "small_speedup": 1.056027838555581,
+      "large_speedup": 1.0125019232410417,
+      "stability_summary": {
+        "passed": true,
+        "speedup": 1.001379000603852,
+        "signed_deviation": 0.0013790006038520985,
+        "threshold": 0.003
+      },
+      "failed_control": null
+    },
+    {
+      "path": "run-3/harbor-primary-output/41204258078-reference-validation-3/calibration-task__NFnsp2S/verifier/details.json",
+      "status": "measurement_unstable",
+      "error": "Trusted baseline stability failed: trusted identity differs from unity by more than 1%",
+      "cases": 13,
+      "result": null,
+      "small_speedup": null,
+      "large_speedup": null,
+      "stability_summary": null,
+      "failed_control": {
+        "L": 32,
+        "D": 256,
+        "pages": 8,
+        "phase": "after",
+        "summary": {
+          "passed": false,
+          "reasons": [
+            "trusted identity differs from unity by more than 1%"
+          ],
+          "speedup": 1.0104389802383467,
+          "order_medians": {
+            "0": 1.004276627183686,
+            "1": 1.0114335872647482
+          },
+          "log_iqr": 0.03963210178073464,
+          "slow_fraction": {
+            "0": 0.0,
+            "1": 0.0
+          },
+          "thresholds": {
+            "case_deviation": 0.01,
+            "aggregate_deviation": 0.003,
+            "slow_factor": 1.5,
+            "slow_fraction": 0.2
+          }
+        }
+      }
+    }
+  ],
+  "code_changed": false,
+  "new_gpu_jobs_dispatched": false
+}

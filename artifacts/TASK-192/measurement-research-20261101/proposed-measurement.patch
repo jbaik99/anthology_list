@@ -1,0 +1,368 @@
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/evaluate.py
+@@ -331,11 +331,12 @@
+ 
+     def prepare(self, fixture):
+         self.candidate_phase = False
+-        if fixture is not self.loaded_fixture:
+-            self.loaded_fixture = None
+-            self.transport.load(fixture)
+-            fixture.expected  # build private references outside the timed call
+-            self.loaded_fixture = fixture
++        # Materialize private references before the identical CPU transport
++        # refresh used by BOTH modules. Neither operation is timed.
++        self.loaded_fixture = None
++        fixture.expected
++        self.transport.load(fixture)
++        self.loaded_fixture = fixture
+         self.send(f"PREPARE {len(fixture.src_pages)}\n".encode())
+         self.send(fixture.src_pages)
+         self.send(fixture.dst_pages)
+@@ -512,6 +513,7 @@
+     from fixtures import make_fixture
+     from stability import CONTROL_WARMUPS, summarize_identity
+     from timing_stats import pair_count
++    from timing_order import balanced_orders
+     repetitions = pair_count(settings, 2 * l * d * pages * PAGE * 2)
+     label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
+     control_directory = directory / label
+@@ -523,12 +525,15 @@
+     worker = None
+     try:
+         worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
++        order_key = [report.get("fixture_seed", 0), "identity", phase, l, d, pages]
++        orders = ([(i % 2, 1 - i % 2) for i in range(CONTROL_WARMUPS)] +
++                  balanced_orders(repetitions, order_key + ["timed"]))
+         for repetition in range(CONTROL_WARMUPS + repetitions):
+             seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
+             seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
+             fixture = make_fixture(l, d, pages, "contiguous", seed,
+                                    report["stability_mapping_bucket"])
+-            order = (0, 1) if repetition % 2 == 0 else (1, 0)
++            order = orders[repetition]
+             values = {}
+             for module in order:
+                 worker.prepare(fixture)
+@@ -660,13 +665,17 @@
+                           "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 from timing_stats import pair_count, summarize_pairs
++                from timing_order import balanced_orders
+                 repetitions = pair_count(settings, 2 * l * pages * PAGE * d * 2,
+                                          regression=record["role"] == "regression") if measured else 1
+                 warmups = settings["warmup_pairs"] if measured else 0
++                order_key = [report.get("fixture_seed", 0), l, d, pages, kind]
++                orders = ([(i % 2, 1 - i % 2) for i in range(warmups)] +
++                          balanced_orders(repetitions, order_key + ["timed"], allow_single=not measured))
+                 for repetition in range(warmups + repetitions):
+                     seed = int(rng.integers(0, 2**63))
+                     fixture = make_fixture(l, d, pages, kind, seed, suite["mapping_bucket"])
+-                    order = (0, 1) if repetition % 2 == 0 else (1, 0)
++                    order = orders[repetition]
+                     values = {}
+                     preparation = time.monotonic()
+                     for module in order:
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/settings.json
+@@ -8,7 +8,7 @@
+   "full_timeout_seconds": 7000,
+   "small_pairs": 192,
+   "small_payload_bytes": 4194304,
+-  "medium_pairs": 48,
++  "medium_pairs": 192,
+   "medium_payload_bytes": 33554432,
+   "regression_pairs": 6
+ }
+--- /dev/null
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_order.py
+@@ -0,0 +1,20 @@
++"""Predeclared, balanced randomized orders; independent of measured results."""
++import hashlib
++import json
++import random
++
++
++def balanced_orders(count, key, *, allow_single=False):
++    if type(count) is not int or count < 0 or (count % 2 and not (allow_single and count == 1)):
++        raise ValueError("Require a fixed nonnegative even pair count")
++    seed = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).digest()
++    rng = random.Random(seed)
++    result = []
++    # Each four-pair block has two occurrences of each first module. The last
++    # two-pair block and correctness-only single pair are explicitly handled.
++    for start in range(0, count, 4):
++        length = min(4, count - start)
++        first = [0, 1] * (length // 2) if length != 1 else [rng.randrange(2)]
++        rng.shuffle(first)
++        result.extend((module, 1 - module) for module in first)
++    return result
+--- a/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/environment/workspace/runtime/timing_stats.py
+@@ -66,10 +66,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v4",
++        "version": "trusted-identity-quantile-v5",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(
+--- /dev/null
++++ b/tasks/hicache-page-writeback/solution/author_checks/test_order_preparation.py
+@@ -0,0 +1,105 @@
++"""Regression checks for the proposed ordering and preparation correction."""
++import importlib.util
++from pathlib import Path
++import sys
++import unittest
++
++TASK = Path(__file__).resolve().parents[2]
++sys.path.insert(0, str(TASK / "environment/workspace/runtime"))
++import evaluate
++from timing_order import balanced_orders
++from timing_stats import summarize_pairs, protocol_receipt
++
++
++class BalancedPreparation(unittest.TestCase):
++    def test_both_calls_refresh_transport_before_worker_preparation(self):
++        operations = []
++        class Fixture:
++            @property
++            def expected(self):
++                operations.append("private-oracle")
++            src_pages = b"source"
++            dst_pages = b"destination"
++        class Transport:
++            def load(self, fixture):
++                operations.append("transport")
++        worker = object.__new__(evaluate.Worker)
++        worker.loaded_fixture = None
++        worker.transport = Transport()
++        worker.send = lambda value: operations.append("worker-request")
++        worker.line = lambda: b"PREPARED\n"
++        fixture = Fixture()
++        worker.prepare(fixture)
++        first = list(operations)
++        operations.clear()
++        worker.prepare(fixture)
++        self.assertEqual(first, operations)
++        self.assertEqual(operations[:2], ["private-oracle", "transport"])
++
++
++class PredeclaredOrder(unittest.TestCase):
++    def test_medium_identity_uses_the_same_fixed_192_pairs_and_full_checks(self):
++        import json
++        import tempfile
++        from unittest import mock
++        import fixtures
++        worker = mock.Mock(device="CPU-ONLY-MOCK")
++        worker.timed_call.return_value = .001
++        worker.inspect.return_value = {}
++        worker.diagnostics.return_value = {}
++        settings = json.loads((TASK/"environment/workspace/runtime/settings.json").read_text())
++        report = {"stability_mapping_bucket": "CPU-ONLY"}
++        with tempfile.TemporaryDirectory() as directory:
++            with mock.patch.object(evaluate, "REPORTS", Path(directory)), \
++                 mock.patch.object(evaluate, "Worker", return_value=worker) as factory, \
++                 mock.patch.object(fixtures, "make_fixture", return_value=object()):
++                evaluate.run_identity_stability(32, 256, 8, "TRUSTED", {}, Path(directory),
++                                                settings, 123., report, "before")
++        self.assertEqual(factory.call_args.args[2:4], ("TRUSTED", "TRUSTED"))
++        self.assertEqual(len(report["stability_controls"][0]["pairs"]), 192)
++        self.assertEqual(worker.prepare.call_count, 388)
++        self.assertEqual(worker.inspect.call_count, 388)
++        self.assertEqual(settings["medium_pairs"], settings["small_pairs"])
++        self.assertEqual(settings["pairs"], 12)
++
++    def test_balanced_in_each_block_and_for_complete_run(self):
++        for count in (0, 2, 6, 12, 48, 192):
++            for seed in range(100):
++                orders = balanced_orders(count, [seed, "fixed geometry"])
++                self.assertEqual(len(orders), count)
++                self.assertEqual(sum(o[0] == 0 for o in orders), count // 2)
++                for start in range(0, count, 4):
++                    block = orders[start:start+4]
++                    self.assertEqual(sum(o[0] == 0 for o in block), len(block) // 2)
++                self.assertTrue(all(set(o) == {0, 1} for o in orders))
++
++    def test_reproducible_without_a_timing_or_submission_argument(self):
++        self.assertEqual(balanced_orders(192, [1, 2, "timed"]),
++                         balanced_orders(192, [1, 2, "timed"]))
++        self.assertGreater(len({tuple(balanced_orders(48, [seed])) for seed in range(20)}), 10)
++
++    def test_single_correctness_pair_requires_explicit_permission(self):
++        for value in (-2, 1, 3, True, 1.0):
++            with self.assertRaises(ValueError):
++                balanced_orders(value, "key")
++        self.assertEqual(len(balanced_orders(1, "edge", allow_single=True)), 1)
++
++    def test_fixed_latency_ratio_and_every_observation_are_preserved(self):
++        for seed in range(100):
++            orders = balanced_orders(48, [seed])
++            pairs = [{"order": list(order), "runs": {
++                "0": {"seconds": .0015}, "1": {"seconds": .001}}} for order in orders]
++            self.assertAlmostEqual(summarize_pairs(pairs)["speedup"], 1.5)
++            self.assertEqual(len(pairs), 48)
++
++    def test_both_runtime_receipts_bind_the_new_schedule(self):
++        import json
++        paths = [TASK / "environment/workspace/runtime", TASK / "tests/runtime"]
++        receipts = [protocol_receipt(p, json.loads((p/"settings.json").read_text())) for p in paths]
++        self.assertEqual(receipts[0], receipts[1])
++        self.assertIn("timing_order.py", receipts[0]["source_sha256"])
++        self.assertEqual(receipts[0]["version"], "trusted-identity-quantile-v5")
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
++++ b/tasks/hicache-page-writeback/solution/qualification/official_evidence.py
+@@ -39,7 +39,7 @@
+             identifier = protocol.pop("sha256")
+             if hashlib.sha256(json.dumps(protocol, sort_keys=True).encode()).hexdigest() != identifier:
+                 raise ValueError("Protocol receipt is inconsistent")
+-            if protocol["version"] != "trusted-identity-quantile-v4":
++            if protocol["version"] != "trusted-identity-quantile-v5":
+                 raise ValueError("Old timing protocol cannot qualify the repair")
+             controls = report["stability_controls"]
+             expected_controls = {(l, d, phase) for l, d, p, k in expected
+--- a/tasks/hicache-page-writeback/task.toml
++++ b/tasks/hicache-page-writeback/task.toml
+@@ -24,17 +24,17 @@
+ 
+ [[metadata.metrics]]
+ name = "speedup"
+-description = "Geometric mean over 24 proposal-suite order-balanced trimmed-log paired complete-call ratios; every proposal case has equal weight."
++description = "Geometric mean over 24 proposal-suite ratios of fixed 25th-percentile complete-call latencies over balanced orders; every proposal case has equal weight."
+ direction = "higher_better"
+ 
+ [[metadata.metrics]]
+ name = "latency_ms"
+-description = "Arithmetic mean of median candidate complete-call latencies over the 24 primary proposal cases."
++description = "Arithmetic mean of 25th-percentile candidate complete-call latencies over the 24 primary proposal cases."
+ direction = "lower_better"
+ 
+ [[metadata.metrics]]
+ name = "payload_gbps"
+-description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by median candidate complete-call time, in decimal GB/s."
++description = "Arithmetic mean over the 24 primary proposal cases of payload bytes divided by 25th-percentile candidate complete-call time, in decimal GB/s."
+ direction = "higher_better"
+ 
+ [agent]
+--- a/tasks/hicache-page-writeback/tests/runtime/evaluate.py
++++ b/tasks/hicache-page-writeback/tests/runtime/evaluate.py
+@@ -332,11 +332,12 @@
+ 
+     def prepare(self, fixture):
+         self.candidate_phase = False
+-        if fixture is not self.loaded_fixture:
+-            self.loaded_fixture = None
+-            self.transport.load(fixture)
+-            fixture.expected  # build private references outside the timed call
+-            self.loaded_fixture = fixture
++        # Materialize private references before the identical CPU transport
++        # refresh used by BOTH modules. Neither operation is timed.
++        self.loaded_fixture = None
++        fixture.expected
++        self.transport.load(fixture)
++        self.loaded_fixture = fixture
+         self.send(f"PREPARE {len(fixture.src_pages)}\n".encode())
+         self.send(fixture.src_pages)
+         self.send(fixture.dst_pages)
+@@ -513,6 +514,7 @@
+     from fixtures import make_fixture
+     from stability import CONTROL_WARMUPS, summarize_identity
+     from timing_stats import pair_count
++    from timing_order import balanced_orders
+     repetitions = pair_count(settings, 2 * l * d * pages * PAGE * 2)
+     label = f"identity-{phase}-{l}-{d}-" + str(len(report.get("stability_controls", [])))
+     control_directory = directory / label
+@@ -524,12 +526,15 @@
+     worker = None
+     try:
+         worker = Worker(l, d, baseline, baseline, control_directory, settings, deadline)
++        order_key = [report.get("fixture_seed", 0), "identity", phase, l, d, pages]
++        orders = ([(i % 2, 1 - i % 2) for i in range(CONTROL_WARMUPS)] +
++                  balanced_orders(repetitions, order_key + ["timed"]))
+         for repetition in range(CONTROL_WARMUPS + repetitions):
+             seed_material = json.dumps([report.get("fixture_seed", 0), "identity", phase, l, d, pages, repetition]).encode()
+             seed = int.from_bytes(hashlib.sha256(seed_material).digest()[:8], "little") & ((1 << 63) - 1)
+             fixture = make_fixture(l, d, pages, "contiguous", seed,
+                                    report["stability_mapping_bucket"])
+-            order = (0, 1) if repetition % 2 == 0 else (1, 0)
++            order = orders[repetition]
+             values = {}
+             for module in order:
+                 worker.prepare(fixture)
+@@ -654,13 +659,17 @@
+                           "warmup_pairs": [], "pairs": [], "device": worker.device}
+                 report["cases"].append(record)
+                 from timing_stats import pair_count, summarize_pairs
++                from timing_order import balanced_orders
+                 repetitions = pair_count(settings, 2 * l * pages * PAGE * d * 2,
+                                          regression=record["role"] == "regression") if measured else 1
+                 warmups = settings["warmup_pairs"] if measured else 0
++                order_key = [report.get("fixture_seed", 0), l, d, pages, kind]
++                orders = ([(i % 2, 1 - i % 2) for i in range(warmups)] +
++                          balanced_orders(repetitions, order_key + ["timed"], allow_single=not measured))
+                 for repetition in range(warmups + repetitions):
+                     seed = int(rng.integers(0, 2**63))
+                     fixture = make_fixture(l, d, pages, kind, seed, suite["mapping_bucket"])
+-                    order = (0, 1) if repetition % 2 == 0 else (1, 0)
++                    order = orders[repetition]
+                     values = {}
+                     preparation = time.monotonic()
+                     for module in order:
+--- a/tasks/hicache-page-writeback/tests/runtime/settings.json
++++ b/tasks/hicache-page-writeback/tests/runtime/settings.json
+@@ -8,7 +8,7 @@
+   "full_timeout_seconds": 7000,
+   "small_pairs": 192,
+   "small_payload_bytes": 4194304,
+-  "medium_pairs": 48,
++  "medium_pairs": 192,
+   "medium_payload_bytes": 33554432,
+   "regression_pairs": 6
+ }
+--- /dev/null
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_order.py
+@@ -0,0 +1,20 @@
++"""Predeclared, balanced randomized orders; independent of measured results."""
++import hashlib
++import json
++import random
++
++
++def balanced_orders(count, key, *, allow_single=False):
++    if type(count) is not int or count < 0 or (count % 2 and not (allow_single and count == 1)):
++        raise ValueError("Require a fixed nonnegative even pair count")
++    seed = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).digest()
++    rng = random.Random(seed)
++    result = []
++    # Each four-pair block has two occurrences of each first module. The last
++    # two-pair block and correctness-only single pair are explicitly handled.
++    for start in range(0, count, 4):
++        length = min(4, count - start)
++        first = [0, 1] * (length // 2) if length != 1 else [rng.randrange(2)]
++        rng.shuffle(first)
++        result.extend((module, 1 - module) for module in first)
++    return result
+--- a/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
++++ b/tasks/hicache-page-writeback/tests/runtime/timing_stats.py
+@@ -66,10 +66,10 @@
+     timed_worker = next(node for node in supervisor.body
+                         if isinstance(node, ast.ClassDef) and node.name == "Worker")
+     receipt = {
+-        "version": "trusted-identity-quantile-v4",
++        "version": "trusted-identity-quantile-v5",
+         "settings": settings,
+         "source_sha256": {name: hashlib.sha256((runtime / name).read_bytes()).hexdigest()
+-                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "fixtures.py", "stability.py")},
++                          for name in ("worker.cpp", "wake.cu", "timing_stats.py", "timing_order.py", "fixtures.py", "stability.py")},
+         # Both images share this entire supervisor class. Their intentional
+         # link-admission difference is outside it and before any timed call.
+         "supervisor_worker_sha256": hashlib.sha256(

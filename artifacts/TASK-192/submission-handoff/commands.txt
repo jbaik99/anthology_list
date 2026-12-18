@@ -1,0 +1,26 @@
+GitHub PR Conversation comments. Post one command only when its prerequisites
+in READ_THIS_FIRST.txt are satisfied. These commands have NOT been posted.
+
+1. After Draft PR static checks and no-op pass:
+/run baseline environment=both trials=3
+
+2. After successful baseline measurements:
+/review
+
+3. After fixing/justifying QA findings, mark PR Ready for review and submit its
+URL on Anthology for Check-in. Wait for human approval and resolve conditions.
+Then establish the target using the guide's Astra/Opus pair:
+/calibration agents=astra,opus trials=1,1
+
+4. After valid calibration, target update and required checks:
+/run agents=grok-latest,astra,opus trials=4,1,1
+
+5. After collecting and packaging a valid reference solution:
+/reference
+
+6. After reference, rollout, QA and baseline evidence satisfy acceptance:
+Anthology -> Submit for sign-off -> human final approval.
+
+Do not use /calibrate or mode=probe. /light and /anti-cheat are optional and
+are not included in this minimal path. A failed stage may require a change and
+another validation; no manual retry is pre-authorized by this file.

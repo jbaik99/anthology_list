@@ -1,0 +1,12 @@
+{
+  "head": "aebc12257cb8fcbc9d9ca9ec2f333e8e6c1c3a9d",
+  "index_empty": true,
+  "changed_paths": 36,
+  "runtime_mirrors_identical_except_suite": true,
+  "starter_mirrors_identical": true,
+  "workload_target_abi_upstream_source_unchanged": true,
+  "whitespace_and_eof_pass": true,
+  "gpu_executed": false,
+  "commit_or_push_performed": false,
+  "patch_sha256": "b2b045dd6c38194809a9f5374fb08f4a3421dc7d8221ca58df2d83d4f914ad3e"
+}
